@@ -434,6 +434,10 @@ func (r TrashRepository) PurgeItems(ctx context.Context, ids []shared.ID) (int, 
 		if err := queries.PurgeFieldClocks(ctx, keys); err != nil {
 			return 0, err
 		}
+		// An entry's reminders and series go by cascade; their clocks are taken here, while held.
+		if err := queries.PurgeFieldClocksUnderItems(ctx, keys); err != nil {
+			return 0, err
+		}
 		return queries.PurgeWorkItems(ctx, keys)
 	})
 }
@@ -444,6 +448,11 @@ func (r TrashRepository) PurgeItems(ctx context.Context, ids []shared.ID) (int, 
 func (r TrashRepository) PurgeContainers(ctx context.Context, ids []shared.ID) (int, error) {
 	return purge(ctx, ids, func(queries *sqlc.Queries, keys []pgtype.UUID) (int64, error) {
 		if err := queries.PurgeFieldClocks(ctx, keys); err != nil {
+			return 0, err
+		}
+		// A hub's pages and boards and a collection's labels and buckets go by cascade; their
+		// clocks are taken here, while they are held.
+		if err := queries.PurgeFieldClocksUnderContainers(ctx, keys); err != nil {
 			return 0, err
 		}
 		return queries.PurgeContainers(ctx, keys)

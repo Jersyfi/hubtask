@@ -45,7 +45,10 @@ export const KINDS: readonly Kind[] = [
   'ERASURE',
 ];
 
-/** The state machine: `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`. */
+/**
+ * The state machine: `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and `BLOCKED` while a case
+ * waits for somebody to act on its reason.
+ */
 export type Status = DataSubjectRequestStatus;
 
 /** What an erasure does to other people's content. The default is the one that preserves it. */
@@ -101,7 +104,7 @@ export function erasureLinePhrase(line: ErasureLine): KeptPhrase {
  * The row's line for a case a hold kept part of: partly completed with how many holds and the legal
  * basis, waiting with why, or the rest erased - and nothing where no hold kept anything (P-11).
  */
-export function keptPhrase(request: Request): KeptPhrase | undefined {
+export function keptPhrase(request: Request, words: Wording): KeptPhrase | undefined {
   const parts = request.kept ?? [];
   if (parts.length === 0) return undefined;
   const pending = parts.filter((part) => !part.erased_at);
@@ -110,6 +113,9 @@ export function keptPhrase(request: Request): KeptPhrase | undefined {
     return { code: 'app.privacy.kept_rest_erased', params: { at: last } };
   }
   const blocked = pending.find((part) => part.blocked);
+  if (blocked?.blocked?.code === 'privacy.erasure_blocked_by_integration') {
+    return { code: 'app.privacy.kept_waits_integration', params: { list: integrationList(blocked.blocked.params, words) } };
+  }
   if (blocked?.blocked?.code === 'memberships.last_owner') {
     return { code: 'app.privacy.kept_waits_owner', params: { holds: pending.length } };
   }
@@ -294,4 +300,76 @@ export function receiptOf(day: string, today: string): { received_on?: string } 
  */
 export function earliestDeadline(receivedOn: string, today: string): string {
   return DAY.test(receivedOn.trim()) ? receivedOn.trim() : today;
+}
+
+/** Why a case waits, as the contract answers it: a code and its counts, written as strings. */
+export type Refusal = NonNullable<Request['refusal']>;
+
+/** The state filter once the list's scope changes: a closed state is cleared with the closed cases. */
+export function stateFilterFor(state: string, includeClosed: boolean): string {
+  return includeClosed || (state !== 'COMPLETED' && state !== 'REJECTED') ? state : '';
+}
+
+/**
+ * Whether a case is still owed: recorded, being answered, or waiting for somebody to act on its
+ * reason. A waiting case is open: its deadline still runs (UC-PRV-01 check 4).
+ */
+export function isOpen(request: Request): boolean {
+  return request.status === 'RECEIVED' || request.status === 'IN_PROGRESS' || request.status === 'BLOCKED';
+}
+
+/** How a phrase's parts are said: the catalogue, and the reader's language's way of listing. */
+export interface Wording {
+  readonly t: (code: string, params?: Record<string, string | number>) => string;
+  readonly list: (parts: readonly string[]) => string;
+}
+
+/** The integrations a refusal counts, each with the words of its kind. */
+const INTEGRATIONS: readonly (readonly [string, string])[] = [
+  ['connectors', 'app.privacy.integration_connectors'],
+  ['hooks', 'app.privacy.integration_hooks'],
+  ['agents', 'app.privacy.integration_agents'],
+];
+
+/** A count a refusal carries as a string, read as a number; nothing readable counts as none. */
+function countOf(params: Readonly<Record<string, string>> | undefined, key: string): number {
+  const count = Number(params?.[key] ?? 0);
+  return Number.isInteger(count) && count > 0 ? count : 0;
+}
+
+/** The integrations that still act as the person, only the kinds with a count above zero. */
+export function integrationList(params: Readonly<Record<string, string>> | undefined, words: Wording): string {
+  return words.list(INTEGRATIONS.flatMap(([key, code]) => {
+    const count = countOf(params, key);
+    return count > 0 ? [words.t(code, { count })] : [];
+  }));
+}
+
+/**
+ * Why a case waits, as a sentence's code and parameters: one per reason the server sets. A code
+ * this build has no sentence for answers nothing, and the caller words it as any refusal.
+ */
+export function refusalPhrase(refusal: Refusal, words: Wording): KeptPhrase | undefined {
+  switch (refusal.code) {
+    case 'privacy.erasure_blocked_by_rule':
+      return { code: 'app.privacy.blocked_rule', params: { rules: countOf(refusal.params, 'rules') } };
+    case 'privacy.erasure_blocked_by_integration':
+      return { code: 'app.privacy.blocked_integration', params: { list: integrationList(refusal.params, words) } };
+    case 'memberships.last_owner':
+      return { code: 'app.privacy.blocked_owner', params: {} };
+    case 'privacy.erasure_gave_up':
+      return { code: 'app.privacy.blocked_gave_up', params: { attempts: countOf(refusal.params, 'attempts') } };
+    case 'privacy.export_gave_up':
+      return { code: 'app.privacy.blocked_export_gave_up', params: { attempts: countOf(refusal.params, 'attempts') } };
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Whether a waiting case offers *Start again*: where its first start would be offered, so an
+ * erasure asks for the owner's line again (data-protection.md §4).
+ */
+export function canRestart(request: Request, reader: Reader): boolean {
+  return canAct(request, reader) && request.status === 'BLOCKED' && (request.kind !== 'ERASURE' || reader.mayDestroy);
 }

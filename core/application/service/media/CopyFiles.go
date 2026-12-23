@@ -32,7 +32,8 @@ type CopyFiles struct {
 }
 
 // CopyOfficeFiles copies the ready, living office files among ids, each as a ready attachment of
-// the actor's, and answers each copied file's copy. Other files are not copied and not named.
+// the actor's that names its source, and answers each copied file's copy. Other files are not
+// copied and not named.
 func (h CopyFiles) CopyOfficeFiles(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]shared.ID, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -115,6 +116,7 @@ func (h CopyFiles) copyBytes(ctx context.Context, actor appshared.ActorContext, 
 	copied.CreatedBy = actor.AccountID
 	copied.CreatedAt = h.Clock.Now()
 	copied.RefCount = 0
+	copied.CopiedFrom = source.ID
 	if err := h.Store.Put(ctx, storage.Upload{
 		Key: copied.StorageKey, Content: stored.Content, Size: source.ByteSize, ContentType: source.ContentType,
 	}); err != nil {

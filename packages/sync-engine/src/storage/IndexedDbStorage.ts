@@ -69,7 +69,8 @@ export class IndexedDbStorage implements Storage {
   }
 
   #open(): Promise<IDBDatabase> {
-    this.#database ??= new Promise<IDBDatabase>((resolve, reject) => {
+    if (this.#database) return this.#database;
+    const opening = new Promise<IDBDatabase>((resolve, reject) => {
       const request = this.#factory.open(this.#name, VERSION);
       request.onupgradeneeded = () => {
         const database = request.result;
@@ -80,21 +81,27 @@ export class IndexedDbStorage implements Storage {
       };
       request.onsuccess = () => {
         const database = request.result;
-        // Another tab deleting the database - a sign-out there - closes this one's handle, so the
-        // next call opens again rather than failing on a closed connection.
+        // A connection that ended is let go, so the next call opens again rather than failing on
+        // it: another tab deletes the database - a sign-out there - or the browser ends the
+        // connection by force, the site's data cleared.
+        const letGo = () => {
+          if (this.#database === opening) this.#database = undefined;
+        };
         database.onversionchange = () => {
           database.close();
-          this.#database = undefined;
+          letGo();
         };
+        database.onclose = letGo;
         resolve(database);
       };
       request.onerror = () => reject(request.error ?? new Error('indexeddb: open failed'));
       request.onblocked = () => reject(new Error('indexeddb: open blocked by another connection'));
     }).catch((cause) => {
-      this.#database = undefined;
+      if (this.#database === opening) this.#database = undefined;
       throw cause;
     });
-    return this.#database;
+    this.#database = opening;
+    return opening;
   }
 
   async #store(mode: IDBTransactionMode): Promise<IDBObjectStore> {
@@ -166,6 +173,32 @@ export class IndexedDbStorage implements Storage {
 
   async delete(collection: string, id: string): Promise<void> {
     await this.#write((store) => store.delete([collection, id]));
+  }
+
+  /** One read-write transaction of its own: IndexedDB runs no other writer of the store inside it. */
+  async deleteIf<T>(collection: string, id: string, same: (held: T) => boolean): Promise<boolean> {
+    const database = await this.#open();
+    const transaction = database.transaction(STORE, 'readwrite');
+    const store = transaction.objectStore(STORE);
+    let deleted = false;
+    await new Promise<void>((resolve, reject) => {
+      const read = store.get([collection, id]);
+      read.onsuccess = () => {
+        const row = read.result as Row | undefined;
+        try {
+          if (row !== undefined && same(row.value as T)) {
+            store.delete([collection, id]);
+            deleted = true;
+          }
+        } catch (cause) {
+          reject(cause);
+        }
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error('indexeddb: the transaction was aborted'));
+      transaction.onerror = () => reject(transaction.error ?? new Error('indexeddb: the transaction failed'));
+    });
+    return deleted;
   }
 
   async all<T>(collection: string): Promise<readonly T[]> {

@@ -737,7 +737,8 @@ a group, included —, an `admin:*` token, the workspace's `sign_in_policy` (the
 /tenant` that asks), §13's new start password, §9's reset of somebody's second factor, connecting a provider from a session (§11), adding or
 removing a passkey or a security key (§23.2), a private hub's emergency access (§22), and every write of §6
 (bearer door), §8–§9, §10.5, §17.2, §19 and [backup-restore.md](./backup-restore.md) §8's
-destructive modes and §8.5's erasures carried out again after a point-in-time recovery,
+destructive modes and §8.5's erasures carried out again and cases written again after a
+point-in-time recovery,
 configuring or removing one of the installation's own backup targets (backup-restore.md §2), an
 invitation renewed as a link where mail is sent (§12), and an operator's change of a workspace's
 address ([multi-tenancy.md](./multi-tenancy.md) §3.1).
@@ -891,7 +892,7 @@ product bounds (§5.2)  →  the installation's default and lock  →  the plan'
 | The empty register | Answers *yes* only for an active `OWNER` on an installation with **exactly one** workspace. Adding the first entry therefore adds the person adding it as well, in the same statement and under a lock, both journalled. |
 | The first start | An installation with no workspace and an empty register prints a one-time setup code on each API process's standard error at start - thirty minutes, single use, only its hash stored (`instance_setup_code`). `POST /auth/installation:set-up` spends it on the first workspace, its owner with a password, and the owner's register entry, in one transaction, journalled as `instance.set_up`; a second setup is refused `setup.already_done` (409), a wrong code `setup.code_wrong`, an expired one `setup.code_expired` (403). `features.setup_open` says whether it is offered. |
 | The environment | `HUBTASK_OPERATORS` (`workspace:address`, a bare address in single mode) adds the named accounts at start and on the scheduler's first tick of every minute, journalled under the variable's name; it never removes anybody. The health report names the entries still waiting for their account. |
-| The way back | `hubtask operator add --workspace <short name> --email <address>`, run where the server runs with its configuration, adds the account and journals it as the machine's. No route reaches it. The health report names it when an installation with more than one workspace has an empty register (`config.operator_register_empty`). Where the workspace itself is locked - suspended or set for deletion, so every credential of its operators is refused - `hubtask workspace cancel-deletion --workspace <short name>` and `hubtask workspace resume --workspace <short name>` make the control plane's two edges back, with the same guards, trail and journal entries, recorded as the machine's (`SYSTEM`, label `machine`). Where no mail goes out, `hubtask account reset-link --workspace <short name> --email <address>` prints the reset link the mail would carry - minted by `MintResetToken`, hash stored, journalled as `instance.reset_link_issued` without the address or the token - and the no-mail sign-in text names the command. |
+| The way back | `hubtask operator add --workspace <short name> --email <address>`, run where the server runs with its configuration, adds the account and journals it as the machine's. No route reaches it. The health report names it when an installation with more than one workspace has an empty register (`config.operator_register_empty`). Where the workspace itself is locked - suspended or set for deletion, so every credential of its operators is refused - `hubtask workspace cancel-deletion --workspace <short name>` and `hubtask workspace resume --workspace <short name>` make the control plane's two edges back, with the same guards, trail and journal entries, recorded as the machine's (`SYSTEM`, label `machine`). Where no mail goes out, `hubtask account reset-link --workspace <short name> --email <address>` prints the reset link the mail would carry - minted by `MintResetToken`, hash stored, journalled as `instance.reset_link_issued` without the address or the token - and the no-mail sign-in text names the command. Where a workspace has no owner who counts, `hubtask workspace grant-owner --workspace <short name> --email <address>` makes one of its own active members its owner - refused while an owner who counts remains, decided under the owners' lock - with `membership.granted` in its trail (`SYSTEM`, label `machine`), `instance.owner_granted` in the journal without the address, and `owner_changed` to a purchase platform. |
 | The bound on a token | A token carrying `admin:tenants` or `admin:provisioning` whose holder the register does not name keeps its other scopes; an administrative route refuses it with `access.operator_register_required` (403). A register that cannot be read withholds the scope too (`access.operator_register_unreadable`, 503). |
 | Who can be added | Only an active account (`admin.operator_not_active`), named by workspace and address or, for a service account, chosen from the caller's own workspace and sent by identifier. |
 | The last operator | Cannot be removed: `dismiss_operator` deletes only while more than one remains (`admin.operator_last`); an account not in the register is `admin.operator_not_registered`. |
@@ -922,7 +923,6 @@ and every stored hash brought up to the current cost (§5.3), with no label, in
 
 | # | Point |
 |---|---|
-| I-8 | `identity_provider.offered_workspaces` and `move_provider_offer` are unread; a contract migration drops them one release after the counting function. |
 | I-10 | Whether a lever beyond §17.2 is needed for a workspace whose password is off on purpose — the owner's to decide. |
 | I-11 | Passkeys and security keys: decided (§23, [ADR-0085](../adr/ADR-0085-passkeys-verified-in-house.md)), not built — milestone PK. Plans: decided ([multi-tenancy.md](./multi-tenancy.md) §4.2, [ADR-0086](../adr/ADR-0086-plans-a-level-for-providers.md)), being built — milestone PL; the sign-in rule and the legal links resolve through them. Custom domains follow. |
 | I-12 | Decided for `OWNER` (§13, "A new way in is held to the ceiling", decision #1462). Still open: a role in a private hub at or below the issuer's own lets the issuer reach the hub through the account without §22's notice. |
@@ -1144,8 +1144,10 @@ A credential that once answered with UV and later without is held to the ceremon
 * A data backup keeps the credentials, so a restore leaves people their way in; a tenant export and
   a person's export strip them as they strip every credential
   ([tenant-export.md](./tenant-export.md) §9) — a passkey leaves by its name and dates, without
-  identifier, key or handle, and an import skips it; an erased account loses them in every mode —
-  with the account (`CASCADE`) where it is deleted, with its tokens where it is anonymised.
+  identifier, key or handle, and an import skips it; an erased account loses them — with the account
+  (`CASCADE`) where it is deleted, with its tokens where it is anonymised —, while an account a
+  legal hold keeps keeps its passkeys and its password, so the person still signs in (UC-PRV-03
+  check 13).
 * The data catalogue names the table, its personal data (the name, the last use) and its legal basis
   in the task that creates it.
 

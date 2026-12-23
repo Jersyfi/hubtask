@@ -21,6 +21,9 @@ type Grant struct {
 	MediaID   shared.ID
 	Write     bool
 	ExpiresAt time.Time
+	// Holder is the place the file was opened from, `item:<id>`, `whiteboard:<id>` or
+	// `page:<id>`, at which every save asks the right again; empty where none was named.
+	Holder string
 }
 
 // Tokens signs and reads the access tokens. A token is never stored and never logged (rule 10).

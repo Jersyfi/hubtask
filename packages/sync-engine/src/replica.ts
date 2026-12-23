@@ -26,13 +26,17 @@ import type { HlcReading } from './hlc.ts';
 export const META = 'meta';
 /** The application's collection of live documents' unsent words (offline-sync.md §13). */
 export const LIVE_UNSENT = 'live_unsent';
+/** The conflicts the server answered, beside the entries they concern (queue.ts). */
+const CONFLICTS = 'conflicts';
+/** Where a captured file's bytes wait, under its operation's identifier, until they are up. */
+export const FILES = 'files';
 /**
  * The collections that are the device's rather than the server's: the store's own records, the
- * queue's three (queue.ts) and a live document's unsent words. A walk over the replica's entities
- * skips them, and emptying the replica keeps them - what a device did offline is not stale because
- * its copy is.
+ * queue's three (queue.ts), a captured file's bytes and a live document's unsent words. A walk
+ * over the replica's entities skips them, and emptying the replica keeps them - what a device did
+ * offline is not stale because its copy is.
  */
-export const OWN_COLLECTIONS: ReadonlySet<string> = new Set([META, 'queue', 'rejected', 'conflicts', LIVE_UNSENT]);
+export const OWN_COLLECTIONS: ReadonlySet<string> = new Set([META, 'queue', 'rejected', CONFLICTS, FILES, LIVE_UNSENT]);
 
 /** Where the delta left off, and what the server said beside it. */
 export interface SyncPosition {
@@ -151,6 +155,16 @@ export function collectionOf(entity: string): string {
 
 type Document = Record<string, unknown>;
 
+/**
+ * Whether a held record goes with the containers gone: by its filing where it has one, else by
+ * what its document names.
+ */
+function filedUnder(held: StoredRecord<Document>, gone: ReadonlySet<string>): boolean {
+  if ('containerId' in held) return typeof held.containerId === 'string' && gone.has(held.containerId);
+  const { collection_id: collectionId, container_id: containerId } = held.document;
+  return (typeof collectionId === 'string' && gone.has(collectionId)) || (typeof containerId === 'string' && gone.has(containerId));
+}
+
 /** A set change as a record carries it: which set, which element, in or out. */
 function setChangeOf(payload: Document): { set: string; element: string; op: 'add' | 'remove' } | undefined {
   const { set, element_id: element, op } = payload;
@@ -215,11 +229,27 @@ export class Replica {
 
   // ------------------------------------------------------------------ what the server sent
 
-  /** One record, transcribed. */
+  /**
+   * One record the server sent, transcribed and filed: held under the container its envelope
+   * names, or under none where the envelope names none (`StoredRecord.containerId`).
+   */
   async apply(record: ChangeRecord): Promise<void> {
+    return this.#apply(record, true);
+  }
+
+  /**
+   * One record the device wrote itself - a prediction, an answer it adopts, a placed element -
+   * transcribed without filing: the queue's records carry no envelope of the server's, so the
+   * record keeps the container it was held under.
+   */
+  async transcribe(record: ChangeRecord): Promise<void> {
+    return this.#apply(record, false);
+  }
+
+  async #apply(record: ChangeRecord, filed: boolean): Promise<void> {
     switch (record.op) {
       case 'UPSERT':
-        return this.#upsert(record);
+        return this.#upsert(record, filed);
       case 'DELETE':
         return this.#delete(record);
       case 'ACCESS_REVOKED':
@@ -234,12 +264,16 @@ export class Replica {
     }
   }
 
-  async #upsert(record: ChangeRecord): Promise<void> {
+  async #upsert(record: ChangeRecord, filed: boolean): Promise<void> {
     const collection = collectionOf(record.entity);
     const id = record.entity_id;
     const payload = (record.payload ?? undefined) as Document | undefined;
     const existing = await this.#storage.get<StoredRecord<Document>>(collection, id);
     const seenAt = this.#clock.now();
+    // The server leaves the key out where it files the record under no container.
+    const filing = filed
+      ? { containerId: record.container_id ?? null }
+      : existing && 'containerId' in existing ? { containerId: existing.containerId ?? null } : {};
 
     if (payload === undefined) {
       // Nothing moved that the record spells out - a touch. The copy is kept and marked seen.
@@ -264,6 +298,7 @@ export class Replica {
         seenAt,
         sets,
         hlc: record.hlc ?? existing?.hlc,
+        ...filing,
       });
       return;
     }
@@ -278,6 +313,7 @@ export class Replica {
       seenAt,
       ...(existing?.sets ? { sets: existing.sets } : {}),
       hlc: record.hlc ?? existing?.hlc,
+      ...filing,
     });
   }
 
@@ -302,8 +338,10 @@ export class Replica {
 
   /**
    * Everything under a container, by the tree the containers describe: the container, every
-   * container below it, every entry in any of them, and every record that points at one of those
-   * entries (§4.2's subtree deletion, §6's revocation).
+   * container below it, every record filed under any of them, every record that points at one of
+   * their entries, and the conflicts of those entries, which hold another person's words (§4.2's
+   * subtree deletion, §6's revocation). A record filed under no container is the whole
+   * workspace's and stays; one held from before the filing is judged by what its document names.
    */
   async #deleteSubtree(rootId: string): Promise<void> {
     const containers = await this.#storage.all<StoredRecord<Document>>('containers');
@@ -326,14 +364,34 @@ export class Replica {
       if (OWN_COLLECTIONS.has(name) || name === 'containers') continue;
       for (const held of await this.#storage.all<StoredRecord<Document>>(name)) {
         if (!held.document) continue;
-        const { collection_id: collectionId, container_id: containerId } = held.document;
-        if ((typeof collectionId === 'string' && gone.has(collectionId)) || (typeof containerId === 'string' && gone.has(containerId))) {
-          await this.#storage.delete(name, held.id);
-          if (name === 'items') items.add(held.id);
-        }
+        if (!filedUnder(held, gone)) continue;
+        await this.#storage.delete(name, held.id);
+        if (name === 'items') items.add(held.id);
       }
     }
     await this.#deleteUnderItems(items);
+    for (const conflict of await this.#storage.all<{ id: string; itemId?: string }>(CONFLICTS)) {
+      if (conflict.itemId !== undefined && items.has(conflict.itemId)) await this.#storage.delete(CONFLICTS, conflict.id);
+    }
+  }
+
+  /**
+   * After the snapshot asked for under `filing`: the records still held without a filing are
+   * those the snapshot should have rewritten and did not, so the person can no longer read them.
+   * A record the device made and has not had answered (`pending`), and one a queued mutation
+   * names (`spared`, as `collection` NUL `id`), stay. Answers how many went.
+   */
+  async sweepUnfiled(spared: ReadonlySet<string>): Promise<number> {
+    let swept = 0;
+    for (const name of await this.#storage.collections()) {
+      if (OWN_COLLECTIONS.has(name)) continue;
+      for (const held of await this.#storage.all<StoredRecord<Document>>(name)) {
+        if ('containerId' in held || held.pending || spared.has(`${name}\u0000${held.id}`)) continue;
+        await this.#storage.delete(name, held.id);
+        swept += 1;
+      }
+    }
+    return swept;
   }
 
   /** Every record that names one of these entries as its own: comments, reminders, rules. */

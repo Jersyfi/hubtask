@@ -17,8 +17,21 @@ import { pagesToReview } from '../product/home.ts';
 
 export type ReviewRow = PageList['data'][number];
 
-/** Watches the hubs' pages to review; answers every change. **From `untrack`**. */
-export function watchPageReviews(hubIds: readonly string[], viewerId: string | undefined, onNext: (rows: ReviewRow[]) => void): () => void {
+/**
+ * Watches the hubs' pages to review; answers every change. **From `untrack`**. `due` names hubs the
+ * hub list's `viewer` says hold pages to review, read without asking their modules.
+ */
+export function watchPageReviews(hubIds: readonly string[], viewerId: string | undefined, onNext: (rows: ReviewRow[]) => void, { due = false } = {}): () => void {
+  if (due) {
+    const lists: Record<string, PageList['data']> = {};
+    const stops = hubIds.map((hubId) => engine.subscribe<PageList>({ path: pagesPath(hubId) }, (pages) => {
+      if (pages.status !== 'ready') return;
+      lists[hubId] = pages.data.data;
+      onNext(pagesToReview(lists, hubIds, viewerId));
+    }));
+    if (hubIds.length === 0) onNext([]);
+    return () => stops.forEach((stop) => stop());
+  }
   const on: Record<string, boolean> = {};
   const lists: Record<string, PageList['data']> = {};
   const reads = new Map<string, () => void>();

@@ -5,6 +5,7 @@ package realtime
 
 import (
 	"sync"
+	"time"
 
 	domain "github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -21,8 +22,23 @@ type Relay struct {
 	mu     sync.Mutex
 	next   int64
 	joined map[relayKey]map[int64]chan []byte
+	// owners is each document's owner table: which connection owns an awareness client
+	// identifier, with the account and the right its states are stamped with (Stamp).
+	owners map[relayKey]map[uint64]owner
+	// released lists the released owner rows in the order their hold ends, which is the order
+	// they were released in: a leave forgets the ended ones without walking every table.
+	released []releasedRow
 	// Bus carries awareness to the other processes; nil keeps it in this one.
 	Bus AwarenessBus
+	// clock is the time a released identifier is held by; nil is the wall clock.
+	clock func() time.Time
+}
+
+func (r *Relay) now() time.Time {
+	if r.clock != nil {
+		return r.clock()
+	}
+	return time.Now()
 }
 
 // AwarenessBus relays a document's awareness to its connections on the other processes, best
@@ -68,6 +84,7 @@ func (r *Relay) Join(tenant shared.ID, ref domain.Ref) (id int64, messages <-cha
 			if len(r.joined[key]) == 0 {
 				delete(r.joined, key)
 			}
+			r.release(key, id)
 		})
 	}
 }

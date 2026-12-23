@@ -12,7 +12,9 @@ import (
 	domain "github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/audit"
+	"github.com/Jersyfi/hubtask/core/port/clock"
 	"github.com/Jersyfi/hubtask/core/port/persistence"
+	"github.com/Jersyfi/hubtask/core/shared/correlation"
 )
 
 // A member without an email address is told of a change of the workspace's address at the next
@@ -57,7 +59,9 @@ func (h ListAddressNotices) Execute(
 // AcknowledgeAddressNotices records that the caller read it. Twice is once.
 type AcknowledgeAddressNotices struct {
 	Notices    repository.AddressChangeNotices
+	Audit      audit.Sink
 	UnitOfWork persistence.UnitOfWork
+	Clock      clock.Clock
 }
 
 // Execute removes it.
@@ -66,7 +70,24 @@ func (h AcknowledgeAddressNotices) Execute(ctx context.Context, actor appshared.
 		return err
 	}
 	return h.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		return h.Notices.Acknowledge(ctx, actor.AccountID)
+		if err := h.Notices.Acknowledge(ctx, actor.AccountID); err != nil {
+			return err
+		}
+		// Every time, a second acknowledgement too (the event matrix), and no address of either
+		// side: it is personal data (rule 10).
+		return h.Audit.Append(ctx, audit.Entry{
+			TenantID:   actor.TenantID,
+			OccurredAt: h.Clock.Now(),
+			Action:     AddressNoticesAcknowledgedAction,
+			Outcome:    audit.OutcomeSuccess,
+			Severity:   audit.SeverityInfo,
+			ActorKind:  actor.Kind,
+			ActorID:    actor.AccountID,
+			ActorLabel: actor.AccountName,
+			TargetType: accountTarget,
+			TargetID:   actor.AccountID,
+			Context:    audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
+		})
 	})
 }
 

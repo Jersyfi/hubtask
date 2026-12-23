@@ -9,7 +9,7 @@ each long run goes to the background and is awaited by its notification.
 
 | When | Checks | Why |
 |---|---|---|
-| Every commit a worker makes | `make check` | the changed packages, about a minute |
+| Every commit a worker makes | `make check` | the changed packages, one to two minutes, a few for a wide change |
 | The end of a server stage | `make check`, `make generate` with no diff left, `make verify`, `make gate-integration`, `make gate-data`, `make gate-upgrade` | migrations, the contract and the repositories; `gate-upgrade` even without a migration, because a change without a migration can still break the upgrade, for example the configuration export |
 | The end of a screen stage | the above where server code changed; the pnpm chain `build`, `lint`, `typecheck`, `test`, one at a time; the stage's `make e2e SUITES="…"`; from the first family of screens on, the whole `make e2e RECORD=1` and `make gate-walks` | a stage's own walks do not show what it breaks in the walks of earlier stages |
 | Templates and words | `make check`, `make gate-docs`, the website's build | |

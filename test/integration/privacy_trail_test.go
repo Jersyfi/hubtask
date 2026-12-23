@@ -48,8 +48,8 @@ func TestAnErasedPersonsTrailReadsAndExportsUnderOnePseudonymAndStillVerifies(t 
 		entry(colleague, "Carla Kollegin", "container.renamed", 3*time.Second),
 	})
 
-	if _, err := eraserFor(t).Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+	if _, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 

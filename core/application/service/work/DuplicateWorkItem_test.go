@@ -858,3 +858,141 @@ func TestACopyWithItsSubtreeClaimsEveryFileInOneAscendingOrder(t *testing.T) {
 		t.Errorf("claimed %v, want every file of the copy in one ascending order %v", h.media.order, want)
 	}
 }
+
+// A copy holds what the placing answers for each file, as an attach would: a reader who may write
+// the destination copies an office file as their own, so the copy's writers edit no file the
+// source's writers share (UC-MED-06).
+func TestAReaderOnlyCopyHoldsItsOwnCopyOfAFile(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	ownCopy := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	h.media.stored[ownCopy] = readyAttachment(ownCopy)
+	places := &placer{answer: ownCopy}
+	h.handler.Placing = places
+
+	result, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	if err != nil {
+		t.Fatalf("the copy was refused: %v", err)
+	}
+	if !slices.Equal(places.asked, []shared.ID{attachedFileID}) {
+		t.Errorf("the placing was asked about %v", places.asked)
+	}
+	if files := h.attachments.carried[result.Item.ID]; !slices.Equal(files, []shared.ID{ownCopy}) {
+		t.Errorf("the copy holds %v, want its own copy", files)
+	}
+	if h.media.deltas[ownCopy] != 1 || h.media.deltas[attachedFileID] != 0 {
+		t.Errorf("the counts moved %v", h.media.deltas)
+	}
+	if files := h.attachments.carried[original.ID]; !slices.Equal(files, []shared.ID{attachedFileID}) {
+		t.Errorf("the original holds %v", files)
+	}
+}
+
+// A file the duplicator may not read at a place that holds it refuses the copy as not found.
+func TestACopyOfAFileThePlacingRefusesIsRefused(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	h.handler.Placing = &placer{err: shared.ErrNotFound}
+
+	_, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	if err == nil || shared.AsError(err).DetailCode != "media.not_found" || len(h.items.stored) != 1 {
+		t.Fatalf("copied %d entries, %v; want media.not_found", len(h.items.stored), err)
+	}
+}
+
+// A file whose copy the destination's profile drops is not asked about: the copy will not hold it.
+func TestAFileTheProfileDropsIsNotPlaced(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	h.handler.Profiles = &profiles{rows: systemProfiles(), system: systemProfiles()}
+	places := &placer{err: shared.ErrNotFound}
+	h.handler.Placing = places
+
+	if _, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID}); err != nil {
+		t.Fatalf("the copy was refused over a file it does not carry: %v", err)
+	}
+	if len(places.asked) != 0 {
+		t.Errorf("the placing was asked about %v", places.asked)
+	}
+}
+
+// A refusal names the file where the source holds it, as the write does.
+func TestARefusedFileIsNamedByItsPlaceInTheSource(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	h.handler.Placing = &placer{err: shared.ErrNotFound}
+
+	_, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	fields := shared.AsError(err).Fields
+	if len(fields) != 1 || fields[0].Path != "/attachments/0/media_id" {
+		t.Fatalf("refused at %+v, %v; want /attachments/0/media_id", fields, err)
+	}
+}
+
+// placingThenAttaching answers the file itself, and attaches another to the source once asked: a
+// file attached between the plan and the write.
+type placingThenAttaching struct {
+	attachments *attachments
+	source      shared.ID
+	late        shared.ID
+}
+
+func (p *placingThenAttaching) Place(_ context.Context, _ appshared.ActorContext, id shared.ID) (shared.ID, error) {
+	p.attachments.carried[p.source] = append(p.attachments.carried[p.source], p.late)
+	return id, nil
+}
+
+func (p *placingThenAttaching) Copies(context.Context, appshared.ActorContext, shared.ID) (bool, error) {
+	return false, nil
+}
+
+// A file attached to the source after the placing was asked refuses the copy at its path: nothing
+// said the copy may hold it.
+func TestAFileAttachedAfterThePlanRefusesTheCopy(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	late := shared.MustParseID("0192f000-0000-7000-8000-0000000000f9")
+	h.media.stored[late] = readyAttachment(late)
+	h.handler.Placing = &placingThenAttaching{attachments: h.attachments, source: original.ID, late: late}
+
+	_, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	problem := shared.AsError(err)
+	// Refused inside the write transaction, which the database rolls back; this double keeps rows.
+	if err == nil || problem.DetailCode != "media.not_found" || len(problem.Fields) != 1 ||
+		problem.Fields[0].Path != "/attachments/1/media_id" {
+		t.Fatalf("%v (%+v); want media.not_found at /attachments/1/media_id", err, problem.Fields)
+	}
+}
+
+// A source cover that is no picture - an office file set before covers were refused (C-52) - is
+// not copied: the copy carries no cover and reports it dropped, and nothing claims the file.
+func TestACoverThatIsNoPictureIsDroppedFromTheCopy(t *testing.T) {
+	h := newDuplicateHarness(t)
+	original := h.withTask()
+	sheet := shared.MustParseID("0192f000-0000-7000-8000-0000000000d1")
+	stored := readyCover(sheet)
+	stored.FileName, stored.ContentType = "plan.xlsx",
+		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	h.media.stored[sheet] = stored
+	h.media.stored[attachedFileID] = readyAttachment(attachedFileID)
+	original.Cover = &domain.Cover{Kind: domain.CoverImage, MediaID: sheet}
+	h.items.stored[original.ID] = original
+
+	result, err := h.handler.Execute(t.Context(), actor(), DuplicateWorkItemCommand{ItemID: original.ID})
+	if err != nil {
+		t.Fatalf("the copy was refused: %v", err)
+	}
+	if result.Item.Cover != nil || h.media.deltas[sheet] != 0 {
+		t.Errorf("the copy carries %+v and the counts moved %v", result.Item.Cover, h.media.deltas)
+	}
+	found := false
+	for _, reference := range result.DroppedReferences {
+		if reference.Kind == domain.ReferenceCover && reference.ID == sheet.String() &&
+			reference.Code == "media.cover_not_an_image" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the losses are %+v, want the cover among them", result.DroppedReferences)
+	}
+}

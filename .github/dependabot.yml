@@ -80,6 +80,24 @@ updates:
       # that line waits for Node 26 to be declared LTS.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # pdf.js stays on 4.x until a later major renders without WebAssembly evaluation, which the
+      # content security policy refuses (security.md §9, `isEvalSupported: false`).
+      - dependency-name: "pdfjs-dist"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  # The desktop shell's crates (security.md §11): without this entry no update and no advisory
+  # for them ever arrives as a pull request.
+  - package-ecosystem: cargo
+    directory: /apps/webapp/src-tauri
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      patch-and-minor:
+        update-types: ["minor", "patch"]
     commit-message:
       prefix: "chore(deps)"
 

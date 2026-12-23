@@ -7,9 +7,10 @@
  * the small sums the screen needs. Pure, so the shapes have tests without a browser.
  */
 
-import type { Page, PageSubpage } from '@hubtask/sync-engine';
+import type { Page, PageChange, PageSubpage } from '@hubtask/sync-engine';
 
 import { hubPostsPath, unreadPostsPath } from './posts.ts';
+import { HUB_LIST } from './touches.ts';
 
 export type Translate = (code: string, params?: Record<string, string>) => string;
 
@@ -249,15 +250,41 @@ export function changedFrom(choice: ChangedWithin, now: Date): string | undefine
   return days === 0 ? undefined : new Date(now.getTime() - days * 86_400_000).toISOString();
 }
 
+/** What a write to one page makes stale: the page, its space, and its history. */
+export const pageTouches = (hubId: string, pageId: string): readonly string[] => [`/pages/${pageId}`, `/hubs/${hubId}/pages`, `/pages/${pageId}/versions`];
+
 /**
- * What putting a page in the trash makes stale. A screen that leaves the page invalidates only what
- * lists it: `/pages/{id}` is a prefix of its labels, comments and backlinks, which the screen still
- * showing it would read again and find gone. Any other caller re-reads the page too, so a screen
- * that stays on it learns that it went. A post's page is listed among the hub's posts and *New for
- * you* instead - `/posts` alone would be a prefix of the post itself, so it is named whole.
+ * What a write that may move the reader's pages to review makes stale - a review, an archive, a
+ * restore, a restriction, a move, which may lead under or out of a restricted page: the page and its
+ * lists, and the hub list, whose `viewer` counts them for the sidebar's *Waiting for your yes* row.
+ */
+export function reviewTouches(page: Pick<Page, 'id' | 'hub_id'>): string[] {
+  return [...pageTouches(page.hub_id, page.id), HUB_LIST];
+}
+
+/** What a change of a page's fields makes stale: archived or made a template, it is reviewed no more. */
+export const changeTouches = (page: Pick<Page, 'id' | 'hub_id'>, change: PageChange): readonly string[] =>
+  change.archived !== undefined || change.template !== undefined ? reviewTouches(page) : pageTouches(page.hub_id, page.id);
+
+/**
+ * What putting a page in the trash makes stale, the hub list's count of pages to review with it. A
+ * screen that leaves the page invalidates only what lists it: `/pages/{id}` is a prefix of its
+ * labels, comments and backlinks, which the screen still showing it would read again and find gone.
+ * Any other caller re-reads the page too, so a screen that stays on it learns that it went. A post's
+ * page is listed among the hub's posts and *New for you* instead - `/posts` alone would be a prefix
+ * of the post itself, so it is named whole.
  */
 export function trashInvalidates(page: Pick<Page, 'id' | 'hub_id'>, leaving: boolean, isPost = false): string[] {
   const posts = isPost ? (['ALL', 'UNREAD', 'MINE', 'SCHEDULED'] as const).map((filter) => hubPostsPath(page.hub_id, filter)).concat(`${unreadPostsPath}$`) : [];
-  const lists = [`/hubs/${page.hub_id}/pages`, '/trash', ...posts];
-  return leaving ? lists : [`/pages/${page.id}`, `/hubs/${page.hub_id}/pages`, `/pages/${page.id}/versions`, ...posts];
+  const lists = [`/hubs/${page.hub_id}/pages`, '/trash', HUB_LIST, ...posts];
+  return leaving ? lists : [...reviewTouches(page), ...posts];
+}
+
+/**
+ * The file a page holds after an attach: its own copy of an office file the person may only read
+ * where the server answers one (`placed_media_id`), else the upload sent. The editor's file and
+ * the cover both draw this one.
+ */
+export function placedMediaOf(answer: { placed_media_id?: string | null }, sent: string): string {
+  return answer.placed_media_id ?? sent;
 }

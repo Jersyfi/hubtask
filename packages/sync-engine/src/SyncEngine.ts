@@ -20,7 +20,7 @@ import type { ChangeRecord } from './schema.ts';
 import { META, Replica, collectionOf } from './replica.ts';
 import { boundedIdentity, mintUuidV7, type DeviceIdentity } from './device.ts';
 import { HybridClock, formatHlc } from './hlc.ts';
-import { Queue, mutationOf, rewriteOf, subjectOf } from './queue.ts';
+import { Queue, mutationOf, namesElement, placeOf, rewriteOf, subjectOf } from './queue.ts';
 import type { PendingMutation, QueueState, QueuedWrite, SyncMutationResult } from './schema.ts';
 
 /** How long a read may take before it is abandoned. A number, because "no deadline" is not one. */
@@ -110,6 +110,16 @@ const OUTGROWN = Symbol('outgrown');
  * has stopped rather than slowed - over a base for the round trip.
  */
 const CAPTURE_BASE_MS = 30_000;
+
+/**
+ * How many pushes a restaging refused for quota waits while a staging of the same file the server
+ * would not delete may hold that quota: a guess, since only the day's sweep frees it.
+ */
+const QUOTA_WAITS = 3;
+
+/** The server's refusal of a staging past the workspace's storage (`quota.Exceeded`). */
+const QUOTA_REFUSAL = 'capacity.media_bytes';
+
 const CAPTURE_FLOOR_BYTES_PER_SECOND = 32 * 1000;
 /** The snapshot's silence between lines: the server writes rows as it reads them. */
 export const DEFAULT_SNAPSHOT_IDLE_MS = 60_000;
@@ -412,6 +422,12 @@ export interface SyncEngineOptions {
    */
   readonly onRefresh?: () => Promise<boolean>;
   /**
+   * Where a listener's throw goes. Each listener is called in its own guard, so one screen's
+   * failure leaves the others told; by default the throw is thrown again in a microtask, where the
+   * application's crash logging sees it.
+   */
+  readonly onListenerError?: (error: unknown) => void;
+  /**
    * Opens a live document's WebSocket (offline-sync.md §13) at a path under the API, with the
    * protocols given. The application's, because the address is the page's origin; the bearer is
    * added here, as the subprotocol a browser can carry it in, and nowhere else.
@@ -445,6 +461,7 @@ export interface SyncEngineOptions {
 /** The subprotocol the server answers a live document with, and the prefix that carries a bearer. */
 export const LIVE_SUBPROTOCOL = 'hubtask.v1';
 export const LIVE_BEARER_PREFIX = 'hubtask.bearer.';
+const LIVE_GENERATION_PREFIX = 'hubtask.generation.';
 
 /** The close code the server ends a live connection with once its credential no longer holds. */
 export const LIVE_CLOSE_UNAUTHENTICATED = 4401;
@@ -467,6 +484,13 @@ export class SyncEngine {
   readonly #due = new Set<string>();
   #dueTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #onUnauthorized: () => void;
+  readonly #onListenerError: (error: unknown) => void;
+  /** The writes on their way, direct or pushed, by what they invalidate: `undefined` covers everything. */
+  readonly #writing = new Set<{ readonly invalidates: readonly string[] | undefined }>();
+  /** The `refresh` calls awaiting a first read held behind a write. */
+  readonly #heldBack = new Set<() => void>();
+  /** The resources a write that timed out covered: it may have been applied, so they are read again once a call is answered. */
+  readonly #owed = new Set<string>();
   readonly #onRefresh: () => Promise<boolean>;
   readonly #storeFor: ((request: ResourceRequest, storage: Storage) => Promise<unknown>) | undefined;
   readonly #mutationFor: SyncEngineOptions['mutationFor'];
@@ -486,8 +510,11 @@ export class SyncEngine {
   #chain: WriteChain | undefined;
   /** Stopped at `reset` and `release`: what the session that ended still waits to send ends with it. */
   #session = new AbortController();
-  /** The push in flight, so that a second trigger joins it rather than racing it. */
-  #pushing: Promise<void> | undefined;
+  /**
+   * The push in flight with its session, so that a second trigger of the same session joins it
+   * rather than racing it, and the next session's never joins the last one's.
+   */
+  #pushing: { readonly session: AbortSignal; readonly done: Promise<void> } | undefined;
   /** What the queue's subscribers were last told, and who they are. */
   #queueState: QueueState = { count: 0, pushing: false, rejected: [], conflicts: [] };
   readonly #queueListeners = new Set<(state: QueueState) => void>();
@@ -508,6 +535,9 @@ export class SyncEngine {
     this.#clock = options.clock ?? systemClock;
     this.#token = options.token ?? (() => undefined);
     this.#onUnauthorized = options.onUnauthorized ?? (() => {});
+    this.#onListenerError = options.onListenerError ?? ((error) => queueMicrotask(() => {
+      throw error;
+    }));
     // No refresher: a `401` ends the session at once, which is what a
     // client holding a credential somebody typed can honestly do.
     this.#onRefresh = options.onRefresh ?? (async () => false);
@@ -531,11 +561,15 @@ export class SyncEngine {
    * is then renewed, as a refused call's is, so the editor's reconnect carries a fresh bearer -
    * and a pair that cannot be renewed ends the session rather than leaving a page retrying a
    * dead token unseen.
+   *
+   * `stated` is what the document holds - `none`, `legacy` or its generation's digits - offered as
+   * a further subprotocol. A caller that leaves it out is an older client to the server and may
+   * only read a document of a drawn generation (page-restore.md §3.5).
    */
-  liveSocket<T>(path: string): T {
+  liveSocket<T>(path: string, stated?: string): T {
     if (!this.#socket) throw new TransportError('offline', { code: 'sync.needs_connection' });
     const token = this.#token();
-    const protocols = [LIVE_SUBPROTOCOL, ...(token ? [LIVE_BEARER_PREFIX + token] : [])];
+    const protocols = [LIVE_SUBPROTOCOL, ...(token ? [LIVE_BEARER_PREFIX + token] : []), ...(stated ? [LIVE_GENERATION_PREFIX + stated] : [])];
     const socket = this.#socket(path, protocols);
     const events = socket as { addEventListener?: (type: string, listener: (event: { code?: number }) => void) => void };
     events.addEventListener?.('close', (event) => {
@@ -564,6 +598,7 @@ export class SyncEngine {
     try {
       const answer = await call();
       this.#reachable = true;
+      this.#askOwed();
       return answer;
     } catch (cause) {
       // A call its caller stopped says nothing about the server: it was not the server that did
@@ -665,7 +700,7 @@ export class SyncEngine {
     const entry = this.#entryFor<T>(request);
     entry.listeners.add(listener as Listener<unknown>);
     // A refusal nobody saw is asked again below: the screen waits for that answer rather than show it.
-    listener((entry.unasked && entry.state.status === 'failed' ? { status: 'loading' } : entry.state) as ResourceState<T>);
+    this.#tell(listener, (entry.unasked && entry.state.status === 'failed' ? { status: 'loading' } : entry.state) as ResourceState<T>);
 
     if (entry.state.status === 'idle' || entry.unasked) void this.#load(request, entry);
 
@@ -677,18 +712,38 @@ export class SyncEngine {
   /**
    * Reads the resource again, whatever state it is in. What a "retry" button calls. Its caller
    * awaits the answer, so it listens as a screen does: a read the limiter refused is asked again
-   * until it is answered, unless the caller paces itself.
+   * until it is answered, unless the caller paces itself. A first read held behind a write is
+   * answered once the write has ended, never as `loading`, which a caller would take for no answer.
    */
   async refresh<T>(request: ResourceRequest, options: RefreshOptions = {}): Promise<ResourceState<T>> {
+    const session = this.#session.signal;
     const entry = this.#entryFor<T>(request);
     const awaits = options.paced ? 0 : 1;
     entry.awaited = (entry.awaited ?? 0) + awaits;
     try {
       await this.#load(request, entry);
+      while (this.#isHeldBack(entry)) {
+        if (session.aborted) return { status: 'failed', error: sessionEnded(session) };
+        // Nobody showed it, so the write's invalidation forgot it: asked anew.
+        if (this.#resources.get(entry.key) !== entry) return await this.refresh(request, options);
+        await (entry.loading ?? new Promise<void>((wake) => this.#heldBack.add(wake)));
+      }
     } finally {
       entry.awaited -= awaits;
     }
     return entry.state as ResourceState<T>;
+  }
+
+  /** Whether a first read has nothing to show yet: its answer is held behind a write, or it is read again. */
+  #isHeldBack<T>(entry: ResourceEntry<T>): boolean {
+    return entry.state.status === 'loading' && (entry.held !== undefined || entry.loading !== undefined);
+  }
+
+  /** Tells the callers awaiting a held read that a write or the session ended. */
+  #wakeHeldBack(): void {
+    const waiting = [...this.#heldBack];
+    this.#heldBack.clear();
+    for (const wake of waiting) wake();
   }
 
   /**
@@ -752,18 +807,42 @@ export class SyncEngine {
         if (queued) return queued.prediction as T;
       }
     }
+    // A read of what the write names, answered while it is on its way, may predate it: it is not
+    // published, and the write's own invalidation reads again once it ended, either way.
+    const flight = { invalidates: options.invalidates };
+    this.#hold(flight);
+    let answer: Response<T>;
     try {
-      const answer = await this.#write<T>(method, path, body, options, session);
-      this.#invalidate(options.invalidates);
-      return answer.body;
+      answer = await this.#write<T>(method, path, body, options, session);
     } catch (cause) {
-      // Stopped by its caller or its session: nothing to queue - nobody wants it sent any more.
-      if (options.signal?.aborted || session.aborted) throw cause;
-      if (!(cause instanceof TransportError) || !unreachable(cause) || !queue || !this.#mutationFor) throw cause;
-      const queued = await this.#enqueue(method, path, body, options);
-      if (!queued) throw cause;
-      return queued.prediction as T;
+      this.#writing.delete(flight);
+      if (session.aborted) throw cause;
+      // Stopped by its caller: nothing to queue - nobody wants it sent any more. A write that did
+      // not reach the server reads nothing again: offline, the read fails, and the screen loses
+      // what it shows, the words the person typed with it.
+      if (options.signal?.aborted || !(cause instanceof TransportError) || !unreachable(cause)) {
+        this.#invalidate(options.invalidates);
+        throw cause;
+      }
+      // Neither sent nor queued: the reads it held back are the truth as far as anyone knows, and
+      // one that timed out may have been applied, so what it names is asked once more.
+      const release = () => this.#unhold(flight, cause.kind === 'timeout' ? 'owed' : 'shown');
+      let queued: { prediction: unknown } | undefined;
+      try {
+        queued = queue && this.#mutationFor ? await this.#enqueue(method, path, body, options) : undefined;
+      } catch (unkept) {
+        // A store that would not keep it, full or failing.
+        release();
+        throw unkept;
+      }
+      if (queued) return queued.prediction as T;
+      release();
+      // Not kept on the device: named so, where the person made it (offline-sync.md §1).
+      throw queue && this.#mutationFor ? this.#needsConnection(cause) : cause;
     }
+    this.#writing.delete(flight);
+    this.#invalidate(options.invalidates);
+    return answer.body;
   }
 
   /**
@@ -965,36 +1044,105 @@ export class SyncEngine {
   /**
    * A captured file's upload: staged, its bytes put where the server says, confirmed, and the
    * step turned into the `SET_ADD` that attaches it. False when the server could not be reached,
-   * which leaves the step where it was; a refusal is recorded on the change and the push goes on.
+   * which leaves the step where it was; a refusal of the file is recorded on the change and the
+   * push goes on.
    */
-  async #upload(queue: Queue, pending: PendingMutation): Promise<boolean> {
+  async #upload(queue: Queue, pending: PendingMutation, session: AbortSignal): Promise<boolean> {
+    let step = pending;
     const file = pending.file;
+    const restaged = () => step.file?.stagedKey !== undefined;
+    // Whether a staging of this file the server would not delete may still hold the quota.
+    let left = (file?.quotaWaits ?? 0) > 0;
     const bytes = await queue.bytesOf(pending);
+    // Each request asks the token anew, and after a release it is the next person's: the session
+    // is checked inside each call, the renewed retry included, so nothing goes out under it.
+    const inSession = <T>(call: () => Promise<T>) => () => {
+      if (session.aborted) throw sessionEnded(session);
+      return call();
+    };
     try {
       if (!file || bytes === undefined) throw new TransportError('problem', { detailCode: 'sync.capture_lost' });
-      const staged = (await this.#attempt(() => this.#transport.send<{ id: string; upload?: { url?: string } }>('POST', '/media', {
-        file_name: file.fileName, content_type: file.contentType, size: file.size, usage: 'ATTACHMENT',
-      }, this.#options({ idempotencyKey: pending.id })))).body;
-      if (!staged.upload?.url) throw new TransportError('problem', { detailCode: 'media.upload_target_missing' });
-      await this.#transport.transfer({
-        url: staged.upload.url, method: 'PUT', body: bytes as Blob | ArrayBuffer | Uint8Array,
+      const stage = async (key: string) => {
+        const staged = (await this.#attempt(inSession(() => this.#transport.send<{ id: string; upload?: { url?: string } }>('POST', '/media', {
+          file_name: file.fileName, content_type: file.contentType, size: file.size, usage: 'ATTACHMENT',
+        }, this.#options({ idempotencyKey: key }))), session)).body;
+        const url = staged.upload?.url;
+        if (!url) throw new TransportError('problem', { detailCode: 'media.upload_target_missing' });
+        return { id: staged.id, url };
+      };
+      const put = (url: string) => inSession(() => this.#transport.transfer({
+        url, method: 'PUT', body: bytes as Blob | ArrayBuffer | Uint8Array,
         ...(file.contentType ? { contentType: file.contentType } : {}),
         timeoutMs: CAPTURE_BASE_MS + Math.ceil((file.size / CAPTURE_FLOOR_BYTES_PER_SECOND) * 1000),
-      });
-      const sealed = (await this.#attempt(() => this.#transport.send<{ id: string }>(
-        'POST', `/media/${staged.id}:confirm`, undefined, this.#options({ idempotencyKey: pending.id }),
-      ))).body;
-      await queue.uploaded(pending, sealed.id, this.#stampNow());
+        signal: session,
+      }))();
+      let key = file.stagedKey ?? pending.id;
+      let staged = await stage(key);
+      try {
+        await put(staged.url);
+      } catch (cause) {
+        if (session.aborted || !(cause instanceof TransportError) || notNow(cause)) throw cause;
+        // A step repeated after a release is staged from its key's record, with the first address:
+        // a file the server sealed then is confirmed under the same key, and an address past its
+        // window is staged once more under a new key, kept on the step. A refusal of the new
+        // address is the server's (offline-sync.md §1).
+        if (cause.detailCode !== 'media.already_confirmed') {
+          // Left staged, the first object counts against the quota until the day's sweep.
+          if (await this.#unstage(staged.id, inSession, session)) left = true;
+          key = mintUuidV7(this.#clock);
+          step = await queue.restaged(step, key);
+          staged = await stage(key);
+          await put(staged.url);
+        }
+      }
+      const sealed = (await this.#attempt(inSession(() => this.#transport.send<{ id: string }>(
+        'POST', `/media/${staged.id}:confirm`, undefined, this.#options({ idempotencyKey: key }),
+      )), session)).body;
+      // The step stays queued: the same account's next push repeats it under the same key.
+      if (session.aborted) return false;
+      await queue.uploaded(step, sealed.id, this.#stampNow());
       return true;
     } catch (cause) {
-      if (cause instanceof TransportError && unreachable(cause)) {
-        await queue.failed([pending]);
+      // An ended session is neither a failed attempt nor the server's refusal.
+      if (session.aborted) return false;
+      if (cause instanceof TransportError && notNow(cause)) {
+        await queue.failed([step]);
+        return false;
+      }
+      // A staging the server would not delete holds the quota until the day's sweep: a restaging
+      // refused for quota then waits a few pushes, and is the quota's word after them. Waiting
+      // longer would hold back everything made after the file. The guard replays a refusal to
+      // its key, so the next push asks under a new one.
+      if (cause instanceof TransportError && restaged() && left && cause.detailCode === QUOTA_REFUSAL
+        && (step.file?.quotaWaits ?? 0) < QUOTA_WAITS) {
+        await queue.waitedForQuota(step, mintUuidV7(this.#clock));
         return false;
       }
       const error = cause instanceof TransportError ? cause : undefined;
-      await queue.refusedUpload(pending, error?.code ?? error?.detailCode ?? 'rejected', error?.detailCode, this.#clock.now());
+      await queue.refusedUpload(step, {
+        code: error?.code ?? error?.detailCode ?? 'rejected',
+        ...(error?.detailCode ? { messageCode: error.detailCode } : {}),
+        ...(error?.params ? { params: error.params } : {}),
+        // Space freed lets the file through: its bytes stay with the refusal (offline-sync.md §1).
+        keep: error?.detailCode === QUOTA_REFUSAL,
+      }, this.#clock.now());
       this.#invalidate(pending.invalidates);
       return true;
+    }
+  }
+
+  /**
+   * Deletes a staged object this step leaves behind; true where the server will not delete it,
+   * which leaves it to the reconciliation job. One already gone is false; one that cannot be
+   * reached now ends the attempt.
+   */
+  async #unstage(id: string, inSession: <T>(call: () => Promise<T>) => () => Promise<T>, session: AbortSignal): Promise<boolean> {
+    try {
+      await this.#attempt(inSession(() => this.#transport.send('DELETE', `/media/${id}`, undefined, this.#options({}))), session);
+      return false;
+    } catch (cause) {
+      if (!(cause instanceof TransportError) || notNow(cause)) throw cause;
+      return cause.status !== 404;
     }
   }
 
@@ -1014,33 +1162,48 @@ export class SyncEngine {
    * the server leaves the queue as it was.
    */
   push(): Promise<void> {
-    this.#pushing ??= this.#push().finally(() => {
-      this.#pushing = undefined;
-    });
-    return this.#pushing;
+    const session = this.#session.signal;
+    if (this.#pushing?.session !== session) {
+      const run = {
+        session,
+        done: this.#push(session).finally(() => {
+          if (this.#pushing === run) this.#pushing = undefined;
+        }),
+      };
+      this.#pushing = run;
+    }
+    return this.#pushing.done;
   }
 
-  async #push(): Promise<void> {
+  async #push(session: AbortSignal): Promise<void> {
     const queue = this.#queue;
     const replica = this.#replica;
     // The queue and the replica are the session's; the token is asked per batch and may be the next one's.
-    const session = this.#session.signal;
     if (!queue || !replica) return;
     for (;;) {
       if (session.aborted) return this.#pushEnded();
       const waiting = await queue.pending();
-      if (waiting.length === 0) break;
-      await this.#publishQueue({ pushing: true });
+      if (waiting.length === 0) {
+        // A refused file leaves the loop here when nothing followed it: it is shown now, not at the next change.
+        if (this.#queueState.pushing) await this.#publishQueue({ pushing: false }, session);
+        break;
+      }
+      await this.#publishQueue({ pushing: true }, session);
       if (waiting[0]?.kind === 'ATTACHMENT_CAPTURE') {
         // A file first: its bytes go up before anything made after it is pushed.
-        if (!(await this.#upload(queue, waiting[0]))) {
-          await this.#publishQueue({ pushing: false });
+        if (!(await this.#upload(queue, waiting[0], session))) {
+          if (session.aborted) return this.#pushEnded();
+          await this.#publishQueue({ pushing: false }, session);
           return;
         }
         continue;
       }
       const capture = waiting.findIndex((each) => each.kind === 'ATTACHMENT_CAPTURE');
-      const pending = waiting.slice(0, capture < 0 ? PUSH_BATCH : Math.min(capture, PUSH_BATCH));
+      const pending = waiting.slice(0, settledBefore(waiting, capture < 0 ? PUSH_BATCH : Math.min(capture, PUSH_BATCH)));
+      // Held as a direct write's reads are, by what the push's own invalidation below reads again.
+      const named = pending.flatMap((mutation) => mutation.invalidates ?? []);
+      const flight = { invalidates: named.length > 0 ? named : undefined };
+      this.#hold(flight);
       let answer: { results?: readonly SyncMutationResult[]; cursor?: string | null };
       try {
         answer = (await this.#attempt(() => {
@@ -1050,6 +1213,7 @@ export class SyncEngine {
           );
         }, session)).body;
       } catch (cause) {
+        this.#unhold(flight, 'kept');
         if (session.aborted) return this.#pushEnded();
         const error = cause instanceof TransportError ? cause : undefined;
         if (error?.detailCode === 'sync.device_revoked') {
@@ -1066,24 +1230,40 @@ export class SyncEngine {
         } else {
           await queue.failed(pending);
         }
-        await this.#publishQueue({ pushing: false });
+        await this.#publishQueue({ pushing: false }, session);
         return;
       }
+      this.#writing.delete(flight);
       const results = new Map((answer.results ?? []).map((result) => [String(result.op_id), result]));
       const at = this.#clock.now();
       const stale: string[] = [];
-      for (const mutation of pending) {
-        const result = results.get(mutation.id);
-        // A mutation the server did not answer stays queued: the contract answers every one,
-        // so this is a truncated answer, and the next push asks again under the same op_id.
-        if (!result) continue;
-        await queue.settle(mutation, result, at);
-        stale.push(...(mutation.invalidates ?? []));
+      try {
+        for (const mutation of pending) {
+          const result = results.get(mutation.id);
+          // A mutation the server did not answer stays queued: the contract answers every one,
+          // so this is a truncated answer, and the next push asks again under the same op_id.
+          if (!result) continue;
+          await queue.settle(mutation, result, at);
+          stale.push(...(mutation.invalidates ?? []));
+          // An older server in a rolling update never moved the place and names no state; no pull
+          // brings it back, so the copy is read again whole.
+          // An ended session's answer asks nothing of the copy the next session holds.
+          if (result.result === 'REJECTED' && placeOf(mutation.kind) && unknownKind(result) && !session.aborted) {
+            await this.#askSnapshot('place', true);
+          }
+        }
+        // After a release the store holds no copy: a cursor alone would make the next sign-in
+        // pull only a delta.
+        if (answer.cursor && !session.aborted) await replica.hold({ ...(await replica.position()), cursor: answer.cursor });
+      } catch (cause) {
+        // The server has the writes and the store failed on their answers: what they name is read
+        // again all the same, or a read held behind the push would wait for good.
+        if (!session.aborted) this.#invalidate(flight.invalidates);
+        throw cause;
       }
-      // After a release the store holds no copy: a cursor alone would make the next sign-in
-      // pull only a delta.
-      if (answer.cursor && !session.aborted) await replica.hold({ ...(await replica.position()), cursor: answer.cursor });
-      await this.#publishQueue({ pushing: false });
+      // The answer is the ended session's: its resources and its queue are no longer the ones shown.
+      if (session.aborted) return this.#pushEnded();
+      await this.#publishQueue({ pushing: false }, session);
       this.#invalidate(stale.length > 0 ? [...new Set(stale)] : undefined);
     }
   }
@@ -1093,6 +1273,8 @@ export class SyncEngine {
    * pushing, and that state would otherwise outlive the session and carry into the next attach.
    */
   async #pushEnded(): Promise<void> {
+    // The next session's own push says for itself whether it pushes.
+    if (this.#pushing && !this.#pushing.session.aborted) return;
     await this.#publishQueue({ pushing: false });
   }
 
@@ -1102,7 +1284,7 @@ export class SyncEngine {
    */
   queue(listener: (state: QueueState) => void): Unsubscribe {
     this.#queueListeners.add(listener);
-    listener(this.#queueState);
+    this.#tell(listener, this.#queueState);
     return () => {
       this.#queueListeners.delete(listener);
     };
@@ -1140,13 +1322,40 @@ export class SyncEngine {
     return true;
   }
 
+  /**
+   * Sends a file refused for quota again, after the person freed space: captured anew at the end
+   * of the queue, staged under a new key, and the refusal taken off the list. False where the
+   * refusal keeps no file.
+   */
+  sendFileAgain(id: string): Promise<boolean> {
+    // One at a time: a second press while the first captures finds the refusal gone (a double click).
+    const run = this.#sendingAgain.then(() => this.#sendFileAgain(id));
+    this.#sendingAgain = run.catch(() => false);
+    return run;
+  }
+
+  #sendingAgain: Promise<unknown> = Promise.resolve();
+
+  async #sendFileAgain(id: string): Promise<boolean> {
+    const queue = this.#queue;
+    if (!queue) return false;
+    const pending = await queue.captureAgain(id, mintUuidV7(this.#clock), this.#clock.now());
+    if (!pending) return false;
+    await this.#publishQueue();
+    this.#invalidate(pending.invalidates);
+    if (this.#reachable) void this.push();
+    return true;
+  }
+
   /** Takes a conflict off the list: the person has seen both values. */
   async dismissConflict(id: string): Promise<void> {
     await this.#queue?.dismissConflict(id);
     await this.#publishQueue();
   }
 
-  async #publishQueue(override: { pushing?: boolean } = {}): Promise<void> {
+  /** Publishes the queue; with a `session`, only while that session lasts. */
+  async #publishQueue(override: { pushing?: boolean } = {}, session?: AbortSignal): Promise<void> {
+    if (session?.aborted) return;
     const queue = this.#queue;
     const pending = queue ? await queue.pending() : [];
     const state: QueueState = {
@@ -1156,8 +1365,9 @@ export class SyncEngine {
       rejected: queue ? await queue.rejected() : [],
       conflicts: queue ? await queue.conflicts() : [],
     };
+    if (session?.aborted) return;
     this.#queueState = state;
-    for (const listener of this.#queueListeners) listener(state);
+    for (const listener of this.#queueListeners) this.#tell(listener, state);
   }
 
   /**
@@ -1514,6 +1724,8 @@ export class SyncEngine {
     this.#session.abort();
     this.#session = new AbortController();
     this.#chain = undefined;
+    this.#owed.clear();
+    this.#wakeHeldBack();
   }
 
   /**
@@ -1622,6 +1834,11 @@ export class SyncEngine {
     return this.#delta(cursor, options);
   }
 
+  /** The fresh snapshots asked for, by reason: `pending` until one is read whole, then `done`. */
+  async resynchronisations(): Promise<Readonly<Record<string, 'pending' | 'done'>>> {
+    return (await this.#replica?.resynchronisations()) ?? {};
+  }
+
   /**
    * Takes a fresh snapshot over the copy, once per device for each `reason`: the next catch-up
    * walks the delta from the held cursor and then reads the snapshot whole, and a running listen
@@ -1629,14 +1846,23 @@ export class SyncEngine {
    * succeeds. Answers whether this call asked: `false` without a store, and for a reason
    * already asked under - a snapshot that left the copy as it was is not taken twice.
    *
-   * The engine does not judge when one is due; the application does, from what it reads in the
-   * copy (offline-sync.md §4.2, a container held without its structure).
+   * The application judges when one is due, from what it reads in the copy (offline-sync.md
+   * §4.2, a container held without its structure). The engine asks one itself only for a place
+   * moved offline that an older server refused as an unknown kind.
    */
   async resynchronise(reason: string): Promise<boolean> {
+    return this.#askSnapshot(reason, false);
+  }
+
+  /**
+   * Holds `reason` as pending and ends the running turns. `again` asks once more under a reason
+   * already taken: every refused move asks under the one reason `place`, so the keys stay one.
+   */
+  async #askSnapshot(reason: string, again: boolean): Promise<boolean> {
     const replica = this.#replica;
     if (!replica) return false;
     const held = await replica.resynchronisations();
-    if (held[reason] !== undefined) return false;
+    if (held[reason] === 'pending' || (held[reason] === 'done' && !again)) return false;
     await replica.holdResynchronisations({ ...held, [reason]: 'pending' });
     for (const end of this.#turns) end();
     return true;
@@ -1689,6 +1915,7 @@ export class SyncEngine {
       for await (const line of lines) {
         if (line.kind === 'cursor') {
           await replica.hold({ ...(await replica.position()), cursor: line.cursor });
+          await this.#sweep(replica);
           await this.#resynchronised(replica);
           this.#recover();
           return line.cursor;
@@ -1720,9 +1947,28 @@ export class SyncEngine {
       if (!page.has_more) break;
     }
     await replica.hold({ ...(await replica.position()), cursor });
+    await this.#sweep(replica);
     await this.#resynchronised(replica);
     this.#recover();
     return cursor;
+  }
+
+  /**
+   * The filing's sweep (`offline-sync.md` §6), where the copy just read whole was asked for under
+   * `filing`: before the request is marked taken, so a sweep a reload cut short runs again with
+   * the next snapshot. What the queue still names is spared.
+   */
+  async #sweep(replica: Replica): Promise<void> {
+    if ((await replica.resynchronisations()).filing !== 'pending') return;
+    const spared = new Set<string>();
+    for (const pending of (await this.#queue?.pending()) ?? []) {
+      const subject = subjectOf({
+        ...pending, entity: pending.mutation.entity, payload: pending.mutation.payload as Record<string, unknown> | undefined,
+      }, pending.id);
+      spared.add(`${collectionOf(subject.entity)}\u0000${subject.id}`);
+      if (pending.itemId) spared.add(`${collectionOf('item')}\u0000${pending.itemId}`);
+    }
+    await replica.sweepUnfiled(spared);
   }
 
   /** Every fresh snapshot asked for is now taken: a copy read whole answers each of them. */
@@ -1844,6 +2090,8 @@ export class SyncEngine {
     // tab order back to the row. Only the first read, and a retry after a failure, show `loading`;
     // a reload is invisible until it lands, and lands as `ready` like the first.
     if (refusals === 0) entry.unasked = false;
+    entry.overtaken = [...this.#writing].some((write) => covers(write.invalidates, entry.path));
+    entry.held = undefined;
     if (entry.state.status !== 'ready' && refusals === 0) this.#publish(entry, { status: 'loading' });
     const held = request.revalidate && entry.state.status === 'ready' && entry.state.source === 'server' &&
       entry.state.etag !== undefined && (entry.pages ?? 1) === 1
@@ -1861,16 +2109,17 @@ export class SyncEngine {
           ? this.#transport.get<T>(request.path, options)
           : this.#transport.send<T>('POST', request.path, request.body, options);
       }, session);
+      // Answered from before a write it covers: held until that write ends (`#unhold`).
       if (answer.status === 304) {
         if (!held) throw new TransportError('malformed', { status: 304 });
         const etag = answer.etag ?? held.etag;
         entry.etag = etag;
-        this.#publish(entry, { status: 'ready', data: held.data, at: this.#clock.now(), source: 'server', etag });
+        this.#answer(entry, { status: 'ready', data: held.data, at: this.#clock.now(), source: 'server', etag });
         return;
       }
       entry.etag = answer.etag;
       const data = (entry.pages ?? 1) > 1 ? await this.#pagesAfter(request, entry, answer.body, session) : answer.body;
-      this.#publish(entry, {
+      this.#answer(entry, {
         status: 'ready',
         data,
         at: this.#clock.now(),
@@ -2026,9 +2275,59 @@ export class SyncEngine {
     if (isRefusal(cause)) this.#onUnauthorized();
   }
 
+  /** A server's answer to a read: published, or held while a write it covers is on its way. */
+  #answer<T>(entry: ResourceEntry<T>, state: ResourceState<T>): void {
+    if (entry.overtaken) entry.held = state;
+    else this.#publish(entry, state);
+  }
+
+  /** A write on its way: the reads of what it names in flight now, and those asked meanwhile, are held. */
+  #hold(flight: { readonly invalidates: readonly string[] | undefined }): void {
+    this.#writing.add(flight);
+    for (const entry of this.#resources.values()) if (entry.loading && covers(flight.invalidates, entry.path)) entry.overtaken = true;
+  }
+
+  /**
+   * A write that ended without the server having it: each read it held, no other write still
+   * holding it, is `shown`; `owed` also reads it again once a call is answered; `kept` shows it only
+   * where the screen has nothing yet, since a queued write's prediction stands over it.
+   */
+  #unhold(flight: { readonly invalidates: readonly string[] | undefined }, then: 'shown' | 'owed' | 'kept'): void {
+    this.#writing.delete(flight);
+    for (const [key, entry] of this.#resources) {
+      if (!covers(flight.invalidates, entry.path) || [...this.#writing].some((write) => covers(write.invalidates, entry.path))) continue;
+      entry.overtaken = false;
+      const held = entry.held;
+      entry.held = undefined;
+      if (held && (then !== 'kept' || entry.state.status !== 'ready')) this.#publish(entry, held);
+      if (then === 'owed') this.#owed.add(key);
+    }
+    if (this.#reachable) this.#askOwed();
+    this.#wakeHeldBack();
+  }
+
+  #askOwed(): void {
+    if (this.#owed.size === 0) return;
+    const owed = [...this.#owed];
+    this.#owed.clear();
+    this.#reload(owed.flatMap((key) => {
+      const entry = this.#resources.get(key);
+      return entry ? [[key, entry] as [string, ResourceEntry<unknown>]] : [];
+    }));
+  }
+
   #publish<T>(entry: ResourceEntry<T>, state: ResourceState<T>): void {
     entry.state = state;
-    for (const listener of entry.listeners) listener(state);
+    for (const listener of entry.listeners) this.#tell(listener, state);
+  }
+
+  /** A listener's throw is the screen's: it reaches `onListenerError`, never the write that published. */
+  #tell<S>(listener: (state: S) => void, state: S): void {
+    try {
+      listener(state);
+    } catch (error) {
+      this.#onListenerError(error);
+    }
   }
 
   #options(given: {
@@ -2090,9 +2389,7 @@ export class SyncEngine {
   }
 
   #invalidate(prefixes: readonly string[] | undefined): void {
-    const stale = [...this.#resources].filter(
-      ([, entry]) => prefixes === undefined || prefixes.some((prefix) => matchesPath(prefix, entry.path)),
-    );
+    const stale = [...this.#resources].filter(([, entry]) => covers(prefixes, entry.path));
     this.#reload(stale);
   }
 
@@ -2106,7 +2403,13 @@ export class SyncEngine {
       // a query keeps its document and a page keeps its cursor.
       void this.#load(entry.request, entry);
     }
+    this.#wakeHeldBack();
   }
+}
+
+/** Whether a write invalidating `prefixes` covers `path`: `undefined` covers everything. */
+function covers(prefixes: readonly string[] | undefined, path: string): boolean {
+  return prefixes === undefined || prefixes.some((prefix) => matchesPath(prefix, path));
 }
 
 /**
@@ -2139,9 +2442,33 @@ function unaffectedBy(
   return unaffected !== undefined && entry.state.status === 'ready' && unaffected(record, entry.request, entry.state.data);
 }
 
+/**
+ * How many of the waiting mutations the next push carries, at most `limit`: the batch ends after an
+ * attachment's `SET_ADD` that a later mutation of the same entry, set and element follows, so that
+ * the answer's placed element reaches that mutation before it is sent (`Queue.settle`). Only an
+ * attachment can be placed differently; other sets stay one batch.
+ */
+function settledBefore(waiting: readonly PendingMutation[], limit: number): number {
+  for (let i = 0; i < Math.min(limit, waiting.length); i += 1) {
+    const add = waiting[i];
+    if (add?.kind !== 'SET_ADD' || add.mutation.set !== 'attachments') continue;
+    if (waiting.slice(i + 1).some((later) => namesElement(later, add.itemId, add.mutation.set, add.mutation.element))) return i + 1;
+  }
+  return limit;
+}
+
 /** A failure that never reached the server: no answer at all, or none in time. */
 function unreachable(error: TransportError): boolean {
   return error.kind === 'offline' || error.kind === 'timeout';
+}
+
+/**
+ * An answer that refuses an upload for now and not for good: unreachable, a busy server, a
+ * sign-in that could not be renewed. The file stays queued with its bytes; only a refusal of
+ * the file itself lets them go.
+ */
+function notNow(error: TransportError): boolean {
+  return error.isRetryable || isRefusal(error);
 }
 
 /** What `:pull` answers, narrowed to what the engine reads of it. */
@@ -2260,4 +2587,13 @@ interface ResourceEntry<T> {
   unasked?: boolean;
   /** How many `refresh` calls await the read: each listens as a screen does until it is answered. */
   awaited?: number;
+  /** Whether a write covering the entry was on its way while the read in flight was: its answer is not published. */
+  overtaken?: boolean;
+  /** The answer held back while such a write is on its way, shown if the write ends without the server having it. */
+  held?: ResourceState<T>;
+}
+
+/** Whether a push's refusal says the server does not know the mutation's kind. */
+function unknownKind(result: SyncMutationResult): boolean {
+  return result.error?.message_code === 'sync.kind_unknown' || result.error?.code === 'sync.kind_unknown';
 }

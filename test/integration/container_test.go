@@ -409,3 +409,69 @@ func TestNamesAreNormalisedBeforeTheyAreCompared(t *testing.T) {
 
 // insertErr drops what an insert answers back, for a seed that only needs to know it worked.
 func insertErr[T any](_ T, err error) error { return err }
+
+// pageToReview writes a page of the hub owned by owner, verified until `until`; how changes it.
+func pageToReview(ctx context.Context, t *testing.T, tenant, hub, owner shared.ID, until time.Time, how string) {
+	t.Helper()
+	if _, err := adminPool(ctx, t).Exec(ctx, `
+		INSERT INTO page (id, tenant_id, hub_id, title, order_key, owner_id, verified_until,
+		                  created_by, created_at, updated_by, updated_at)
+		VALUES ($1, $2, $3, 'Review', 'a', $4, $5, $4, now(), $4, now())`,
+		freshID(t).String(), tenant.String(), hub.String(), owner.String(), until); err != nil {
+		t.Fatalf("writing a page: %v", err)
+	}
+	if how == "" {
+		return
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		"UPDATE page SET "+how+" WHERE tenant_id = $1 AND hub_id = $2 AND owner_id = $3 AND title = 'Review' AND verified_until = $4",
+		tenant.String(), hub.String(), owner.String(), until); err != nil {
+		t.Fatalf("changing a page: %v", err)
+	}
+}
+
+// The pages the hub list's review count counts (Container.viewer.pages_to_review): a page whose verification ran
+// out at this very moment counts, as knowledge.Page.DueForReview says; only the owner's, only
+// content; and a hub of another workspace is never counted (the cross-tenant case).
+func TestThePagesToReviewAreCountedPerHubWithinTheWorkspace(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	now := time.Now().UTC().Truncate(time.Second)
+	first, _ := hubWithCollection(ctx, t, tenantA, authorA)
+	second, _ := hubWithCollection(ctx, t, tenantA, authorA)
+	other := seedAccount(ctx, t, tenantA)
+
+	pageToReview(ctx, t, tenantA, first, authorA, now.Add(-time.Hour), "")
+	pageToReview(ctx, t, tenantA, first, authorA, now, "")
+	pageToReview(ctx, t, tenantA, first, authorA, now.Add(time.Hour), "")
+	pageToReview(ctx, t, tenantA, first, other, now.Add(-time.Hour), "")
+	pageToReview(ctx, t, tenantA, first, authorA, now.Add(-2*time.Hour), "template = true")
+	pageToReview(ctx, t, tenantA, first, authorA, now.Add(-3*time.Hour), "archived_at = now()")
+	pageToReview(ctx, t, tenantA, first, authorA, now.Add(-4*time.Hour), "deleted_at = now()")
+	pageToReview(ctx, t, tenantA, first, authorA, now.Add(-5*time.Hour), "daily_for = current_date")
+	pageToReview(ctx, t, tenantA, second, authorA, now.Add(-time.Minute), "")
+
+	repo := postgres.NewReviewPageRepository()
+	var counted map[shared.ID][]shared.ID
+	if err := read(ctx, t, tenantA, func(ctx context.Context) error {
+		var err error
+		counted, err = repo.PagesToReview(ctx, authorA, []shared.ID{first, second}, now)
+		return err
+	}); err != nil {
+		t.Fatalf("counting: %v", err)
+	}
+	if len(counted[first]) != 2 || len(counted[second]) != 1 || len(counted) != 2 {
+		t.Fatalf("counted %v, want 2 in the first hub (one ran out at this moment) and 1 in the second", counted)
+	}
+
+	if err := read(ctx, t, tenantB, func(ctx context.Context) error {
+		var err error
+		counted, err = repo.PagesToReview(ctx, authorA, []shared.ID{first, second}, now)
+		return err
+	}); err != nil {
+		t.Fatalf("counting from another workspace: %v", err)
+	}
+	if len(counted) != 0 {
+		t.Fatalf("another workspace counted %v of this workspace's pages", counted)
+	}
+}

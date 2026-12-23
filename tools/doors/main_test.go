@@ -232,11 +232,11 @@ components:
 	}
 }
 
-// A door draws only what a request carries: the host, the workspace header, the user agent and
-// the remote address; any other name is a mistake in the contract.
+// A door draws only what a request carries: the host, the workspace header, the user agent, the
+// remote address and a first-party client's build; any other name is a mistake in the contract.
 func TestARequestInputIsOneARequestCarries(t *testing.T) {
 	server := []byte("package openapi\ntype ChangeThingApplicationMergePatchPlusJSONRequestBody = ThingChange\ntype ServerInterface interface {\n\tChangeThing(w http.ResponseWriter, r *http.Request, thingId string)\n}\n")
-	for request, fails := range map[string]bool{"[host, tenant_header]": false, "[cookie]": true} {
+	for request, fails := range map[string]bool{"[host, tenant_header]": false, "[host, client_build]": false, "[cookie]": true} {
 		marked := strings.Replace(contract, `      x-hubtask-cli: "thing set"`, `      x-hubtask-cli: "thing set"
       x-hubtask-rest: generated
       x-hubtask-rest-request: `+request, 1)

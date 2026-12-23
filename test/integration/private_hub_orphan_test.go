@@ -212,7 +212,7 @@ func TestErasingTheLastMemberTrashesThePrivateHub(t *testing.T) {
 			eraser := eraserFor(t)
 			eraser.LastMember = lastMemberFor(ctx, t)
 			subject := person{tenant: w.tenant, account: w.person, item: w.item}
-			if _, err := eraser.Erase(ctx, subjectActor(subject), erasureRequest(ctx, t, subject, mode)); err != nil {
+			if _, err := eraser.EraseAndSettle(ctx, subjectActor(subject), erasureRequest(ctx, t, subject, mode), nil); err != nil {
 				t.Fatalf("erasing: %v", err)
 			}
 			w.assertOrphaned(ctx, t)

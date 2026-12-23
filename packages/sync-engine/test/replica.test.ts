@@ -15,7 +15,8 @@ import { SyncEngine } from '../src/SyncEngine.ts';
 import { TransportError } from '../src/errors.ts';
 import { MemoryStorage } from '../src/storage/MemoryStorage.ts';
 import { SqliteStorage, copyNameFor } from '../src/storage/SqliteStorage.ts';
-import { collectionOf, LIVE_UNSENT, META } from '../src/replica.ts';
+import { collectionOf, LIVE_UNSENT, META, Replica } from '../src/replica.ts';
+import { CONFLICTS, FILES, QUEUE, REJECTED } from '../src/queue.ts';
 import type { ChangeRecord, StoredRecord } from '../src/schema.ts';
 import type { Storage, StreamEvent } from '../src/ports.ts';
 import { FakeTransport, FixedClock } from './fakes.ts';
@@ -345,6 +346,136 @@ for (const [store, fresh] of STORES) {
 }
 
 // UC-SYN-05 check 1: a position that is too old loads the workspace again from the start.
+// ---------------------------------------------------------------------------------------------
+// The filing (UC-SYN-04 check 1, offline-sync.md §6): each record is held under the container the
+// server filed it under, so a revocation takes every record of the lost hub, whatever its
+// document names; a record of the whole workspace stays.
+// ---------------------------------------------------------------------------------------------
+
+const PAGE = '0192f000-0000-7000-8000-0000000000b1';
+const BOARD = '0192f000-0000-7000-8000-0000000000b2';
+const BOARD_COMMENT = '0192f000-0000-7000-8000-0000000000b3';
+const HUB_TYPE = '0192f000-0000-7000-8000-0000000000b4';
+const ENTRY_TYPE = '0192f000-0000-7000-8000-0000000000b5';
+const WORKFLOW = '0192f000-0000-7000-8000-0000000000b6';
+const LOST_TYPE = '0192f000-0000-7000-8000-0000000000b7';
+
+/** The workspace with what the document test misses: a page and a board name their hub as `hub_id`. */
+const FILED: readonly ChangeRecord[] = [
+  ...WORKSPACE,
+  whole('page', PAGE, { hub_id: HUB, title: 'Notes', version: 1 }, HUB),
+  whole('whiteboard', BOARD, { hub_id: HUB, title: 'Plan', version: 1 }, HUB),
+  whole('whiteboard_comment', BOARD_COMMENT, { whiteboard_id: BOARD, body: 'see here' }, HUB),
+  whole('level', HUB_TYPE, { key: 'epic', hub_id: HUB }, HUB),
+  whole('entry_type', ENTRY_TYPE, { key: 'task' }),
+  whole('workflow', WORKFLOW, { key: 'default' }),
+];
+
+for (const [store, fresh] of STORES) {
+  test(`UC-SYN-04/1: a revocation takes every record filed under the hub and keeps the workspace's and the device's own (${store})`, async () => {
+    const transport = new FakeTransport()
+      .snapshotSessions({ records: FILED, cursor: 'c-1' })
+      .answer('/sync:pull', { changes: [], cursor: 'c-1', has_more: false })
+      .streamSessions({ open: true });
+    const storage = fresh();
+    const { engine } = await attached(transport, storage);
+    const stop = engine.listen({ pathsFor });
+    await settle(20);
+    stop();
+    await storage.put(CONFLICTS, 'op-1', { id: 'op-1', itemId: ITEM, field: 'notes', mine: 'mine', theirs: 'another person\'s words', at: 1 });
+    await storage.put(QUEUE, 'op-2', { id: 'op-2', seq: 1, kind: 'ITEM_PATCH', itemId: ITEM, mutation: { op_id: 'op-2', kind: 'ITEM_PATCH' }, queuedAt: 1, attempts: 0 });
+    await storage.put(REJECTED, 'op-3', { id: 'op-3', kind: 'ITEM_PATCH', itemId: ITEM, code: 'forbidden', at: 1 });
+    await new Replica(storage, new FixedClock()).apply({ op: 'ACCESS_REVOKED', entity: 'container', entity_id: HUB, container_id: HUB } as ChangeRecord);
+
+    for (const [entity, id] of [['page', PAGE], ['whiteboard', BOARD], ['whiteboard_comment', BOARD_COMMENT], ['level', HUB_TYPE], ['item', ITEM]] as const) {
+      assert.equal(await held(storage, entity, id), undefined, `${entity} ${id} survived the revocation`);
+    }
+    assert.equal(await storage.get(CONFLICTS, 'op-1'), undefined, 'a conflict of a removed entry holds another person\'s words');
+    assert.notEqual(await storage.get(QUEUE, 'op-2'), undefined, 'what the person did waits to be sent');
+    assert.notEqual(await storage.get(REJECTED, 'op-3'), undefined);
+    assert.notEqual(await held(storage, 'entry_type', ENTRY_TYPE), undefined, 'the workspace\'s entry types stay');
+    assert.notEqual(await held(storage, 'workflow', WORKFLOW), undefined);
+    assert.notEqual(await held(storage, 'item', OTHER_ITEM), undefined);
+  });
+}
+
+test('a prediction keeps the container the server filed the record under', async () => {
+  const storage = new MemoryStorage();
+  const replica = new Replica(storage, new FixedClock());
+  await replica.apply(whole('page', PAGE, { hub_id: HUB, title: 'Notes', version: 1 }, HUB));
+  assert.equal((await held(storage, 'page', PAGE))?.containerId, HUB);
+  await replica.apply(whole('entry_type', ENTRY_TYPE, { key: 'task' }));
+  assert.equal((await held(storage, 'entry_type', ENTRY_TYPE))?.containerId, null, 'filed under no container');
+  await replica.transcribe({ op: 'UPSERT', entity: 'page', entity_id: PAGE, container_id: null, payload: { title: 'Renamed' } } as ChangeRecord);
+  assert.equal((await held(storage, 'page', PAGE))?.containerId, HUB, 'the device\'s own write files nothing');
+  await replica.transcribe(whole('page', PAGE, { hub_id: HUB, title: 'Answered', version: 2 }));
+  assert.equal((await held(storage, 'page', PAGE))?.containerId, HUB, 'nor does an answer it adopts');
+});
+
+/** A record as a build before the filing held it: no `containerId` key at all. */
+const unfiled = (storage: Storage, collection: string, id: string, document: Record<string, unknown>, pending?: true) =>
+  storage.put(collection, id, { id, document: { id, ...document }, version: 1, seenAt: 0, ...(pending ? { pending } : {}) });
+
+test('UC-SYN-04 check 1, offline-sync.md §6: the filing snapshot files what it delivers and sweeps only what it should have delivered and did not', async () => {
+  const storage = new MemoryStorage();
+  const LOST_PAGE = '0192f000-0000-7000-8000-0000000000b8';
+  const MADE_HERE = '0192f000-0000-7000-8000-0000000000b9';
+  const QUEUED = '0192f000-0000-7000-8000-0000000000ba';
+  await unfiled(storage, 'entry_types', ENTRY_TYPE, { key: 'task' });
+  await unfiled(storage, 'workflows', WORKFLOW, { key: 'default' });
+  await unfiled(storage, 'pages', PAGE, { hub_id: HUB, title: 'Notes' });
+  await unfiled(storage, 'pages', LOST_PAGE, { hub_id: 'a-hub-no-longer-read', title: 'Theirs' });
+  await unfiled(storage, 'pages', MADE_HERE, { title: 'Made offline' }, true);
+  await unfiled(storage, 'entry_types', QUEUED, { key: 'waiting' });
+  await storage.put(QUEUE, 'op-q', { id: 'op-q', seq: 1, kind: 'ENTITY_PATCH', itemId: QUEUED, mutation: { op_id: 'op-q', kind: 'ENTITY_PATCH', entity: 'entry_type' }, queuedAt: 1, attempts: 0 });
+  await storage.put(META, 'position', { cursor: 'c-100', at: 0 });
+  const transport = new FakeTransport()
+    .snapshotSessions({ records: [
+      whole('entry_type', ENTRY_TYPE, { key: 'task' }),
+      whole('workflow', WORKFLOW, { key: 'default' }),
+      whole('page', PAGE, { hub_id: HUB, title: 'Notes' }, HUB),
+    ], cursor: 'c-300' })
+    .streamSessions({ open: true })
+    .answer('/sync:pull', { changes: [], cursor: 'c-100', has_more: false });
+  const { engine } = await attached(transport, storage);
+  assert.equal(await engine.resynchronise('filing'), true);
+  const stop = engine.listen({ pathsFor });
+  await settle(30);
+  stop();
+
+  assert.equal((await held(storage, 'entry_type', ENTRY_TYPE))?.containerId, null);
+  assert.equal((await held(storage, 'workflow', WORKFLOW))?.containerId, null, 'a record of the whole workspace is never swept');
+  assert.equal((await held(storage, 'page', PAGE))?.containerId, HUB);
+  assert.equal(await held(storage, 'page', LOST_PAGE), undefined, 'the snapshot no longer delivers it: the person cannot read it');
+  assert.notEqual(await held(storage, 'page', MADE_HERE), undefined, 'a record the device made and has not sent stays');
+  assert.notEqual(await held(storage, 'entry_type', QUEUED), undefined, 'a record a queued change names stays');
+  assert.deepEqual(await storage.get(META, 'resynchronisations'), { filing: 'done' });
+});
+
+// C-91: a reload between the filing snapshot's cursor and its sweep leaves the request pending,
+// so the next start reads the copy whole again and sweeps then.
+test('UC-SYN-04 check 1, offline-sync.md §6: a sweep a reload cut short runs with the next start', async () => {
+  const storage = new MemoryStorage();
+  const LOST_PAGE = '0192f000-0000-7000-8000-0000000000b8';
+  await storage.put('pages', PAGE, { id: PAGE, document: { id: PAGE, hub_id: HUB, title: 'Notes' }, version: 1, seenAt: 0, containerId: HUB });
+  await unfiled(storage, 'pages', LOST_PAGE, { hub_id: 'a-hub-no-longer-read', title: 'Theirs' });
+  await storage.put(META, 'position', { cursor: 'c-300', at: 0 });
+  await storage.put(META, 'resynchronisations', { filing: 'pending' });
+  const transport = new FakeTransport()
+    .snapshotSessions({ records: [whole('page', PAGE, { hub_id: HUB, title: 'Notes' }, HUB)], cursor: 'c-400' })
+    .streamSessions({ open: true })
+    .answer('/sync:pull', { changes: [], cursor: 'c-300', has_more: false });
+  const { engine } = await attached(transport, storage);
+  const stop = engine.listen({ pathsFor });
+  await settle(30);
+  stop();
+
+  assert.equal(transport.snapshots.length, 1, 'the copy is read whole again');
+  assert.equal(await held(storage, 'page', LOST_PAGE), undefined, 'the sweep ran with it');
+  assert.equal((await held(storage, 'page', PAGE))?.containerId, HUB);
+  assert.deepEqual(await storage.get(META, 'resynchronisations'), { filing: 'done' });
+});
+
 test('§9.4: sync.cursor_too_old empties the store and resynchronises; the device stays', async () => {
   const transport = new FakeTransport()
     .snapshotSessions({ records: WORKSPACE.slice(0, 5), cursor: 'c-old' }, { records: WORKSPACE, cursor: 'c-new' })
@@ -360,11 +491,14 @@ test('§9.4: sync.cursor_too_old empties the store and resynchronises; the devic
   const { engine, storage, device } = await attached(transport);
   // A live document's words typed offline are the device's, not the stale copy's.
   await storage.put(LIVE_UNSENT, 'page:p1', { id: 'page:p1', updates: [new Uint8Array([7])] });
+  // So are a captured file's bytes, waiting for their upload (UC-SYN-01 check 6).
+  await storage.put(FILES, 'op-capture', { bytes: new Uint8Array([4, 2]) });
   const stop = engine.listen({ pathsFor });
   await settle(30);
   stop();
 
   assert.equal(transport.snapshots.length, 2, 'the refusal led to a second initial synchronisation');
+  assert.deepEqual(await storage.get(FILES, 'op-capture'), { bytes: new Uint8Array([4, 2]) }, 'the captured bytes stay');
   assert.deepEqual(await storage.get(LIVE_UNSENT, 'page:p1'), { id: 'page:p1', updates: [new Uint8Array([7])] }, 'the unsent words stay');
   assert.equal((await storage.get<{ cursor: string }>(META, 'position'))?.cursor, 'c-new');
   assert.equal((await held(storage, 'comment', COMMENT))?.document.body, 'soon', 'the second snapshot filled the store again');
@@ -606,8 +740,10 @@ test('a fresh snapshot asked for is taken once, after the delta, and the copy ho
   const storage = await heldFromBefore();
   const transport = today();
   const { engine } = await attached(transport, storage);
+  assert.deepEqual(await engine.resynchronisations(), {});
   assert.equal(await engine.resynchronise('structure'), true);
   assert.equal(await engine.resynchronise('structure'), false, 'asked once');
+  assert.deepEqual(await engine.resynchronisations(), { structure: 'pending' });
   const stop = engine.listen({ pathsFor });
   await settle(30);
   stop();
@@ -618,6 +754,7 @@ test('a fresh snapshot asked for is taken once, after the delta, and the copy ho
   assert.deepEqual((await held(storage, 'container', COLLECTION))?.document.structure, STRUCTURE);
   assert.equal(await held(storage, 'item', OTHER_ITEM), undefined, 'a deletion since the held cursor is not written back');
   assert.deepEqual(await storage.get(META, 'resynchronisations'), { structure: 'done' });
+  assert.deepEqual(await engine.resynchronisations(), { structure: 'done' });
   assert.equal(transport.streams[0]?.lastEventId, 'c-300');
 });
 
@@ -665,6 +802,45 @@ test('a request made while the stream is open reconnects and takes the snapshot 
   assert.equal(transport.streams.length, 2, 'one reconnect');
   assert.deepEqual((await held(storage, 'container', HUB))?.document.structure, STRUCTURE);
 });
+
+/**
+ * What the store holds outside the engine's own collections, by name, and the cursor. A record the
+ * server sent again may be newer; none may be missing.
+ */
+async function copyOf(storage: Storage) {
+  const records: string[] = [];
+  for (const name of await storage.collections()) {
+    if (name === META || name === QUEUE || name === REJECTED || name === CONFLICTS) continue;
+    for (const each of await storage.all<StoredRecord<Record<string, unknown>>>(name)) records.push(`${name}/${each.id}`);
+  }
+  return { records: records.sort(), cursor: (await storage.get<{ cursor?: string }>(META, 'position'))?.cursor };
+}
+
+for (const reason of ['filing', 'structure', 'place']) {
+  for (const [how, session] of [
+    ['refused as it begins', { refuse: new TransportError('offline') }],
+    ['cut off after its first record', { records: [STRUCTURED[0]], breaks: new TransportError('offline') }],
+  ] as const) {
+    test(`a snapshot asked under ${reason} that is ${how} leaves the copy as it was, and the request waits`, async () => {
+      const storage = await heldFromBefore();
+      await unfiled(storage, 'pages', PAGE, { hub_id: HUB, title: 'Notes' });
+      const before = await copyOf(storage);
+      const transport = new FakeTransport()
+        .snapshotSessions(session)
+        .streamSessions({ open: true })
+        .answer('/sync:pull', { changes: [], cursor: 'c-100', has_more: false });
+      const { engine } = await attached(transport, storage);
+      assert.equal(await engine.resynchronise(reason), true);
+      const stop = engine.listen({ pathsFor, random: () => 1 });
+      await settle(30);
+      stop();
+
+      assert.ok(transport.snapshots.length > 0, 'the snapshot was asked');
+      assert.deepEqual(await copyOf(storage), before, 'the copy the person reads offline changed');
+      assert.equal((await engine.resynchronisations())[reason], 'pending');
+    });
+  }
+}
 
 test('offline the request waits in the store and is taken once the server answers', async () => {
   const storage = await heldFromBefore();

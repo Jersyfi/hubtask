@@ -34,6 +34,9 @@ type setOwner struct {
 	add      string
 	remove   string
 	element  string
+	// placed is the output key of the element an addition put, where it may differ from the one
+	// sent: an attach answers the person's own copy of an office file (UC-MED-06).
+	placed string
 }
 
 // Sets is the table of sets a device may change. `watchers` is in the contract's enum and
@@ -52,7 +55,10 @@ func (s Sets) owner(set work.SetName) (setOwner, bool) {
 	case work.SetMembers:
 		return setOwner{elements: s.Members, add: "AddMember", remove: "RemoveMember", element: "account_id"}, s.Members != nil
 	case work.SetAttachments:
-		return setOwner{elements: s.Attachments, add: "AttachMedia", remove: "DetachMedia", element: "media_id"}, s.Attachments != nil
+		return setOwner{
+			elements: s.Attachments, add: "AttachMedia", remove: "DetachMedia", element: "media_id",
+			placed: "placed_media_id",
+		}, s.Attachments != nil
 	}
 	return setOwner{}, false
 }
@@ -123,16 +129,22 @@ func (p PushChanges) setChange(ctx context.Context, actor appshared.ActorContext
 	// Under the device's tag, carried the way a field's reading is: the writer stamps the row and
 	// the change log entry with it, so the next device compares against the tag that decided.
 	applied := appshared.ContextWithReadings(ctx, map[string]shared.HLC{string(set): tag})
-	if _, err := p.Catalogue.Invoke(applied, name, actor, usecase.Input{
+	out, err := p.Catalogue.Invoke(applied, name, actor, usecase.Input{
 		"item_id": m.ItemID.String(), owner.element: m.Element.String(),
-	}); err != nil {
+	})
+	if err != nil {
 		return Result{}, err
 	}
 	after, err := p.Catalogue.Invoke(ctx, "GetWorkItem", actor, usecase.Input{"item_id": m.ItemID.String()})
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{OpID: m.OpID, Result: domain.Applied, EntityID: m.ItemID, ServerState: after}, nil
+	result := Result{OpID: m.OpID, Result: domain.Applied, EntityID: m.ItemID, ServerState: after}
+	if put := shared.ID(out.String(owner.placed)); nowPresent && owner.placed != "" &&
+		!put.IsZero() && put != m.Element {
+		result.PlacedElement = put
+	}
+	return result, nil
 }
 
 // presentIn reports whether the element is in the set the elements describe.

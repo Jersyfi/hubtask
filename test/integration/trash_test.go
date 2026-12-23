@@ -12,6 +12,7 @@ import (
 	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/work"
+	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
@@ -927,5 +928,209 @@ func TestTheOneTrashNamesWhoTrashedAPageOrABoard(t *testing.T) {
 	var kind *string
 	if err := pool.QueryRow(ctx, `SELECT deleted_by_type FROM page WHERE id = $1`, page.String()).Scan(&kind); err != nil || kind != nil {
 		t.Errorf("a restored page still names who trashed it: %v %v", kind, err)
+	}
+}
+
+// A hub's pages and boards go with it by cascade (`page_hub_fkey`, `whiteboard_hub_fkey`), so the
+// purge takes their field clocks itself: a page's or a board's moved place is stamped with the
+// device's reading (data-catalog.md, `field_clock`, "with the entity").
+func TestAPurgedHubTakesTheFieldClocksOfItsPagesAndBoards(t *testing.T) {
+	ctx := context.Background()
+	hub := hubFor(ctx, t, tenantA, authorA)
+	pool := adminPool(ctx, t)
+	page, board := freshID(t), freshID(t)
+	if _, err := pool.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by,
+		created_at, updated_by, updated_at) VALUES ($1, $2, $3, 'P', 'a', $4, $5, $4, $5)`,
+		page.String(), tenantA.String(), hub.String(), authorA.String(), created); err != nil {
+		t.Fatalf("writing a page: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO whiteboard (id, tenant_id, hub_id, title, created_by, created_at,
+		updated_by, updated_at) VALUES ($1, $2, $3, 'B', $4, $5, $4, $5)`,
+		board.String(), tenantA.String(), hub.String(), authorA.String(), created); err != nil {
+		t.Fatalf("writing a board: %v", err)
+	}
+	clock := func(tenant shared.ID, entity string, id shared.ID, field string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO field_clock (tenant_id, entity, entity_id, field, hlc)
+			VALUES ($1, $2, $3, $4, '1797806278803:00000:device-1')`, tenant.String(), entity, id.String(), field); err != nil {
+			t.Fatalf("writing a clock: %v", err)
+		}
+	}
+	clock(tenantA, "page", page, "parent_id")
+	clock(tenantA, "whiteboard", board, "parent_page_id")
+	clock(tenantB, "page", page, "parent_id")
+	clock(tenantB, "whiteboard", board, "parent_page_id")
+
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := trashRepo().PurgeContainers(ctx, []shared.ID{hub})
+		return err
+	}); err != nil {
+		t.Fatalf("purging the hub: %v", err)
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM page WHERE id = $1`, page.String()); n != 0 {
+		t.Fatal("the hub's page outlived it")
+	}
+	for _, id := range []shared.ID{page, board} {
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantA.String(), id.String()); n != 0 {
+			t.Errorf("%d clocks of %s stayed after its hub was purged", n, id)
+		}
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantB.String(), id.String()); n != 1 {
+			t.Errorf("another workspace's clock under %s went", id)
+		}
+	}
+}
+
+// A collection's labels and buckets go with it by cascade, and an entry's reminders and series
+// with it: each is stamped when it changes (UpdateLabel, UpdateBucket, ChangeReminder, the series),
+// so the purge takes their field clocks itself (data-catalog.md, `field_clock`, "with the entity").
+func TestAPurgeTakesTheFieldClocksOfWhatGoesByCascade(t *testing.T) {
+	ctx := context.Background()
+	pool := adminPool(ctx, t)
+	collection := collectionFor(ctx, t, tenantA, authorA)
+	label, bucket := freshID(t), freshID(t)
+	if _, err := pool.Exec(ctx, `INSERT INTO label (id, tenant_id, collection_id, name, color_token)
+		VALUES ($1, $2, $3, 'L', 'label-1')`, label.String(), tenantA.String(), collection.String()); err != nil {
+		t.Fatalf("writing a label: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO bucket (id, tenant_id, collection_id, name, order_key)
+		VALUES ($1, $2, $3, 'B', 'a')`, bucket.String(), tenantA.String(), collection.String()); err != nil {
+		t.Fatalf("writing a bucket: %v", err)
+	}
+
+	entries := collectionFor(ctx, t, tenantA, authorA)
+	task := taskIn(tenantA, authorA, entries, freshID(t), "Weekly shop", "a0")
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := itemRepo().Insert(ctx, task)
+		return err
+	}); err != nil {
+		t.Fatalf("writing the entry: %v", err)
+	}
+	reminder, rule := freshID(t), freshID(t)
+	if _, err := pool.Exec(ctx, `INSERT INTO reminder (id, tenant_id, item_id, offset_spec)
+		VALUES ($1, $2, $3, 'REL:-PT1H')`, reminder.String(), tenantA.String(), task.ID.String()); err != nil {
+		t.Fatalf("writing a reminder: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO recurrence_rule (id, tenant_id, source_item_id, rrule, time_zone, mode)
+		VALUES ($1, $2, $3, 'FREQ=WEEKLY', 'UTC', 'ON_SCHEDULE')`,
+		rule.String(), tenantA.String(), task.ID.String()); err != nil {
+		t.Fatalf("writing a series: %v", err)
+	}
+
+	clocked := map[shared.ID]string{label: "label", bucket: "bucket", reminder: "reminder", rule: "recurrence_rule"}
+	for id, entity := range clocked {
+		for _, tenant := range []shared.ID{tenantA, tenantB} {
+			if _, err := pool.Exec(ctx, `INSERT INTO field_clock (tenant_id, entity, entity_id, field, hlc)
+				VALUES ($1, $2, $3, 'name', '1797806278803:00000:device-1')`,
+				tenant.String(), entity, id.String()); err != nil {
+				t.Fatalf("writing a clock: %v", err)
+			}
+		}
+	}
+
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		if _, err := trashRepo().PurgeItems(ctx, []shared.ID{task.ID}); err != nil {
+			return err
+		}
+		_, err := trashRepo().PurgeContainers(ctx, []shared.ID{collection})
+		return err
+	}); err != nil {
+		t.Fatalf("purging: %v", err)
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM reminder WHERE id = $1`, reminder.String()); n != 0 {
+		t.Fatal("the entry's reminder outlived it")
+	}
+	if n := countIn(ctx, t, `SELECT count(*) FROM label WHERE id = $1`, label.String()); n != 0 {
+		t.Fatal("the collection's label outlived it")
+	}
+	for id, entity := range clocked {
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantA.String(), id.String()); n != 0 {
+			t.Errorf("%d clocks of the %s stayed after the purge", n, entity)
+		}
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantB.String(), id.String()); n != 1 {
+			t.Errorf("another workspace's clock under the %s's identifier went", entity)
+		}
+	}
+}
+
+// A reference to something in the trash is found by what holds it there: its own mark, its hub's
+// for a page or a board, which carry none of their own, and its collection's for an entry; another
+// workspace never sees it (the cross-tenant negative of TrashedReferenceTargets, SG-3).
+func TestTrashedReferenceTargetsFindsWhatTheTrashHoldsWithinItsWorkspace(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	hubID, collectionID := hubWithCollection(ctx, t, tenantA, authorA)
+	liveHub, _ := hubWithCollection(ctx, t, tenantA, authorA)
+	task, _, _ := trashableSubtree(ctx, t, tenantA, authorA, collectionID)
+	pool := adminPool(ctx, t)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	page, board, livePage := freshID(t), freshID(t), freshID(t)
+	for _, p := range []struct{ id, hub shared.ID }{{page, hubID}, {livePage, liveHub}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO page (id, tenant_id, hub_id, title, order_key, created_by,
+			created_at, updated_by, updated_at) VALUES ($1, $2, $3, 'P', 'a', $4, $5, $4, $5)`,
+			p.id.String(), tenantA.String(), p.hub.String(), authorA.String(), now); err != nil {
+			t.Fatalf("writing a page: %v", err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO whiteboard (id, tenant_id, hub_id, title, created_by, created_at,
+		updated_by, updated_at) VALUES ($1, $2, $3, 'B', $4, $5, $4, $5)`,
+		board.String(), tenantA.String(), hubID.String(), authorA.String(), now); err != nil {
+		t.Fatalf("writing a board: %v", err)
+	}
+	ids := []shared.ID{task.ID, page, board, livePage, hubID, collectionID, liveHub}
+	trashed := func(tenant shared.ID) map[shared.ID]repository.TrashedTarget {
+		t.Helper()
+		found := map[shared.ID]repository.TrashedTarget{}
+		if err := read(ctx, t, tenant, func(ctx context.Context) error {
+			rows, err := postgres.NewEntryLinkRepository().Trashed(ctx, ids)
+			for _, row := range rows {
+				found[row.ID] = row
+			}
+			return err
+		}); err != nil {
+			t.Fatalf("reading the trashed targets: %v", err)
+		}
+		return found
+	}
+	if found := trashed(tenantA); len(found) != 0 {
+		t.Fatalf("nothing is in the trash yet, and %v is", found)
+	}
+
+	hub := findContainer(ctx, t, tenantA, hubID)
+	batch := freshID(t)
+	stamped, _, err := hub.Trashed(deletedAt, batch, deletedByUser)
+	if err != nil {
+		t.Fatalf("the transition was refused: %v", err)
+	}
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		_, err := containerRepo().TrashSubtree(ctx, repository.ContainerTrash{
+			Container: stamped, BatchID: batch, ExpectedVersion: hub.Version,
+		})
+		return err
+	}); err != nil {
+		t.Fatalf("trashing the hub: %v", err)
+	}
+
+	found := trashed(tenantA)
+	want := map[shared.ID]repository.TrashedTarget{
+		task.ID:      {Kind: reference.KindEntry, ID: task.ID, HubID: hubID, CollectionID: collectionID},
+		page:         {Kind: reference.KindPage, ID: page, HubID: hubID},
+		board:        {Kind: reference.KindWhiteboard, ID: board, HubID: hubID},
+		hubID:        {Kind: reference.KindHub, ID: hubID},
+		collectionID: {Kind: reference.KindCollection, ID: collectionID, HubID: hubID},
+	}
+	if len(found) != len(want) {
+		t.Errorf("found %d in the trash, want %d: %+v", len(found), len(want), found)
+	}
+	for id, w := range want {
+		if found[id] != w {
+			t.Errorf("%s is found as %+v, want %+v", w.Kind, found[id], w)
+		}
+	}
+	if other := trashed(tenantB); len(other) != 0 {
+		t.Errorf("another workspace sees this one's trash: %+v", other)
 	}
 }

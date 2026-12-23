@@ -277,7 +277,7 @@ func (h CreateWhiteboardTemplate) Execute(ctx context.Context, actor appshared.A
 				return err
 			}
 		}
-		if err := t.Studio.claimAll(ctx, template.Scene, files); err != nil {
+		if err := t.Studio.claimAll(ctx, "", template.Scene, files); err != nil {
 			return err
 		}
 		return t.recordTemplate(ctx, actor, TemplateCreatedAction, template,

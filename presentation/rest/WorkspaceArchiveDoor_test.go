@@ -220,3 +220,44 @@ func TestDownloadsBeyondTheBoundAreRefused(t *testing.T) {
 		}
 	}
 }
+
+// A download refused for capacity is counted under the shedder's counter and summarised like any
+// shed call under the workspace that asked, as nothing else writes a line for it
+// (observability-reliability.md §6).
+func TestARefusedDownloadIsCountedAndSummarised(t *testing.T) {
+	const workspace = "0192f000-0000-7000-8000-00000000000b"
+	lines := captureLogs(t)
+	owner := appshared.ContextWithActor(t.Context(), appshared.ActorContext{
+		Kind: appshared.ActorUser, TenantID: shared.MustParseID(workspace),
+	})
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	signals := &shedSignal{}
+	summary := NewShedSummary(func() time.Time { return now })
+	starter := heldStarter{started: make(chan struct{}), release: make(chan struct{})}
+	door := &WorkspaceArchiveDoor{Downloads: starter, Concurrent: 1, Signals: signals, Summary: summary}
+	serve := func() *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		door.DownloadWorkspaceArchive(recorder,
+			httptest.NewRequestWithContext(owner, http.MethodPost, "/api/v1/backups:download-workspace", nil),
+			openapi.DownloadWorkspaceArchiveParams{})
+		return recorder
+	}
+	done := make(chan *httptest.ResponseRecorder, 1)
+	concurrency.Go(t.Context(), "archive.test", func(context.Context) { done <- serve() })
+	<-starter.started
+	if refused := serve(); refused.Code != http.StatusServiceUnavailable {
+		t.Fatalf("a second download answered %d, want 503", refused.Code)
+	}
+	starter.release <- struct{}{}
+	<-done
+
+	if len(signals.scopes) != 1 || signals.scopes[0] != "load_shed:archive_download" {
+		t.Errorf("counted %v, want one load_shed:archive_download", signals.scopes)
+	}
+	now = now.Add(time.Minute)
+	summary.Flush(t.Context())
+	if got := lines(); len(got) != 1 || got[0].attrs["scope"] != "load_shed:archive_download" ||
+		got[0].attrs["refused"] != "1" || got[0].attrs["tenant_id"] != workspace {
+		t.Errorf("lines %+v, want one summary of the refused download for %s", got, workspace)
+	}
+}

@@ -61,6 +61,24 @@ test('somebody who runs the installation is not sent to ask themselves', () => {
   assert.equal(chipCodes({ source: 'PLAN', lock: 'PLAN' }, operator)?.whomToAsk, 'app.source.ask_yourself_plan');
 });
 
+// UC-INS-09 check 5, deployments.md D1: in single mode the installation's value applies to every
+// workspace and is said so, never naming an installation; multi mode keeps its words.
+test('in single mode a value set above the workspace applies to every workspace', () => {
+  const single = { operates: true, single: true };
+  assert.deepEqual(chipCodes({ source: 'WORKSPACE', lock: 'INSTANCE' }, single), {
+    label: 'app.source.locked_single',
+    isLocked: true,
+    isSetHere: false,
+    source: 'app.source.locked_sentence_single',
+    whomToAsk: 'app.source.ask_yourself',
+  });
+  assert.equal(chipCodes({ source: 'INSTANCE', lock: null }, single)?.label, 'app.source.label_single');
+  assert.equal(chipCodes({ source: 'INSTANCE', lock: null }, single)?.source, 'app.source.sentence_single');
+  assert.equal(chipCodes({ source: 'DEFAULT', lock: null }, single)?.label, 'app.source.label_default');
+  assert.equal(chipCodes({ source: 'PLAN', lock: 'PLAN' }, single)?.label, 'app.source.locked_plan');
+  assert.equal(chipCodes({ source: 'INSTANCE', lock: 'INSTANCE' }, { operates: true, single: false })?.label, 'app.source.locked_instance');
+});
+
 test('no source, or one this client does not know, draws no chip', () => {
   assert.equal(chipCodes({}, member), undefined);
   assert.equal(chipCodes({ source: null, lock: null }, member), undefined);

@@ -49,6 +49,11 @@ const (
 	// person - an inventory connector, a forge hook, an active agent: deleted, the account would
 	// leave each failing every run with nobody told. They are handed over or switched off first.
 	CodeErasureBlockedByIntegration = "privacy.erasure_blocked_by_integration"
+	// CodeErasureGaveUp is the reason a case waits once the queue gave up on its erasure; its
+	// parameter `attempts` counts the attempts made.
+	CodeErasureGaveUp = "privacy.erasure_gave_up"
+	// CodeExportGaveUp is the same reason for an access or portability case's archive.
+	CodeExportGaveUp = "privacy.export_gave_up"
 	// CodeRestrictionKeptByErasure is lifting the restriction of an account a legal hold keeps
 	// from an erasure: the restriction stands until the rest of the erasure has run.
 	CodeRestrictionKeptByErasure = "privacy.restriction_kept_by_erasure"

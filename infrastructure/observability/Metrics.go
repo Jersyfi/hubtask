@@ -79,6 +79,8 @@ type Metrics struct {
 	figureDrifted     metric.Int64Counter
 	awarenessRelayed  metric.Int64Counter
 	documentBacklog   metric.Int64Counter
+	documentSeeds     metric.Int64Counter
+	documentCloses    metric.Int64Counter
 	mediaReclaimFail  metric.Int64Counter
 	notificationsRec  metric.Int64Counter
 	notificationsSent metric.Float64Histogram
@@ -911,6 +913,18 @@ func (m *Metrics) mediaInstruments(meter metric.Meter) error {
 	); err != nil {
 		return fmt.Errorf("document backlog counter: %w", err)
 	}
+	if m.documentSeeds, err = meter.Int64Counter(
+		namespace+"_realtime_seeds_total",
+		metric.WithDescription("Seeds of a live document that started anew, by outcome: stored, refused, or too_large to be sent."),
+	); err != nil {
+		return fmt.Errorf("document seed counter: %w", err)
+	}
+	if m.documentCloses, err = meter.Int64Counter(
+		namespace+"_realtime_closes_total",
+		metric.WithDescription("Ended live document connections, by the close code the client was told."),
+	); err != nil {
+		return fmt.Errorf("document close counter: %w", err)
+	}
 	if m.mediaReclaimFail, err = meter.Int64Counter(
 		namespace+"_media_reclaim_failed_total",
 		metric.WithDescription("Orphaned media objects whose bytes storage would not release."),
@@ -944,6 +958,18 @@ func (m *Metrics) AwarenessRelayed(ctx context.Context, outcome string) {
 // part of the log (`incomplete`): logs that stay uncompacted (offline-sync.md SY-F, A-24).
 func (m *Metrics) DocumentBacklog(ctx context.Context, outcome string) {
 	m.documentBacklog.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", outcome)))
+}
+
+// DocumentSeed counts the seed of a live document's generation: `stored`, `refused` - another
+// writer's stood first, or it was no state - or `too_large`, which its writer did not send.
+func (m *Metrics) DocumentSeed(ctx context.Context, outcome string) {
+	m.documentSeeds.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", outcome)))
+}
+
+// DocumentClosed counts an ended live document connection by its close code; 4409 is a document
+// that started anew under it.
+func (m *Metrics) DocumentClosed(ctx context.Context, code int) {
+	m.documentCloses.Add(ctx, 1, metric.WithAttributes(attribute.Int("code", code)))
 }
 
 // MediaReclaimFailed counts the orphans a pass could not reclaim. They stay marked and the next
@@ -1213,7 +1239,8 @@ func (m *Metrics) OutboundHTTP(ctx context.Context, targetClass string, seconds 
 }
 
 // RateLimited counts a call turned away by a limit. scope says which limit: ip, token, tenant
-// for the rate limiter, load_shed for the shedder, load_shed_tenant for a workspace over its share, bulkhead:<compartment> for a full
+// for the rate limiter, load_shed:<class> for the shedder, load_shed_tenant for a workspace over its share,
+// load_shed:archive_download for a download over the bound, bulkhead:<compartment> for a full
 // compartment. The set is written by hand and stays small - that is what keeps it a label.
 func (m *Metrics) RateLimited(ctx context.Context, scope string) {
 	m.rateLimited.Add(ctx, 1, metric.WithAttributes(attribute.String("scope", scope)))

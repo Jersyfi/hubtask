@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
@@ -68,12 +69,12 @@ func TestAPictureIsAttachedToAPage(t *testing.T) {
 		t.Fatalf("recorded %v", last.Action)
 	}
 	secret := f.create(t, anna, private, "", "Notes", "")
-	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), secret.ID, privatePic); err != nil {
+	if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), secret.ID, privatePic); err != nil {
 		t.Fatal(err)
 	}
 
 	other := f.create(t, bert, hub, "", "Copy", "")
-	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), other.ID, annasPicture); err != nil {
+	if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), other.ID, annasPicture); err != nil {
 		t.Errorf("a picture a readable page holds: %v", err)
 	}
 	for _, c := range []struct {
@@ -84,11 +85,11 @@ func TestAPictureIsAttachedToAPage(t *testing.T) {
 		{"an upload not confirmed", pendingPic},
 		{"no upload at all", shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c299")},
 	} {
-		if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), other.ID, c.object); code(err) != "pages.media_not_found" {
+		if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), other.ID, c.object); code(err) != "pages.media_not_found" {
 			t.Errorf("%s: got %v", c.name, err)
 		}
 	}
-	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), secret.ID, annasPicture); code(err) == "" {
+	if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), secret.ID, annasPicture); code(err) == "" {
 		t.Error("somebody outside the private hub attached a file to its page")
 	}
 }
@@ -174,20 +175,20 @@ func TestAttachingWhatAPageHoldsAgainIsARetry(t *testing.T) {
 	f.space.Media = uploads{store: f.store}
 	ctx := context.Background()
 	page := f.create(t, anna, hub, "", "Handbook", "")
-	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), page.ID, annasPicture); err != nil {
+	if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), page.ID, annasPicture); err != nil {
 		t.Fatal(err)
 	}
 	for range MaxMediaPerPage - 1 {
 		f.store.media[page.ID] = append(f.store.media[page.ID], f.space.IDs.NewID())
 	}
 	recorded := len(f.trail.entries)
-	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), page.ID, annasPicture); err != nil {
+	if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), page.ID, annasPicture); err != nil {
 		t.Fatalf("the retry answered %v", err)
 	}
 	if len(f.trail.entries) != recorded {
 		t.Fatal("a retry that changed nothing was recorded")
 	}
-	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), page.ID, annasFile); code(err) != "pages.media_full" {
+	if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), page.ID, annasFile); code(err) != "pages.media_full" {
 		t.Fatalf("a new file on a full page answered %v", err)
 	}
 }
@@ -241,9 +242,102 @@ func TestACoversFileNeverCountsAgainstThePagesPictures(t *testing.T) {
 	for range MaxMediaPerPage - 1 {
 		f.store.media[covered.ID] = append(f.store.media[covered.ID], f.space.IDs.NewID())
 	}
-	if err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), covered.ID, annasFile); err != nil {
+	if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), covered.ID, annasFile); err != nil {
 		t.Fatalf("the last picture beside a cover answered %v", err)
 	}
 }
 
 func (uploads) Claim(context.Context, shared.ID) error { return nil }
+
+// annasPlan is Anna's office file.
+var annasPlan = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c205")
+
+// withPlan adds Anna's office file to the uploads.
+type withPlan struct{ uploads }
+
+func (w withPlan) Find(ctx context.Context, id shared.ID) (media.Object, error) {
+	if id == annasPlan {
+		return media.Object{ID: id, Status: media.StatusReady, CreatedBy: anna, FileName: "plan.docx"}, nil
+	}
+	return w.uploads.Find(ctx, id)
+}
+
+type holderWriters struct {
+	writes bool
+	asked  []shared.ID
+}
+
+func (w *holderWriters) WritesAHolder(_ context.Context, _ appshared.ActorContext, id shared.ID) (bool, error) {
+	w.asked = append(w.asked, id)
+	return w.writes, nil
+}
+
+// copier copies the file it is asked of; none copies nothing, as CopyFiles answers a file that is
+// no longer ready.
+type copier struct {
+	asked []shared.ID
+	none  bool
+}
+
+func (c *copier) CopyOfficeFiles(_ context.Context, _ appshared.ActorContext, ids []shared.ID) (map[shared.ID]shared.ID, error) {
+	c.asked = append(c.asked, ids...)
+	if c.none {
+		return nil, nil
+	}
+	return map[shared.ID]shared.ID{ids[0]: shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c2f0")}, nil
+}
+
+// UC-DOC-14 check 5: an office file somebody else uploaded, attached by a person who may change
+// none of the places that hold it, becomes the page's own copy, which the answer names, so their
+// edit reaches no other page or board; one they may change a holder of and a picture are attached
+// themselves.
+func TestAReadersOfficeFileIsAttachedAsThePagesOwnCopy(t *testing.T) {
+	for _, writes := range []bool{false, true} {
+		f := newFixture()
+		f.space.Media = withPlan{uploads{store: f.store}}
+		writers, copies := &holderWriters{writes: writes}, &copier{}
+		f.space.Writers, f.space.Copier = writers, copies
+		ctx := context.Background()
+		annas := f.create(t, anna, hub, "", "Handbook", "")
+		for _, own := range []shared.ID{annasPlan, annasPicture} {
+			if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), annas.ID, own); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(writers.asked) != 0 || len(copies.asked) != 0 {
+			t.Fatalf("the uploader's own file was asked about: %v, %v", writers.asked, copies.asked)
+		}
+		other := f.create(t, bert, hub, "", "Copy", "")
+		out, err := (AttachPageMedia{Space: f.space}).Descriptor().Handler.Invoke(ctx, as(bert),
+			usecase.Input{"page_id": other.ID.String(), "media_id": annasPlan.String()})
+		if err != nil {
+			t.Fatalf("writes a holder %v: %v", writes, err)
+		}
+		held := shared.MustParseID(out["placed_media_id"].(string))
+		if (held == annasPlan) != writes || out["media_id"] != annasPlan.String() || f.store.media[other.ID][0] != held {
+			t.Errorf("writes a holder %v: answered %v, the page holds %v", writes, out, f.store.media[other.ID])
+		}
+		if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), other.ID, annasPicture); err != nil || len(writers.asked) != 1 {
+			t.Errorf("a picture was asked about: %v, %v", writers.asked, err)
+		}
+	}
+}
+
+// A copy that is wanted and not made refuses the attach: the file itself on the page would give
+// its writers the edit of a file they only read (UC-DOC-14 check 5).
+func TestAPageWhoseCopyIsNotMadeHoldsNothing(t *testing.T) {
+	f := newFixture()
+	f.space.Media = withPlan{uploads{store: f.store}}
+	f.space.Writers, f.space.Copier = &holderWriters{}, &copier{none: true}
+	ctx := context.Background()
+	annas := f.create(t, anna, hub, "", "Handbook", "")
+	if _, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(anna), annas.ID, annasPlan); err != nil {
+		t.Fatal(err)
+	}
+	other := f.create(t, bert, hub, "", "Copy", "")
+
+	_, err := (AttachPageMedia{Space: f.space}).Execute(ctx, as(bert), other.ID, annasPlan)
+	if err == nil || shared.AsError(err).DetailCode != "media.not_ready" || len(f.store.media[other.ID]) != 0 {
+		t.Fatalf("attached %v, %v; want media.not_ready", f.store.media[other.ID], err)
+	}
+}

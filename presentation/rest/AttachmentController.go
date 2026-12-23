@@ -7,6 +7,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/Jersyfi/hubtask/core/application/usecase"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/presentation/openapi"
 )
 
@@ -29,5 +30,9 @@ func attachmentsResponse(out usecase.Output) openapi.ItemAttachments {
 	for _, id := range ids {
 		carried = append(carried, uuidValue(id))
 	}
-	return openapi.ItemAttachments{ItemId: uuidValue(out.String("item_id")), MediaIds: carried}
+	answer := openapi.ItemAttachments{ItemId: uuidValue(out.String("item_id")), MediaIds: carried}
+	if placed := out.String("placed_media_id"); placed != "" {
+		answer.PlacedMediaId = uuidPointer(shared.ID(placed))
+	}
+	return answer
 }

@@ -52,6 +52,24 @@ export class BoardVersions {
   }
 }
 
+/**
+ * A rename sent with `version`, and once more where it is refused as changed meanwhile and the
+ * board read again still holds the title this screen read: another writer's save counts the
+ * version up without touching the title. A title changed meanwhile keeps the refusal.
+ */
+export async function renameOnceMore<R>(
+  title: string, version: number, send: (version: number) => Promise<R>, read: () => Promise<{ readonly title: string; readonly version: number }>,
+): Promise<R> {
+  try {
+    return await send(version);
+  } catch (error) {
+    if (!(error as { isVersionConflict?: boolean }).isVersionConflict) throw error;
+    const fresh = await read();
+    if (fresh.title !== title) throw error;
+    return send(fresh.version);
+  }
+}
+
 /** The ten label colours a sticky note or shape may take, in the design system's order. */
 export const BOARD_COLOURS = ['amber', 'lime', 'green', 'teal', 'blue', 'violet', 'magenta', 'red', 'orange', 'slate'] as const;
 
@@ -119,24 +137,13 @@ export function readNative(text: string): { title: string; elements: Element[] }
 }
 
 /**
- * Places the uploads that pictures and files carried onto a board draw - pasted from another board
- * or read from an export - so the board's readers read them: a reader is judged by the boards
- * holding an upload, not by the scene (UC-CNV-08). Answers the uploads that could not be placed;
- * those draw as a placeholder.
+ * Places the uploads that pictures and files carried onto a board draw - pasted from another board,
+ * read from an export or kept by a workspace template - so the board's readers read them: a reader
+ * is judged by the boards holding an upload, not by the scene (UC-CNV-08). Answers the objects as
+ * the board then holds them, an office file named by the board's own copy where the server made
+ * one (`placed_media_id`), and the uploads that could not be placed; those draw as a placeholder.
  */
-export async function placeCarried(elements: readonly Element[], place: (mediaId: string) => Promise<unknown>): Promise<string[]> {
-  const ids = [...new Set(elements.flatMap((e) => ((e.kind === 'IMAGE' || e.kind === 'FILE') && e.media_id ? [e.media_id] : [])))];
-  const outcomes = await Promise.allSettled(ids.map((id) => place(id)));
-  return ids.filter((_, i) => outcomes[i]?.status === 'rejected');
-}
-
-/**
- * Places the uploads a workspace template's objects draw and answers the objects as the board then
- * holds them: an office file a template keeps is placed as the board's own copy, which the server
- * names in `placed_media_id` (`specification.md` §7.1). Answers the uploads that could not be
- * placed too; those draw as a placeholder.
- */
-export async function placeTemplateFiles(
+export async function placeCarried(
   elements: readonly Element[],
   place: (mediaId: string) => Promise<{ placed_media_id?: string }>,
 ): Promise<{ elements: Element[]; failed: string[] }> {
@@ -150,7 +157,7 @@ export async function placeTemplateFiles(
     else failed.push(id);
   });
   return {
-    elements: elements.map((e) => (e.media_id && held.has(e.media_id) ? { ...e, media_id: held.get(e.media_id) } : e)),
+    elements: elements.map((e) => (e.media_id && held.has(e.media_id) && held.get(e.media_id) !== e.media_id ? { ...e, media_id: held.get(e.media_id) } : e)),
     failed,
   };
 }

@@ -297,7 +297,9 @@ integration test holds both lists to the foreign keys the schema has.
 them after the later file is applied. `work_items` also carries `recurrence_source_id`, a reference
 to another `work_items` row without a foreign key. Of the three, only `cover_media_id` is a foreign
 key in Hubtask's own schema, and its restore applies `media_objects`, which references nothing,
-before `work_items` instead (and empties a replaced workspace in the reverse of that order).
+before `work_items` instead (and empties a replaced workspace in the reverse of that order). Hubtask's
+restore writes the live documents (`realtime_*`) last and leaves out one whose page or board is not
+there: no foreign key says so, and without its owner nothing would ever remove it.
 
 ## 7. Media
 

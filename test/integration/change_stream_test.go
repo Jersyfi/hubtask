@@ -194,6 +194,97 @@ func TestADeletionComesBackWithoutAPayload(t *testing.T) {
 	}
 }
 
+// recordOf writes one more entry for an entity already recorded, an upsert with its text or a
+// deletion without any.
+func recordOf(
+	ctx context.Context, t *testing.T, tenant, actor, container shared.ID, entity string,
+	entityID shared.ID, op changelog.Operation,
+) {
+	t.Helper()
+
+	reading, err := shared.HLC{}.Tick(created, "server-1")
+	if err != nil {
+		t.Fatalf("stamping: %v", err)
+	}
+	var payload map[string]any
+	if op == changelog.Upsert {
+		payload = map[string]any{"body": "Move this"}
+	}
+	if err := write(ctx, t, tenant, func(ctx context.Context) error {
+		return postgres.NewChangeLog().Record(ctx, changelog.Change{
+			TenantID: tenant, Entity: entity, EntityID: entityID, Op: op,
+			ContainerID: container, ActorID: actor, HLC: reading, Payload: payload,
+		})
+	}); err != nil {
+		t.Fatalf("recording the change: %v", err)
+	}
+}
+
+// A deletion takes its entity's earlier records with it, so a device behind the cursor pulls only
+// the deletion, not the words the entity once held (data-protection.md §5). Another entity's
+// records, and another workspace's record of the same identifier, stay.
+func TestADeviceBehindTheCursorPullsOnlyTheDeletion(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+
+	start := latestSeq(ctx, t, tenantA)
+	otherStart := latestSeq(ctx, t, tenantB)
+	container := freshID(t)
+	deleted := recordChange(ctx, t, tenantA, authorA, container, "comment")
+	recordOf(ctx, t, tenantA, authorA, container, "comment", deleted, changelog.Upsert)
+	kept := recordChange(ctx, t, tenantA, authorA, container, "comment")
+	recordOf(ctx, t, tenantB, authorB, freshID(t), "comment", deleted, changelog.Upsert)
+
+	recordOf(ctx, t, tenantA, authorA, container, "comment", deleted, changelog.Delete)
+
+	entries := readChanges(ctx, t, tenantA, start, 10)
+	if len(entries) != 2 {
+		t.Fatalf("%d entries after the cursor, want the other entity's and the deletion: %+v",
+			len(entries), entries)
+	}
+	if entries[0].EntityID != kept || entries[0].Op != changelog.Upsert {
+		t.Errorf("first %+v, want the other entity's record", entries[0])
+	}
+	if deletion := entries[1]; deletion.EntityID != deleted || deletion.Op != changelog.Delete ||
+		deletion.Payload != nil {
+		t.Errorf("then %+v, want the deletion alone", entries[1])
+	}
+	other := readChanges(ctx, t, tenantB, otherStart, 10)
+	if len(other) != 1 || other[0].EntityID != deleted {
+		t.Errorf("another workspace's record of the same identifier went: %+v", other)
+	}
+}
+
+// An entry that stands for its entity's whole past - a comment taken back - takes the earlier
+// records with it, as a deletion does, and stands alone with what it carries
+// (data-protection.md §5).
+func TestAnEntryThatReplacesItsPastLeavesOnlyItself(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+
+	start := latestSeq(ctx, t, tenantA)
+	container := freshID(t)
+	comment := recordChange(ctx, t, tenantA, authorA, container, "whiteboard_comment")
+	reading, err := shared.HLC{}.Tick(created, "server-1")
+	if err != nil {
+		t.Fatalf("stamping: %v", err)
+	}
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		return postgres.NewChangeLog().Record(ctx, changelog.Change{
+			TenantID: tenantA, Entity: "whiteboard_comment", EntityID: comment, Op: changelog.Upsert,
+			ContainerID: container, ActorID: authorA, HLC: reading, Replaces: true,
+			Payload: map[string]any{"body": "", "deleted": true},
+		})
+	}); err != nil {
+		t.Fatalf("recording the take-back: %v", err)
+	}
+
+	entries := readChanges(ctx, t, tenantA, start, 10)
+	if len(entries) != 1 || entries[0].Payload["deleted"] != true {
+		t.Fatalf("after the take-back the log holds %+v, want the take-back alone", entries)
+	}
+}
+
 // Gate SG-3, and the acceptance criterion's first half: a client sees only its own tenant's
 // records. Row level security narrows the walk rather than failing it, which is the stronger
 // property - a query that errored would still have had to be trusted not to match.

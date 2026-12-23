@@ -312,6 +312,9 @@ func mutationResult(result syncservice.Result) openapi.SyncMutationResult {
 		state := result.ServerState
 		out.ServerState = &state
 	}
+	if !result.PlacedElement.IsZero() {
+		out.PlacedElement = uuidPointer(result.PlacedElement)
+	}
 	if result.Conflict != nil {
 		field := result.Conflict.Field
 		out.Conflict = &struct {

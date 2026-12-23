@@ -5,9 +5,9 @@ context: work
 actors: [PE-person, PE-member, PE-admin]
 deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-05, P-11, P-13]
-state: partial
+state: built
 tasks: []
-checked_by: [apps/webapp/e2e/kompassmove.test.mjs, apps/webapp/e2e/kompasssidebar.test.mjs, apps/webapp/src/lib/moving.test.ts, apps/webapp/src/lib/frame/toasts.test.ts, packages/design-system/test/navtree.test.js]
+checked_by: [apps/webapp/e2e/kompassmove.test.mjs, packages/sync-engine/test/queue.test.ts, apps/webapp/src/lib/data/replica.test.ts, apps/webapp/src/lib/data/queueplaces.test.ts, core/application/service/sync/Places_test.go, test/integration/push_places_test.go, apps/webapp/e2e/kompasssidebar.test.mjs, apps/webapp/src/lib/moving.test.ts, apps/webapp/src/lib/frame/toasts.test.ts, packages/design-system/test/navtree.test.js]
 ---
 
 # Order and move places and contents in the sidebar, and take it back
@@ -58,7 +58,3 @@ chooses *Change order* and moves it with the grips.
   several rows at once.
 * A collection to another hub is [UC-WRK-39](./UC-WRK-39-bring-a-collection-to-another-hub-without-running-into-obstacles.md);
   an entry's own order and move stay [UC-WRK-06](./UC-WRK-06-put-work-in-order-and-move-it-where-it-belongs.md).
-
-## Today
-
-* Check 8: met in part — a move stands at once with *waiting* until the server answers and a refusal springs it back with its reason; offline the sidebar says the move needs a connection and that nothing changed (`kompassmove.test.mjs`). It is not kept to be sent later: the push frame carries no move of a page, a board or a container (`apps/webapp/src/lib/data/replica.ts` `mutationFor`), a change to the sync protocol named in the navigation concept's open points (`docs/backlog/navigation/README.md`).

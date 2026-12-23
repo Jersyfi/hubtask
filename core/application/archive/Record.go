@@ -238,6 +238,10 @@ type Entity struct {
 	// An incremental learns of such a deletion only from the complete set, so it is Whole although
 	// its table carries a change stamp (backup-restore.md §3: deleted objects would come back).
 	Unmarked bool
+	// RestoredWhole marks an entity that comes back only where the workspace is restored whole - a
+	// replace, or into a new one. A live document's log is the case: its rows are places in one
+	// order, and the archive's among those written since are neither document (backup-restore.md §8.2).
+	RestoredWhole bool
 	// Keys are the columns that make up a record's identity, in the order Record.ID joins them
 	// with "/" - the primary key without `tenant_id`, because the tenant comes from the scope a
 	// restore runs in rather than from the archive.
@@ -353,7 +357,7 @@ type KeyReference struct {
 }
 
 // realtimeHead is how the update log and the snapshots name their document's head: by the
-// document's own identity and kind, which no restore remaps.
+// document's identity, which is its page's or board's and changes only with theirs, and its kind.
 var realtimeHead = []KeyReference{
 	{Field: "document_id", Table: "realtime_document", Key: "document_id"},
 	{Field: "kind", Table: "realtime_document", Key: "kind"},
@@ -679,17 +683,17 @@ var entities = []Entity{
 	// row says when it changed, and retention removes compacted history without a marker. The head
 	// precedes what names it; an author erased since is cleared.
 	{
-		Name: "realtime_documents", Table: "realtime_document", Whole: true, Unmarked: true, Later: true,
+		Name: "realtime_documents", Table: "realtime_document", Whole: true, Unmarked: true, Later: true, RestoredWhole: true,
 		Keys: []string{"document_id", "kind"},
 	},
 	{
-		Name: "realtime_updates", Table: "realtime_update", Whole: true, Later: true,
+		Name: "realtime_updates", Table: "realtime_update", Whole: true, Later: true, RestoredWhole: true,
 		Keys:       []string{"document_id", "kind", "seq"},
 		References: []Reference{{Field: "author_id", Table: "account", Clearable: true}},
 		ByKey:      realtimeHead,
 	},
 	{
-		Name: "realtime_snapshots", Table: "realtime_snapshot", Whole: true, Later: true,
+		Name: "realtime_snapshots", Table: "realtime_snapshot", Whole: true, Later: true, RestoredWhole: true,
 		Keys:  []string{"document_id", "kind", "up_to_seq"},
 		ByKey: realtimeHead,
 	},
@@ -1532,17 +1536,24 @@ func NotRestored() map[string]string { return maps.Clone(notRestored) }
 // RestoredEntities are the entities a restore writes, in the order it writes them: a row's parents
 // before the row, so that the files are applied in sequence without deferring a foreign key.
 //
-// The format's order with one change. `work_items` names `media_objects` in `cover_media_id` and
+// The format's order with two changes. `work_items` names `media_objects` in `cover_media_id` and
 // `accounts` in `avatar_media_id`, references the format writes forward (tenant-export.md §6) and
 // the schema enforces immediately, so the media are applied first, after the tenant - they
 // reference nothing else, which is what makes that free. The same
 // order, reversed, is what a replace empties the tenant in, and there it takes the covered entries
 // out before the media their `ON DELETE RESTRICT` would hold.
+//
+// The live documents come last, after every page and board (LiveDocument.go).
 func RestoredEntities() []Entity {
 	media, _ := FindEntityByTable("media_object")
 	out := make([]Entity, 0, len(entities))
+	var live []Entity
 	for _, entity := range entities {
 		if _, kept := notRestored[entity.Table]; kept || entity.Table == media.Table {
+			continue
+		}
+		if entity.IsLiveDocument() {
+			live = append(live, entity)
 			continue
 		}
 		out = append(out, entity)
@@ -1550,7 +1561,7 @@ func RestoredEntities() []Entity {
 			out = append(out, media)
 		}
 	}
-	return out
+	return append(out, live...)
 }
 
 // HasOwnIdentity reports an entity whose identity is a single `id` column of its own rather than a

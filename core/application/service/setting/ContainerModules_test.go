@@ -92,3 +92,63 @@ func TestThePlaceNamesTheOptionsInUseThere(t *testing.T) {
 		t.Errorf("a hub with Workflows off names %v in use", got)
 	}
 }
+
+// The hub list's viewer reads the modules of every hub at once and answers each as the hub's own
+// read does: a hub that narrowed one off lists it off, a hub that stores nothing the workspace's.
+func TestTheHubsModulesReadTogetherAreEachHubsOwn(t *testing.T) {
+	ctx := context.Background()
+	modules, _, _ := fixture()
+	second := shared.MustParseID("018f0000-0000-7000-8000-0000000000ef")
+	set := settingservice.SetModule{Modules: modules}
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleCommand{Module: module.Planning, Switch: settingservice.SwitchOn}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := set.Execute(ctx, actor(), settingservice.SetModuleCommand{Module: module.Planning, Switch: settingservice.SwitchOff, HubID: hub}); err != nil {
+		t.Fatal(err)
+	}
+	read := settingservice.ListContainerModules{Modules: modules}
+	alone, err := read.Execute(ctx, actor(), hub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	together, err := modules.HubsOn(ctx, actor(), []shared.ID{hub, second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(together[hub], alone) {
+		t.Errorf("the hub read together lists %v, alone %v", together[hub], alone)
+	}
+	if slices.Contains(together[hub], module.Planning) || !slices.Contains(together[second], module.Planning) {
+		t.Errorf("PLANNING: %v at the hub that narrowed it off, %v at the other", together[hub], together[second])
+	}
+}
+
+// The layers above the workspace decide for the hubs read together too: a module the installation
+// or the plan locks off is on at none, whatever the workspace switched, and one they set on without
+// the workspace's word is on at each.
+func TestTheInstallationAndThePlanDecideForTheHubsReadTogether(t *testing.T) {
+	second := shared.MustParseID("018f0000-0000-7000-8000-0000000000ef")
+	for _, level := range []domain.Level{domain.LevelInstance, domain.LevelPlan} {
+		t.Run(string(level), func(t *testing.T) {
+			ctx := context.Background()
+			modules, store, _ := fixture()
+			store.rows[workspaceAt] = map[domain.Key]domain.Entry{module.Planning.SettingKey(): {Value: true, Hold: domain.HoldSet}}
+			above := store.instance
+			if level == domain.LevelPlan {
+				above = store.plan
+			}
+			above.Entries[module.Planning.SettingKey()] = domain.Entry{Value: false, Hold: domain.HoldLock}
+			above.Entries[module.ServiceDesk.SettingKey()] = domain.Entry{Value: true, Hold: domain.HoldLock}
+
+			together, err := modules.HubsOn(ctx, actor(), []shared.ID{hub, second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, at := range []shared.ID{hub, second} {
+				if together[at].Has(module.Planning) || !together[at].Has(module.ServiceDesk) {
+					t.Errorf("%s has %v on, want SERVICE_DESK and not PLANNING", at, together[at])
+				}
+			}
+		})
+	}
+}

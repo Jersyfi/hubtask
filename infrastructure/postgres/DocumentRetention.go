@@ -215,11 +215,21 @@ func (DocumentTrash) Remove(
 		entity string
 		delete func(ids []pgtype.UUID) (int64, error)
 	}{
+		// A page's and a board's place clocks go with it: a move stamps them with the device's
+		// reading (data-catalog.md, field_clock), as the trash's purge takes an entry's.
 		{knowledge.DocumentKind, func(ids []pgtype.UUID) (int64, error) {
-			return queries.DeleteTrashedPages(ctx, sqlc.DeleteTrashedPagesParams{Ids: ids, Cutoff: at})
+			n, err := queries.DeleteTrashedPages(ctx, sqlc.DeleteTrashedPagesParams{Ids: ids, Cutoff: at})
+			if err != nil {
+				return 0, err
+			}
+			return n, queries.PurgeClocksOfDeletedPages(ctx, ids)
 		}},
 		{whiteboard.DocumentKind, func(ids []pgtype.UUID) (int64, error) {
-			return queries.DeleteTrashedWhiteboards(ctx, sqlc.DeleteTrashedWhiteboardsParams{Ids: ids, Cutoff: at})
+			n, err := queries.DeleteTrashedWhiteboards(ctx, sqlc.DeleteTrashedWhiteboardsParams{Ids: ids, Cutoff: at})
+			if err != nil {
+				return 0, err
+			}
+			return n, queries.PurgeClocksOfDeletedWhiteboards(ctx, ids)
 		}},
 		{goalEntity, func(ids []pgtype.UUID) (int64, error) {
 			return queries.DeleteTrashedGoals(ctx, sqlc.DeleteTrashedGoalsParams{Ids: ids, Cutoff: at})

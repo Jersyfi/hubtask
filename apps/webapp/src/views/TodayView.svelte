@@ -66,6 +66,7 @@
   import { preferences } from '../lib/data/preferences.svelte.ts';
   import { entrySlaPath } from '../lib/data/desk.svelte.ts';
   import { watchPageReviews, type ReviewRow } from '../lib/data/reviews.svelte.ts';
+  import { hubsToReview } from '../lib/data/hubviewer.ts';
   import SprintBurndown from '../lib/plans/SprintBurndown.svelte';
   import { sprintPath } from '../lib/data/sprints.svelte.ts';
   import SlaRemaining from '../lib/servicedesk/SlaRemaining.svelte';
@@ -414,14 +415,20 @@
   }
   /** The pages waiting for the reader's review (§3.3), where pages are on at their hub. */
   let reviews = $state<ReviewRow[]>([]);
+  // With the hub list's `viewer`, only the hubs that hold a page to review are read.
+  const reviewHubs = $derived.by(() => {
+    const viewers = containers.viewers;
+    return viewers ? hubsToReview(viewers, hubIds ? hubIds.split(' ') : []).join(' ') : undefined;
+  });
   $effect(() => {
-    const ids = productBands.includes('reviews') && hubIds ? hubIds.split(' ') : [];
+    const ids = productBands.includes('reviews') && hubIds ? (reviewHubs ?? hubIds).split(' ').filter(Boolean) : [];
     const viewer = actor.account?.id;
+    const due = reviewHubs !== undefined;
     if (ids.length === 0) {
       reviews = [];
       return;
     }
-    return untrack(() => watchPageReviews(ids, viewer, (rows) => (reviews = rows)));
+    return untrack(() => watchPageReviews(ids, viewer, (rows) => (reviews = rows), { due }));
   });
   const waitingCount = $derived((waitingApprovals?.length ?? 0) + heldRows.length + reviews.length);
 

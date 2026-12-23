@@ -52,22 +52,43 @@ type ItemAttachmentWriter struct {
 	Gate        EntryGate
 	Attachments mediarepo.Attachments
 	Media       MediaReferences
-	Authorizer  Authorizer
-	Events      outbox.Events
-	Changes     changelog.ChangeLog
-	Audit       audit.Sink
-	Activity    ActivityJournal
-	UnitOfWork  persistence.UnitOfWork
-	Clock       clock.Clock
-	IDs         clock.IDGenerator
-	HLC         clock.HLCSource
+	// Placing answers the file an attach puts on the entry: the one named, or the placer's own
+	// copy; nil puts the one named (media.Placing).
+	Placing FilePlacing
+	// Copies answers the copy of a file the entry already holds, which a repeated attach is
+	// answered instead of a new copy; nil reads none.
+	Copies     HeldCopies
+	Authorizer Authorizer
+	Events     outbox.Events
+	Changes    changelog.ChangeLog
+	Audit      audit.Sink
+	Activity   ActivityJournal
+	UnitOfWork persistence.UnitOfWork
+	Clock      clock.Clock
+	IDs        clock.IDGenerator
+	HLC        clock.HLCSource
+}
+
+// FilePlacing is the media module's one answer to how a person puts a file they name at a place:
+// refused as not found where they neither uploaded it nor read it at a place that holds it, as
+// their own copy of an office file they may change at no place that holds it (UC-MED-06).
+type FilePlacing interface {
+	Place(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (shared.ID, error)
+	// Copies asks Place's read question and answers whether Place would put a copy.
+	Copies(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (bool, error)
+}
+
+// HeldCopies answers the copy of a file an entry already holds (media_object.copied_from).
+type HeldCopies interface {
+	CopyHeld(ctx context.Context, itemID, sourceID shared.ID) (shared.ID, bool, error)
 }
 
 // AttachMedia puts a file on an entry.
 //
-// The bytes are shared, never copied: attaching the same object to three entries is three
-// references to one file, which is what the reference count counts and what the reconciliation job
-// decides deletion by (data-protection.md §5).
+// The bytes are shared: attaching the same object to three entries is three references to one
+// file, which is what the reference count counts and what the reconciliation job decides deletion
+// by (data-protection.md §5). The one exception is the placer's own copy of an office file that
+// FilePlacing answers.
 type AttachMedia struct {
 	Writer ItemAttachmentWriter
 }
@@ -93,6 +114,8 @@ type AttachmentCommand struct {
 type ItemAttachmentSet struct {
 	ItemID   shared.ID
 	MediaIDs []shared.ID
+	// Placed is the file an attach put: the one named, or the placer's own copy of it.
+	Placed shared.ID
 }
 
 // Execute puts the file on the entry and returns what it now carries.
@@ -171,6 +194,14 @@ func (w ItemAttachmentWriter) change(
 	}); err != nil {
 		return ItemAttachmentSet{}, err
 	}
+	// Outside the transaction, as storage is: a copy is written before the entry holds it.
+	if want == attaching && w.Placing != nil {
+		placed, err := w.place(ctx, actor, cmd)
+		if err != nil {
+			return ItemAttachmentSet{}, err
+		}
+		cmd.MediaID = placed
+	}
 
 	var carried ItemAttachmentSet
 	err = w.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
@@ -220,6 +251,9 @@ func (w ItemAttachmentWriter) change(
 			return err
 		}
 		carried = ItemAttachmentSet{ItemID: cmd.ItemID, MediaIDs: ids}
+		if want == attaching {
+			carried.Placed = cmd.MediaID
+		}
 
 		if !moved {
 			// The entry already carries the file, or already does not. The tag has been written
@@ -234,6 +268,64 @@ func (w ItemAttachmentWriter) change(
 		return ItemAttachmentSet{}, err
 	}
 	return carried, nil
+}
+
+// place answers the file the entry is to hold. The capability first, so that nothing is copied for
+// an entry that takes no files; then the placing's read question and whether it would copy - a
+// file it puts as itself is the answer; else the copy of the file the entry already holds, so that
+// a retried attach or a replayed push copies nothing again (UC-MED-06); else a new copy. The write
+// transaction asks the capability again.
+func (w ItemAttachmentWriter) place(
+	ctx context.Context, actor appshared.ActorContext, cmd AttachmentCommand,
+) (shared.ID, error) {
+	err := w.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		item, err := findItem(ctx, w.Items, cmd.ItemID)
+		if err != nil {
+			return err
+		}
+		collection, err := findCollection(ctx, w.Containers, item.CollectionID)
+		if err != nil {
+			return err
+		}
+		profile, err := w.Gate.gatedProfile(ctx, w.Profiles, collection, item)
+		if err != nil {
+			return err
+		}
+		return item.EnsureAttachable(profile)
+	})
+	if err != nil {
+		return "", err
+	}
+	// The read question before the held copy: a file the person may not read is not found (T-04).
+	copies, err := w.Placing.Copies(ctx, actor, cmd.MediaID)
+	if err != nil {
+		return "", mediaOrNotFound(err, cmd.MediaID)
+	}
+	if !copies {
+		return cmd.MediaID, nil
+	}
+	if w.Copies != nil {
+		var (
+			held  shared.ID
+			found bool
+		)
+		err := w.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			var err error
+			held, found, err = w.Copies.CopyHeld(ctx, cmd.ItemID, cmd.MediaID)
+			return err
+		})
+		if err != nil {
+			return "", err
+		}
+		if found {
+			return held, nil
+		}
+	}
+	placed, err := w.Placing.Place(ctx, actor, cmd.MediaID)
+	if err != nil {
+		return "", mediaOrNotFound(err, cmd.MediaID)
+	}
+	return placed, nil
 }
 
 // apply writes the link and its tag, moves the reference counter, and reports whether the set
@@ -258,7 +350,7 @@ func (w ItemAttachmentWriter) apply(
 	if err != nil || !added {
 		return false, err
 	}
-	return true, mediarepo.ClaimInOrder(ctx, w.Media, []shared.ID{cmd.MediaID}, nil)
+	return true, mediarepo.ClaimPlaced(ctx, w.Media, cmd.MediaID, "item:"+cmd.ItemID.String(), nil)
 }
 
 // ensureFileUsable refuses a media object the media context will not stand behind.
@@ -390,13 +482,18 @@ func (w ItemAttachmentWriter) recordAudit(
 }
 
 // attachmentSetOutput is the shape every channel returns: the field names of the contract
-// (api/openapi.yaml, schema ItemAttachments).
+// (api/openapi.yaml, schema ItemAttachments), and for an attach the file it put, which a push
+// answers as the placed element.
 func attachmentSetOutput(set ItemAttachmentSet) usecase.Output {
 	ids := make([]string, 0, len(set.MediaIDs))
 	for _, id := range set.MediaIDs {
 		ids = append(ids, id.String())
 	}
-	return usecase.Output{"item_id": set.ItemID.String(), "media_ids": ids}
+	out := usecase.Output{"item_id": set.ItemID.String(), "media_ids": ids}
+	if !set.Placed.IsZero() {
+		out["placed_media_id"] = set.Placed.String()
+	}
+	return out
 }
 
 // Descriptor is the catalogue entry.
@@ -406,12 +503,15 @@ func (h AttachMedia) Descriptor() usecase.Descriptor {
 		Name:       AttachMediaName,
 		Summary: "Attaches a media object to an entry. The object has to be READY, staged as an " +
 			"attachment and of this workspace, and the entry's type has to carry attachments at " +
-			"all: an activity does not. The bytes are shared, never copied - attaching raises the " +
-			"object's reference count. Idempotent: an entry that already carries it succeeds and " +
-			"announces nothing.",
-		SideEffects: "Writes the link and its merge tag, raises the media reference count, " +
-			"announces " + string(event.AttachmentAdded) + ", records the change for offline " +
-			"clients, writes an audit entry and a step of the entry's history.",
+			"all: an activity does not. It is one the caller uploaded or one a place they read " +
+			"holds; any other is not found. An office file the caller may change at no place that " +
+			"holds it is attached as the caller's own copy, which placed_media_id names; every " +
+			"other file is shared - attaching raises the object's reference count. Idempotent: an " +
+			"entry that already carries it succeeds and announces nothing.",
+		SideEffects: "Writes the link and its merge tag, raises the media reference count; for an " +
+			"office file it attaches as a copy, stores the copy, which counts against the " +
+			"workspace's storage; announces " + string(event.AttachmentAdded) + ", records the " +
+			"change for offline clients, writes an audit entry and a step of the entry's history.",
 		TokenScope: itemsWrite,
 		Input:      attachmentInput("The entry to attach to.", "The media object to attach."),
 		Audit: usecase.AuditDeclaration{

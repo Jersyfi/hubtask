@@ -13,6 +13,7 @@ import {
   byDeadline,
   canAct,
   canExtend,
+  canRestart,
   canStart,
   confirmsStart,
   deadlineOfDay,
@@ -23,13 +24,21 @@ import {
   extensionPhrase,
   erasureLinePhrase,
   keptPartPhrase,
+  integrationList,
+  isOpen,
   keptPhrase,
   producesArchive,
+  refusalPhrase,
   standingOf,
+  stateFilterFor,
   KINDS,
   SOON_MS,
   type Request,
+  type Wording,
 } from './privacy.ts';
+
+/** Words that name their code, for the tests that read only which sentence is chosen. */
+const WORDS: Wording = { t: (code) => code, list: (parts) => parts.join(', ') };
 
 const NOW = Date.UTC(2026, 8, 11, 12, 0, 0);
 
@@ -215,19 +224,19 @@ test('a case a hold kept part of says so, and says when the rest went', () => {
     hold_id: 'h1', hold_scope: { kind: 'CONTAINER' as const }, account: false,
     entries: 1, comments: 2, assignments: 3, intake: 0,
   };
-  assert.equal(keptPhrase(aCase()), undefined);
-  assert.deepEqual(keptPhrase(aCase({ kept: [part] })), { code: 'app.privacy.kept_partly', params: { holds: 1 } });
+  assert.equal(keptPhrase(aCase(), WORDS), undefined);
+  assert.deepEqual(keptPhrase(aCase({ kept: [part] }), WORDS), { code: 'app.privacy.kept_partly', params: { holds: 1 } });
   assert.deepEqual(
-    keptPhrase(aCase({ kept: [{ ...part, blocked: { code: 'privacy.erasure_blocked_by_rule', params: { rules: '1' } } }] })),
+    keptPhrase(aCase({ kept: [{ ...part, blocked: { code: 'privacy.erasure_blocked_by_rule', params: { rules: '1' } } }] }), WORDS),
     { code: 'app.privacy.kept_waits', params: { holds: 1, rules: '1' } },
   );
   // UC-PRV-03 check 14: a rest that waits for another owner says so, not a count of rules.
   assert.deepEqual(
-    keptPhrase(aCase({ kept: [{ ...part, blocked: { code: 'memberships.last_owner' } }] })),
+    keptPhrase(aCase({ kept: [{ ...part, blocked: { code: 'memberships.last_owner' } }] }), WORDS),
     { code: 'app.privacy.kept_waits_owner', params: { holds: 1 } },
   );
   assert.deepEqual(
-    keptPhrase(aCase({ kept: [{ ...part, erased_at: '2026-09-02T10:00:00Z' }, { ...part, hold_id: 'h2', erased_at: '2026-09-03T10:00:00Z' }] })),
+    keptPhrase(aCase({ kept: [{ ...part, erased_at: '2026-09-02T10:00:00Z' }, { ...part, hold_id: 'h2', erased_at: '2026-09-03T10:00:00Z' }] }), WORDS),
     { code: 'app.privacy.kept_rest_erased', params: { at: '2026-09-03T10:00:00Z' } },
   );
   assert.equal(keptPartPhrase(part, 'a hub').code, 'app.privacy.kept_part');
@@ -295,4 +304,66 @@ test('every line of what an erasure does has its own words', () => {
   const counted = erasureLinePhrase({ kind: 'COMMENTS', fate: 'DELETED', count: 12 });
   assert.equal(counted.code, 'app.privacy.line_deleted');
   assert.equal(counted.params.count, 12);
+});
+
+// A case that waits says why, in both languages, with counts read from strings; the list of
+// integrations names only the kinds that still act as the person.
+test('a waiting case says why, and the integration list leaves out a count of zero', () => {
+  for (const language of ['en', 'de']) {
+    const catalogue = JSON.parse(readFileSync(new URL(`../../../../../locales/${language}.json`, import.meta.url), 'utf8')) as Record<string, string>;
+    const words: Wording = {
+      t: (code, params) => format(catalogue[code]!, params ?? {}, language),
+      list: (parts) => new Intl.ListFormat(language, { type: 'conjunction' }).format(parts),
+    };
+    const at = '2027-01-09T14:02:00Z';
+    const say = (code: string, params: Record<string, string>) => {
+      const phrase = refusalPhrase({ code, params, at }, words);
+      assert.ok(phrase, `${language} ${code}`);
+      return words.t(phrase.code, phrase.params);
+    };
+    const integration = say('privacy.erasure_blocked_by_integration', { connectors: '2', hooks: '0', agents: '1' });
+    assert.match(integration, language === 'en' ? /\(2 inventory connectors and 1 agent\)/ : /\(2 Inventar-Connectoren und 1 Agent\)/);
+    assert.doesNotMatch(integration, /hook/i);
+    assert.match(say('privacy.erasure_blocked_by_rule', { rules: '3' }), /\(3\)/);
+    assert.match(say('privacy.erasure_gave_up', { attempts: '1' }), language === 'en' ? /after 1 attempt,/ : /nach 1 Versuch /);
+    const export_ = say('privacy.export_gave_up', { attempts: '5' });
+    assert.match(export_, language === 'en' ? /after 5 attempts,/ : /nach 5 Versuchen /);
+    assert.doesNotMatch(export_, language === 'en' ? /erasure/i : /Löschung/);
+    assert.doesNotMatch(say('memberships.last_owner', {}), /\{/);
+    // A reason this build has no sentence for is worded as any refusal, by the caller.
+    assert.equal(refusalPhrase({ code: 'privacy.something_new', params: {}, at }, words), undefined);
+  }
+  assert.equal(integrationList({ connectors: '0', hooks: 'x', agents: '0' }, WORDS), '');
+});
+
+test('a waiting case is open, and only the owner may start a waiting erasure again', () => {
+  const waiting = aCase({ kind: 'ERASURE', status: 'BLOCKED' });
+  assert.equal(isOpen(waiting), true);
+  assert.equal(isOpen(aCase({ status: 'COMPLETED' })), false);
+  assert.equal(canRestart(waiting, { mayManage: true, mayDestroy: true }), true);
+  assert.equal(canRestart(waiting, { mayManage: true, mayDestroy: false }), false);
+  assert.equal(canRestart(aCase({ kind: 'ERASURE', status: 'IN_PROGRESS' }), { mayManage: true, mayDestroy: true }), false);
+  assert.equal(canRestart({ ...waiting, scope: 'INSTALLATION' }, { mayManage: true, mayDestroy: true }), false);
+  // A copy the queue gave up on waits too, and whoever manages the cases starts it again.
+  assert.equal(canRestart(aCase({ kind: 'ACCESS', status: 'BLOCKED' }), { mayManage: true, mayDestroy: false }), true);
+  assert.equal(canRestart(aCase({ kind: 'PORTABILITY', status: 'BLOCKED' }), { mayManage: true, mayDestroy: false }), true);
+});
+
+test('a rest that waits for integrations says which', () => {
+  const words: Wording = { t: (code, params) => `${code}:${JSON.stringify(params ?? {})}`, list: (parts) => parts.join('+') };
+  const request = aCase({
+    kind: 'ERASURE', status: 'COMPLETED',
+    kept: [{ hold_id: 'h1', hold_scope: { kind: 'ACCOUNT' }, account: true, entries: 0, comments: 0, assignments: 0, intake: 0, blocked: { code: 'privacy.erasure_blocked_by_integration', params: { connectors: '0', hooks: '2', agents: '0' } } }],
+  } as never);
+  const phrase = keptPhrase(request, words);
+  assert.equal(phrase?.code, 'app.privacy.kept_waits_integration');
+  assert.equal(phrase?.params.list, 'app.privacy.integration_hooks:{"count":2}');
+});
+
+test('back to open cases only, a closed state filter is cleared and an open one kept', () => {
+  assert.equal(stateFilterFor('COMPLETED', false), '');
+  assert.equal(stateFilterFor('REJECTED', false), '');
+  assert.equal(stateFilterFor('BLOCKED', false), 'BLOCKED');
+  assert.equal(stateFilterFor('COMPLETED', true), 'COMPLETED');
+  assert.equal(stateFilterFor('', false), '');
 });

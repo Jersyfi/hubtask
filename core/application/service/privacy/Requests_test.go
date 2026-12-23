@@ -755,3 +755,142 @@ func TestARectificationAndAnObjectionAreCompletedByHand(t *testing.T) {
 		}
 	}
 }
+
+// waitingErasure is an erasure the job set waiting on a rule acting as the person.
+func waitingErasure(h *harness) domain.Request {
+	request := startedCase(domain.KindErasure, domain.ModeFullDelete)
+	request.Status = domain.StatusBlocked
+	request.Refusal = domain.Refusal{
+		Code: domain.CodeErasureBlockedByRule, Params: map[string]int{"rules": 2}, At: now,
+	}
+	h.requests.stored[request.ID] = request
+	return request
+}
+
+// Only the job sets a case waiting: a client that names BLOCKED is refused by name.
+func TestAClientThatNamesWaitingIsRefusedByName(t *testing.T) {
+	h := newHarness()
+	request := startedCase(domain.KindErasure, domain.ModeFullDelete)
+	h.requests.stored[request.ID] = request
+
+	registry, err := usecase.NewRegistry(nil, (UpdateDataSubjectRequest{Cases: h.cases()}).Descriptor())
+	if err != nil {
+		t.Fatalf("the catalogue refused the entry: %v", err)
+	}
+	_, err = registry.Invoke(context.Background(), UpdateDataSubjectRequestName, actor(),
+		usecase.Input{"request_id": request.ID.String(), "status": string(domain.StatusBlocked)})
+
+	var problem *shared.Error
+	if !errors.As(err, &problem) || problem.DetailCode != domain.CodeTransitionRefused {
+		t.Fatalf("the refusal came back as %v", err)
+	}
+	if problem.Params["from"] != string(domain.StatusInProgress) ||
+		problem.Params["to"] != string(domain.StatusBlocked) {
+		t.Errorf("the refusal names %v", problem.Params)
+	}
+	if h.requests.stored[request.ID].Status != domain.StatusInProgress {
+		t.Errorf("the case is %s", h.requests.stored[request.ID].Status)
+	}
+}
+
+// Starting a waiting erasure again is the owner's, clears the reason, queues the work and is
+// recorded as a start, every time.
+func TestAWaitingErasureIsStartedAgainOnTheOwnersLine(t *testing.T) {
+	h := newHarness()
+	request := waitingErasure(h)
+
+	moved, err := (UpdateDataSubjectRequest{Cases: h.cases()}).
+		Execute(context.Background(), actor(), UpdateCommand{
+			RequestID: request.ID, Status: domain.StatusInProgress,
+		})
+	if err != nil {
+		t.Fatalf("starting again: %v", err)
+	}
+	if h.authorizer.requests[0].Permission != domainservice.PermissionDeleteContainer {
+		t.Errorf("starting again asked for %s", h.authorizer.requests[0].Permission)
+	}
+	stored := h.requests.stored[request.ID]
+	if moved.Status != domain.StatusInProgress || !stored.Refusal.IsZero() ||
+		stored.ErasureMode != domain.ModeFullDelete {
+		t.Errorf("the case stands %s with %+v", stored.Status, stored)
+	}
+	if len(queuedOf(h, queue.KindPrivacyRequest)) != 1 {
+		t.Errorf("the work was queued as %+v", h.jobs.requests)
+	}
+	entry := h.audit.entries[len(h.audit.entries)-1]
+	if entry.Action != RequestStartedAction || entry.Severity != audit.SeverityWarning {
+		t.Errorf("starting again was recorded as %s / %s", entry.Action, entry.Severity)
+	}
+	status, _ := entry.Changes["status"].(map[string]any)
+	if status["from"] != string(domain.StatusBlocked) {
+		t.Errorf("the entry carries %v", entry.Changes)
+	}
+}
+
+// A waiting case answers its reason with the counts as strings; one rejected while it waited
+// keeps it, and a case that never waited answers none.
+func TestAWaitingCaseAnswersItsReason(t *testing.T) {
+	h := newHarness()
+	request := waitingErasure(h)
+
+	out := RequestOutput(request, Days{}, nil)
+	refusal, ok := out["refusal"].(map[string]any)
+	if !ok {
+		t.Fatalf("the case answers %v", out)
+	}
+	params, _ := refusal["params"].(map[string]string)
+	if refusal["code"] != domain.CodeErasureBlockedByRule || params["rules"] != "2" ||
+		refusal["at"] != now.UTC() {
+		t.Errorf("the reason came back as %v", refusal)
+	}
+
+	rejected := request
+	rejected.Status = domain.StatusRejected
+	if _, ok := RequestOutput(rejected, Days{}, nil)["refusal"]; !ok {
+		t.Error("a case rejected while it waited lost its reason")
+	}
+	if _, ok := RequestOutput(startedCase(domain.KindErasure, ""), Days{}, nil)["refusal"]; ok {
+		t.Error("a case in progress answers a reason")
+	}
+}
+
+// The job that set a case waiting still runs under its key until the queue records its end. A
+// start again in that window must not be folded into that dying job, or the case would be in
+// progress with no job while its deadline runs: the new start's job names the wait it answers.
+func TestStartingAgainQueuesAJobOfItsOwn(t *testing.T) {
+	h := newHarness()
+	request := waitingErasure(h)
+
+	if _, err := (UpdateDataSubjectRequest{Cases: h.cases()}).
+		Execute(context.Background(), actor(), UpdateCommand{
+			RequestID: request.ID, Status: domain.StatusInProgress,
+		}); err != nil {
+		t.Fatalf("starting again: %v", err)
+	}
+	work := queuedOf(h, queue.KindPrivacyRequest)
+	if len(work) != 1 || work[0].DedupeKey == "dsr:"+request.ID.String() ||
+		!strings.HasPrefix(work[0].DedupeKey, "dsr:"+request.ID.String()+":") {
+		t.Errorf("the work was queued as %+v", work)
+	}
+}
+
+// Only a move into progress queues the work: noting something on a case started again queues no
+// second job under the case's plain key, which would erase the case twice beside the restart's.
+func TestANoteOnACaseInProgressQueuesNothing(t *testing.T) {
+	h := newHarness()
+	request := waitingErasure(h)
+	update := UpdateDataSubjectRequest{Cases: h.cases()}
+	if _, err := update.Execute(context.Background(), actor(), UpdateCommand{
+		RequestID: request.ID, Status: domain.StatusInProgress,
+	}); err != nil {
+		t.Fatalf("starting again: %v", err)
+	}
+	if _, err := update.Execute(context.Background(), actor(), UpdateCommand{
+		RequestID: request.ID, Notes: "asked by phone",
+	}); err != nil {
+		t.Fatalf("noting: %v", err)
+	}
+	if work := queuedOf(h, queue.KindPrivacyRequest); len(work) != 1 {
+		t.Errorf("the work was queued %d times: %+v", len(work), work)
+	}
+}

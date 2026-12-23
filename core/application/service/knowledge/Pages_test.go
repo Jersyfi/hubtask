@@ -16,9 +16,11 @@ import (
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -572,5 +574,85 @@ func TestWithTheWikiOffAHubsPagesAreAFlatList(t *testing.T) {
 	f.space.Options = wikiOn{}
 	if pages, err := (ListPages{Space: f.space}).Execute(ctx, as(anna), ListPagesQuery{HubID: hub}); err != nil || len(pages) != 3 {
 		t.Fatalf("the tree is %+v %v", pages, err)
+	}
+}
+
+// liveDocuments keeps the pages' live documents as the realtime service does with its gate open: a
+// reset starts the next generation, which owes its seed.
+type liveDocuments struct {
+	heads map[realtime.Ref]realtime.Head
+}
+
+func (l *liveDocuments) Reset(_ context.Context, ref realtime.Ref, cause realtime.Cause) error {
+	head := l.heads[ref]
+	l.heads[ref] = realtime.Head{
+		Exists: true, Generation: head.Generation + 1, Seq: head.Seq, BaseSeq: head.Seq, SeedOwed: true, Cause: cause,
+	}
+	return nil
+}
+
+func (l *liveDocuments) Generation(_ context.Context, ref realtime.Ref) (realtime.Head, error) {
+	return l.heads[ref], nil
+}
+
+func pageDocument(id shared.ID) realtime.Ref { return realtime.Ref{Kind: "page", ID: id} }
+
+// written puts a page's document at generation 7, seeded and with updates behind it.
+func (f *fixture) written(id shared.ID) *liveDocuments {
+	live := &liveDocuments{heads: map[realtime.Ref]realtime.Head{
+		pageDocument(id): {Exists: true, Generation: 7, Seq: 4, SnapshotSeq: 1},
+	}}
+	f.space.Live = live
+	return live
+}
+
+// A body is saved under the generation its editor holds: one that has ended, or none from a client
+// that would name one, is refused and nothing is written - in a draft as on the page. A script's
+// write is one of its own, and what is not the body is held to nothing.
+func TestABodySaveIsHeldToItsGeneration(t *testing.T) {
+	ctx := context.Background()
+	for _, drafts := range []bool{false, true} {
+		f := draftsFixture()
+		page := f.create(t, anna, hub, "", "Handbook", "restored")
+		if drafts {
+			if _, err := (SetSpaceDrafts{Space: f.space}).Execute(ctx, as(anna), SetSpaceDraftsCommand{HubID: hub, Drafts: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		live := f.written(page.ID)
+		stored := func() string {
+			if draft, found := f.space.Drafting.Drafts.(*draftStore).drafts[page.ID]; found {
+				return draft.Body
+			}
+			return f.store.pages[page.ID].Body
+		}
+		save := func(in usecase.Input) error {
+			in["page_id"] = page.ID.String()
+			_, err := UpdatePage{Space: f.space}.Descriptor().Handler.Invoke(ctx, as(bert), in)
+			return err
+		}
+		for _, step := range []struct {
+			name    string
+			in      usecase.Input
+			refused bool
+			body    string
+		}{
+			{"the generation before", usecase.Input{"body": "stale", "live_generation": 6, "client_build": "b1"}, true, "restored"},
+			{"no generation from a first-party client", usecase.Input{"body": "stale", "client_build": "b1"}, true, "restored"},
+			{"a title from a first-party client", usecase.Input{"title": "Manual", "client_build": "b1"}, false, "restored"},
+			{"its own generation", usecase.Input{"body": "typed", "live_generation": 7, "client_build": "b1"}, false, "typed"},
+			{"a script", usecase.Input{"body": "scripted", "client_build": ""}, false, "scripted"},
+		} {
+			err := save(step.in)
+			if step.refused != (code(err) == "realtime.generation_moved") || (!step.refused && err != nil) {
+				t.Errorf("drafts %t, %s: %v", drafts, step.name, err)
+			}
+			if got := stored(); got != step.body {
+				t.Errorf("drafts %t, %s: the text stands at %q, want %q", drafts, step.name, got, step.body)
+			}
+		}
+		if live.heads[pageDocument(page.ID)].Generation != 7 {
+			t.Errorf("drafts %t: a save started a generation", drafts)
+		}
 	}
 }

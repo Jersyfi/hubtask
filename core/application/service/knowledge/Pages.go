@@ -10,10 +10,12 @@ import (
 	"sort"
 	"time"
 
+	realtimeservice "github.com/Jersyfi/hubtask/core/application/service/realtime"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -567,6 +569,8 @@ type UpdatePageCommand struct {
 	PageID          shared.ID
 	Change          domain.Change
 	ExpectedVersion int
+	// Save is what the write says of the page's live document; a body is held to it.
+	Save realtime.Save
 }
 
 // UpdatePage writes a page's title, body, icon, template mark, language or archive state. A write
@@ -610,6 +614,15 @@ func (h UpdatePage) write(ctx context.Context, actor appshared.ActorContext, cmd
 		}
 		if cmd.ExpectedVersion != 0 && cmd.ExpectedVersion != current.Version {
 			return shared.ErrVersionConflict.WithDetail("pages.version_conflict")
+		}
+		if cmd.Change.Body != nil && h.Space.Live != nil {
+			head, err := h.Space.Live.Generation(ctx, realtime.Ref{Kind: domain.DocumentKind, ID: current.ID})
+			if err != nil {
+				return err
+			}
+			if err := realtimeservice.CheckSave(head, cmd.Save); err != nil {
+				return err
+			}
 		}
 		if file := coverImage(current, cmd.Change); file != judged {
 			// The cover changed since it was judged: the file was not.
@@ -694,6 +707,8 @@ func (h UpdatePage) Descriptor() usecase.Descriptor {
 			{Name: "archived", Kind: usecase.KindBool, Description: "Archive (true) or bring back (false)."},
 			{Name: "cover", Option: wiki, Kind: usecase.KindObject, Description: "The picture over the content: {source: GRADIENT|GALLERY|IMAGE, key, position 0-100, credit for a library's picture}; null takes it away."},
 			{Name: "expected_version", Kind: usecase.KindInt, CallerOnly: true, Description: "The version last read; a page changed since is refused."},
+			{Name: "live_generation", Kind: usecase.KindInt, CallerOnly: true, Description: "The generation of the live document the write was made under, as its connection named it."},
+			{Name: "client_build", Kind: usecase.KindString, CallerOnly: true, Description: "The build a first-party client names; empty for every other caller."},
 		},
 		Audit: usecase.AuditDeclaration{Action: PageChangedAction, TargetType: pageTarget, Severity: audit.SeverityInfo, Required: true},
 		Handler: usecase.HandlerFunc(func(ctx context.Context, actor appshared.ActorContext, in usecase.Input) (usecase.Output, error) {
@@ -706,7 +721,7 @@ func (h UpdatePage) Descriptor() usecase.Descriptor {
 				return nil, err
 			}
 			written, err := h.write(ctx, actor, UpdatePageCommand{
-				PageID: id, ExpectedVersion: in.Int("expected_version"),
+				PageID: id, ExpectedVersion: in.Int("expected_version"), Save: realtimeservice.SaveOf(in),
 				Change: domain.Change{
 					Title: in.OptionalString("title"), Body: rawText(in, "body"), Icon: in.OptionalString("icon"),
 					Template: optionalBool(in, "template"), ContentLanguage: in.OptionalString("content_language"),
@@ -800,7 +815,7 @@ func (h MovePage) Execute(ctx context.Context, actor appshared.ActorContext, cmd
 		}
 		next.Version = current.Version + 1
 		page = next
-		if err := h.Space.announce(ctx, actor, next); err != nil {
+		if err := h.Space.announceField(ctx, actor, domain.FieldParentID, next); err != nil {
 			return err
 		}
 		return h.Space.record(ctx, actor, PageMovedAction, pageTarget, next.ID, []audit.Change{

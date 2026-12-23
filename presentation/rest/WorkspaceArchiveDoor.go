@@ -42,6 +42,10 @@ type WorkspaceArchiveDoor struct {
 	// and a snapshot for hours - and refuses the next with 503 before anything is claimed. Zero is
 	// no bound.
 	Concurrent int
+	// Signals and Summary count and summarise a refused download as the shedder does its calls.
+	// Optional; nil records nothing.
+	Signals LimitSignals
+	Summary *ShedSummary
 
 	once  sync.Once
 	slots chan struct{}
@@ -69,9 +73,19 @@ func (d *WorkspaceArchiveDoor) DownloadWorkspaceArchive(
 	w http.ResponseWriter, r *http.Request, params openapi.DownloadWorkspaceArchiveParams,
 ) {
 	requestID := correlation.RequestIDFrom(r.Context())
+	actor, signedIn := appshared.ActorFrom(r.Context())
 	// Before the step-up proof and the day's window are spent on a download that cannot run.
 	release, admitted := d.admit()
 	if !admitted {
+		if d.Signals != nil {
+			d.Signals.RateLimited(r.Context(), "load_shed:archive_download")
+		}
+		// The workspace names the summary's line only; the use case still decides who may download.
+		workspace := ""
+		if signedIn {
+			workspace = actor.TenantID.String()
+		}
+		d.Summary.refused("load_shed:archive_download", workspace)
 		w.Header().Set("Retry-After", strconv.Itoa(int(downloadRetryAfter.Seconds())))
 		WriteProblem(w, shared.ErrUnavailable.WithDetail("capacity.shed").WithParams(map[string]string{
 			"class": "archive_download", "retry_after_seconds": strconv.Itoa(int(downloadRetryAfter.Seconds())),
@@ -79,7 +93,6 @@ func (d *WorkspaceArchiveDoor) DownloadWorkspaceArchive(
 		return
 	}
 	defer release()
-	actor, _ := appshared.ActorFrom(r.Context())
 	cmd := adminservice.DownloadWorkspaceArchiveCommand{}
 	if params.XHubtaskStepUp != nil {
 		cmd.StepUpToken = *params.XHubtaskStepUp

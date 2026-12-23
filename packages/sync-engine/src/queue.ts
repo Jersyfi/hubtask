@@ -7,14 +7,15 @@
 // Three things are decided here and nowhere else. **The prediction**: a queued mutation is applied
 // to the replica at once, marked `pending`, so that the screen shows what the person did - and it
 // is a prediction, not a merge: the server's answer overwrites it whole (§9.5). **The answer**:
-// `APPLIED` and `MERGED` write the server's state over the prediction; `CONFLICT` writes the
+// `APPLIED` and `MERGED` write the server's state over the prediction, and a placed element over
+// the one pushed; `CONFLICT` writes the
 // server's state and keeps both values beside the entry for the resolver to show (§5);
 // `REJECTED` takes the mutation out of the queue and keeps it, with its code, until the person
 // dismisses it - `sync.gone` (§7) and `forbidden` (§6) by name. **The order**: what was made
 // first is pushed first, and a push that fails to reach the server leaves the queue as it was.
 
 import type { Storage } from './ports.ts';
-import { collectionOf, Replica, META } from './replica.ts';
+import { collectionOf, Replica, META, FILES } from './replica.ts';
 import type {
   ChangeRecord, ConflictRecord, MutationKind, PendingMutation, QueuedKind, QueuedWrite, RefusedField, RejectedMutation, StoredRecord,
   SyncMutation, SyncMutationResult,
@@ -23,8 +24,7 @@ import type {
 export const QUEUE = 'queue';
 export const REJECTED = 'rejected';
 export const CONFLICTS = 'conflicts';
-/** Where a captured file's bytes wait, under its operation's identifier, until they are up. */
-export const FILES = 'files';
+export { FILES };
 
 /**
  * What a kind beyond the entry's is about (offline-sync.md §4.2): the entity its records carry
@@ -39,11 +39,23 @@ export function familyOf(kind: QueuedKind): { entity: string; shape: 'CREATE' | 
   return entity ? { entity, shape: match[2] as 'CREATE' | 'PATCH' | 'DELETE' } : undefined;
 }
 
+/**
+ * The entity a place move moves (§4.2's hierarchy row): a page or a board under another page, a
+ * hub or a collection among its siblings. Undefined for every other kind.
+ */
+export function placeOf(kind: QueuedKind): string | undefined {
+  return PLACES[kind];
+}
+
+const PLACES: Readonly<Partial<Record<QueuedKind, string>>> = { PAGE_MOVE: 'page', WHITEBOARD_MOVE: 'whiteboard', CONTAINER_REORDER: 'container' };
+
 /** The entity and identifier a queued write's prediction and answer are filed under. */
 export function subjectOf(write: { kind: QueuedKind; itemId: string; entityId?: string; entity?: unknown; payload?: Readonly<Record<string, unknown>> }, opId: string): { entity: string; id: string } {
   if (onEntity(write.kind)) return { entity: String(write.entity ?? ''), id: write.itemId };
   const family = familyOf(write.kind);
   if (family) return { entity: family.entity, id: write.entityId ?? '' };
+  const place = placeOf(write.kind);
+  if (place) return { entity: place, id: write.entityId ?? '' };
   if (write.kind === 'COMMENT_ADD') return { entity: 'comment', id: String(write.payload?.id ?? opId) };
   return { entity: 'item', id: write.itemId };
 }
@@ -103,6 +115,9 @@ export function mutationOf(write: QueuedWrite, opId: string, stamp: () => string
     case 'MOVE':
     case 'ENTITY_UPSERT':
     case 'ENTITY_PATCH':
+    case 'PAGE_MOVE':
+    case 'WHITEBOARD_MOVE':
+    case 'CONTAINER_REORDER':
       mutation.payload = { ...(write.payload ?? {}) };
       mutation.hlc = stamp();
       break;
@@ -112,6 +127,17 @@ export function mutationOf(write: QueuedWrite, opId: string, stamp: () => string
       break;
   }
   return mutation as SyncMutation;
+}
+
+/** Whether a queued mutation adds the element to or removes it from the entry's set. */
+export function namesElement(pending: PendingMutation, itemId: string, set: unknown, element: unknown): boolean {
+  return (pending.kind === 'SET_ADD' || pending.kind === 'SET_REMOVE') && pending.itemId === itemId
+    && pending.mutation.set === set && pending.mutation.element === element;
+}
+
+/** Whether a kind deletes its subject, so that its prediction holds nothing. */
+function deletes(kind: QueuedKind): boolean {
+  return kind === 'ITEM_DELETE' || kind === 'ENTITY_DELETE' || familyOf(kind)?.shape === 'DELETE';
 }
 
 /** Whether a kind writes the workspace's vocabulary rather than an entry (§4.4). */
@@ -180,16 +206,23 @@ export class Queue {
     const family = familyOf(write.kind);
     if (family && write.entityId) {
       const id = write.entityId;
-      if (family.shape === 'DELETE') return this.#replica.apply(record('DELETE', family.entity, id));
+      if (family.shape === 'DELETE') return this.#replica.transcribe(record('DELETE', family.entity, id));
       const document = family.shape === 'CREATE'
         ? { ...(write.payload ?? {}), id, ...(write.itemId ? { item_id: write.itemId } : {}), version: 0 }
         : { ...(write.fields ?? {}) };
-      await this.#replica.apply(record('UPSERT', family.entity, id, document));
+      await this.#replica.transcribe(record('UPSERT', family.entity, id, document));
       return mark(collectionOf(family.entity), id);
+    }
+    const place = placeOf(write.kind);
+    if (place) {
+      // A refused move sent again carries no place of its own: the copy keeps the one it holds.
+      if (!write.entityId || !write.fields) return;
+      await this.#replica.transcribe(record('UPSERT', place, write.entityId, { ...write.fields }));
+      return mark(collectionOf(place), write.entityId);
     }
     switch (write.kind) {
       case 'ITEM_CREATE':
-        await this.#replica.apply(record('UPSERT', 'item', write.itemId, {
+        await this.#replica.transcribe(record('UPSERT', 'item', write.itemId, {
           ...(write.payload ?? {}), id: write.itemId, version: 0,
           completion: { is_completed: false, completed_at: null, completed_by: null },
         }));
@@ -211,24 +244,24 @@ export class Queue {
             fields[field] = value;
           }
         }
-        await this.#replica.apply(record('UPSERT', 'item', write.itemId, fields));
+        await this.#replica.transcribe(record('UPSERT', 'item', write.itemId, fields));
         return mark('items', write.itemId);
       }
       case 'SET_ADD':
       case 'SET_REMOVE':
-        await this.#replica.apply(record('UPSERT', 'item', write.itemId, {
+        await this.#replica.transcribe(record('UPSERT', 'item', write.itemId, {
           set: write.set, element_id: write.element, op: write.kind === 'SET_ADD' ? 'add' : 'remove',
         }));
         return mark('items', write.itemId);
       case 'MOVE':
-        await this.#replica.apply(record('UPSERT', 'item', write.itemId, { ...(write.payload ?? {}) }));
+        await this.#replica.transcribe(record('UPSERT', 'item', write.itemId, { ...(write.payload ?? {}) }));
         return mark('items', write.itemId);
       case 'ITEM_DELETE':
-        return this.#replica.apply(record('DELETE', 'item', write.itemId));
+        return this.#replica.transcribe(record('DELETE', 'item', write.itemId));
       case 'COMMENT_ADD': {
         const payload = write.payload ?? {};
         const id = String(payload.id ?? mutation.op_id);
-        await this.#replica.apply(record('UPSERT', 'comment', id, {
+        await this.#replica.transcribe(record('UPSERT', 'comment', id, {
           ...payload, id, item_id: write.itemId, created_at: new Date(at).toISOString(), version: 0,
         }));
         return mark('comments', id);
@@ -240,13 +273,13 @@ export class Queue {
         const entity = String(write.entity);
         const held = await this.#storage.get<StoredRecord<Record<string, unknown>>>(collectionOf(entity), write.itemId);
         const keyed = entity === 'entry_link' ? {} : { key: write.entityKey };
-        await this.#replica.apply(record('UPSERT', entity, write.itemId, held
+        await this.#replica.transcribe(record('UPSERT', entity, write.itemId, held
           ? { ...(write.payload ?? {}), ...keyed }
           : { ...(write.payload ?? {}), ...keyed, id: write.itemId, version: 0 }));
         return mark(collectionOf(entity), write.itemId);
       }
       case 'ENTITY_DELETE':
-        return this.#replica.apply(record('DELETE', String(write.entity), write.itemId));
+        return this.#replica.transcribe(record('DELETE', String(write.entity), write.itemId));
     }
   }
 
@@ -255,18 +288,26 @@ export class Queue {
    * the caller can invalidate what shows it.
    */
   async settle(pending: PendingMutation, result: SyncMutationResult, at: number): Promise<void> {
-    await this.#storage.delete(QUEUE, pending.id);
-    await this.#storage.delete(FILES, pending.id);
     const subject = subjectOf({
       ...pending, entity: pending.mutation.entity, payload: pending.mutation.payload as Record<string, unknown> | undefined,
     }, pending.id);
     const entity = subject.entity;
     const entityId = result.entity_id ?? subject.id;
+    // An answer is transcribed only into a record the copy still holds: one a revocation removed
+    // while the push was on its way stays gone (UC-SYN-04 check 1). A deletion's prediction holds
+    // nothing, and its answer is taken as before.
+    const holds = deletes(pending.kind) || (await this.#storage.get(collectionOf(entity), subject.id)) !== undefined;
+    // Before the answered mutation leaves the queue: the store has no transaction, and a crash
+    // between the two pushes the addition again under its op_id, answered with the same element.
+    if (holds && (result.result === 'APPLIED' || result.result === 'MERGED')) await this.#placed(pending, result, at);
+    await this.#storage.delete(QUEUE, pending.id);
+    await this.#storage.delete(FILES, pending.id);
     if (pending.kind === 'TEMPLATE_APPLY' && result.result !== 'REJECTED') {
       // Nothing was predicted, and the answer names the stamp rather than a document: the entries
       // arrive as ordinary creations with the next pull.
       return;
     }
+    if (!holds && result.result !== 'REJECTED') return;
     if (onEntity(pending.kind) && entityId !== pending.itemId) {
       // A vocabulary entry created offline was predicted under an identifier minted here; the
       // server names it by its own, so the prediction goes and the answer takes its place.
@@ -309,11 +350,12 @@ export class Queue {
         if (code === 'sync.gone' || messageCode === 'sync.gone') {
           // The object was purged (§7): the copy goes with it, and what the person wrote is in
           // the rejected record for safekeeping.
-          await this.#replica.apply(record('DELETE', entity, entityId));
+          await this.#replica.transcribe(record('DELETE', entity, entityId));
           return;
         }
         // Refused for another reason: the prediction was wrong. The server's state, where it
         // named one, replaces it; otherwise the copy is left marked until the next read.
+        if (!holds) return;
         if (result.server_state) await this.#adopt(entity, entityId, result.server_state, pending);
         else await this.#unmark(entity, entityId);
         return;
@@ -323,15 +365,68 @@ export class Queue {
     }
   }
 
+  /**
+   * The element the server put where it differs from the one pushed - an office file attached as
+   * the person's own copy - takes the pushed one's place in the set, and in every mutation still
+   * queued for the same entry and set that names the pushed one: a removal of the pushed element
+   * would otherwise find it absent and leave the copy. A queued mutation that already names the
+   * placed element, rewritten before a crash, is predicted again over the set. Transcription of the
+   * answer, kept in the store with the queue.
+   */
+  async #placed(pending: PendingMutation, result: SyncMutationResult, at: number): Promise<void> {
+    const { set, element } = pending.mutation;
+    const placed = result.placed_element;
+    if (pending.kind !== 'SET_ADD' || !set || !element || !placed || placed === element) return;
+    await this.#replica.transcribe(record('UPSERT', 'item', pending.itemId, { set, element_id: element, op: 'remove' }));
+    await this.#replica.transcribe(record('UPSERT', 'item', pending.itemId, { set, element_id: placed, op: 'add' }));
+    for (const later of await this.pending()) {
+      if (later.id === pending.id) continue;
+      let mutation = later.mutation;
+      if (namesElement(later, pending.itemId, set, element)) {
+        mutation = { ...later.mutation, element: placed } as SyncMutation;
+        await this.#storage.put(QUEUE, later.id, { ...later, mutation });
+      } else if (!namesElement(later, pending.itemId, set, placed)) {
+        continue;
+      }
+      await this.predict({ kind: later.kind, itemId: later.itemId, set, element: placed } as QueuedWrite, mutation, at);
+    }
+  }
+
   /** The server's state over the prediction, and the mark cleared. */
   async #adopt(entity: string, entityId: string, state: Record<string, unknown> | null, pending: PendingMutation): Promise<void> {
+    if (state && deletes(pending.kind)) {
+      // A deletion's prediction holds nothing to keep the filing, and its answer carries the
+      // object, words included: taken only under a container the copy still holds, and filed
+      // there, so a revocation before or after it leaves nothing (UC-SYN-04 check 1).
+      const place = await this.#placeOf(entity, entityId, state);
+      if (place === undefined) await this.#replica.transcribe(record('DELETE', entity, entityId));
+      else await this.#replica.apply({ ...record('UPSERT', entity, entityId, { ...state, id: entityId }), container_id: place });
+      return;
+    }
     if (state) {
-      await this.#replica.apply(record('UPSERT', entity, entityId, { ...state, id: entityId }));
-    } else if (pending.kind === 'ITEM_DELETE' || pending.kind === 'ENTITY_DELETE' || familyOf(pending.kind)?.shape === 'DELETE') {
-      await this.#replica.apply(record('DELETE', entity, entityId));
+      await this.#replica.transcribe(record('UPSERT', entity, entityId, { ...state, id: entityId }));
+    } else if (deletes(pending.kind)) {
+      await this.#replica.transcribe(record('DELETE', entity, entityId));
       return;
     }
     await this.#unmark(entity, entityId);
+  }
+
+  /**
+   * The container a deleted object's state is filed under, as the snapshot files it: a container
+   * under itself, below a parent the copy holds or none; anything else under the collection, the
+   * container or the hub it names. Null for an object that names none, the workspace's own;
+   * undefined where the copy no longer holds the container named.
+   */
+  async #placeOf(entity: string, entityId: string, state: Record<string, unknown>): Promise<string | null | undefined> {
+    const held = async (id: unknown) => typeof id === 'string' && (await this.#storage.get('containers', id)) !== undefined;
+    if (collectionOf(entity) === 'containers') {
+      const parent = state.parent_id;
+      return parent === null || parent === undefined || (await held(parent)) ? entityId : undefined;
+    }
+    const named = [state.collection_id, state.container_id, state.hub_id].find((id) => typeof id === 'string');
+    if (named === undefined) return null;
+    return (await held(named)) ? (named as string) : undefined;
   }
 
   async #unmark(entity: string, entityId: string): Promise<void> {
@@ -391,6 +486,22 @@ export class Queue {
     return (await this.#storage.get<{ bytes: unknown }>(FILES, pending.id))?.bytes;
   }
 
+  /** The file is staged anew under `key`: a repeat of the step stages under it. */
+  async restaged(pending: PendingMutation, key: string): Promise<PendingMutation> {
+    const step: PendingMutation = { ...pending, ...(pending.file ? { file: { ...pending.file, stagedKey: key } } : {}) };
+    await this.#storage.put(QUEUE, pending.id, step);
+    return step;
+  }
+
+  /**
+   * A quota refusal of the new staging taken as "not now": one attempt older, one wait more, and
+   * the next staging under `key`, since the refused key's answer is replayed.
+   */
+  async waitedForQuota(pending: PendingMutation, key: string): Promise<void> {
+    const file = pending.file ? { file: { ...pending.file, stagedKey: key, quotaWaits: (pending.file.quotaWaits ?? 0) + 1 } } : {};
+    await this.#storage.put(QUEUE, pending.id, { ...pending, ...file, attempts: pending.attempts + 1 });
+  }
+
   /**
    * The bytes are up and the object is ready: the step becomes the `SET_ADD` it waited to be, in
    * its place in the order, and the bytes leave the store.
@@ -409,18 +520,46 @@ export class Queue {
 
   /**
    * The server refused the file - too large, a type it does not take, the quota spent: shown on
-   * the change with its code (§9.5), as any refusal is, and the bytes leave the store.
+   * the change with its code (§9.5), as any refusal is. The bytes leave the store, unless `keep`:
+   * a refusal the person can lift keeps them with the record until it is sent again or dismissed.
    */
-  async refusedUpload(pending: PendingMutation, code: string, messageCode: string | undefined, at: number): Promise<void> {
+  async refusedUpload(
+    pending: PendingMutation,
+    refusal: { code: string; messageCode?: string; params?: Readonly<Record<string, string>>; keep: boolean },
+    at: number,
+  ): Promise<void> {
     await this.#storage.delete(QUEUE, pending.id);
-    await this.#storage.delete(FILES, pending.id);
+    if (!refusal.keep) await this.#storage.delete(FILES, pending.id);
+    const kept = refusal.keep && pending.file
+      ? { file: { fileName: pending.file.fileName, contentType: pending.file.contentType, size: pending.file.size } }
+      : {};
     await this.#storage.put<RejectedMutation>(REJECTED, pending.id, {
-      id: pending.id, kind: pending.kind, itemId: pending.itemId, code,
-      ...(messageCode ? { messageCode } : {}),
+      id: pending.id, kind: pending.kind, itemId: pending.itemId, code: refusal.code,
+      ...(refusal.messageCode ? { messageCode: refusal.messageCode } : {}),
+      ...(refusal.params ? { params: refusal.params } : {}),
       local: { file_name: pending.file?.fileName ?? null, size: pending.file?.size ?? 0 },
+      ...kept,
+      ...(pending.invalidates ? { invalidates: pending.invalidates } : {}),
       at,
     });
     await this.#unmark('item', pending.itemId);
+  }
+
+  /**
+   * A file refused with its bytes kept, captured again as the person's new act: a new step at the
+   * end of the queue under `opId`, so it is staged under a new key, and the refusal gone. Undefined
+   * where the record keeps no file or its bytes are gone.
+   */
+  async captureAgain(rejectedId: string, opId: string, at: number): Promise<PendingMutation | undefined> {
+    const rejected = await this.#storage.get<RejectedMutation>(REJECTED, rejectedId);
+    const bytes = await this.#storage.get<{ bytes: unknown }>(FILES, rejectedId);
+    if (!rejected?.file || bytes === undefined) return undefined;
+    const pending = await this.capture({
+      itemId: rejected.itemId, fileName: rejected.file.fileName, contentType: rejected.file.contentType,
+      size: rejected.file.size, bytes: bytes.bytes, ...(rejected.invalidates ? { invalidates: rejected.invalidates } : {}),
+    }, opId, at);
+    await this.dismiss(rejectedId);
+    return pending;
   }
 
   /** A push that never reached the server: the mutations stay, one attempt older. */
@@ -430,8 +569,10 @@ export class Queue {
     }
   }
 
+  /** The refusal is seen: the record goes, and the bytes of a file it kept with it. */
   async dismiss(rejectedId: string): Promise<void> {
     await this.#storage.delete(REJECTED, rejectedId);
+    await this.#storage.delete(FILES, rejectedId);
   }
 
   async dismissConflict(conflictId: string): Promise<void> {

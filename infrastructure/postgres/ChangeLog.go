@@ -83,6 +83,19 @@ func (c ChangeLog) Record(ctx context.Context, change changelog.Change) error {
 		}
 	}
 
+	// A deletion takes the entity's earlier records with it, and so does an entry that stands for
+	// its entity's whole past (changelog.Change.Replaces): each earlier record mirrors the row as it
+	// then was, its text included (data-protection.md §5).
+	if change.Op == changelog.Delete || change.Replaces {
+		if _, err := queries.ForgetEarlierChanges(ctx, sqlc.ForgetEarlierChangesParams{
+			EntityID: entityID, Entity: change.Entity,
+		}); err != nil {
+			return shared.ErrUnavailable.
+				WithDetail("postgres.query_failed").
+				WithCause(fmt.Errorf("removing the earlier change log entries: %w", err))
+		}
+	}
+
 	err = queries.RecordChange(ctx, sqlc.RecordChangeParams{
 		Entity:      change.Entity,
 		EntityID:    entityID,

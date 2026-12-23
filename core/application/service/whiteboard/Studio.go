@@ -22,6 +22,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -99,18 +100,35 @@ type Studio struct {
 	// Copier gives a template, and a board made from one, office files of their own
 	// (specification §7.1); nil copies none and shares every file.
 	Copier FileCopier
+	// Writers answers whether a person may change a place that holds a file (UC-CNV-08 check 2);
+	// nil answers no, so an office file somebody else uploaded is placed as the board's own copy.
+	Writers HolderWriters
 	// Products answers whether Whiteboard is in use at a hub the input does not locate: a copy's
 	// target. Nil refuses every such hub.
 	Products ProductsInUse
 	// Reaching answers the people who may reach a hub, whom a move's preview asks whether they
 	// read the board at the target; nil names nobody.
 	Reaching Reaching
+	// Live are the boards' live documents a save of the objects is held to; nil is a studio whose
+	// boards have none.
+	Live LiveDocuments
+}
+
+// LiveDocuments answers the head of a board's live document, in the save's unit of work.
+type LiveDocuments interface {
+	Generation(ctx context.Context, ref realtime.Ref) (realtime.Head, error)
 }
 
 // FileCopier copies the ready office files among some uploads as the actor's own and answers each
 // copied file's copy; a picture or another file is not copied and not named.
 type FileCopier interface {
 	CopyOfficeFiles(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]shared.ID, error)
+}
+
+// HolderWriters is the media module's one answer to whether a person may change a place that holds
+// a file - an entry, a board, a page or an inventory object (media.WopiHost.WritesAHolder).
+type HolderWriters interface {
+	WritesAHolder(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (bool, error)
 }
 
 // copyOffice answers the scene and the files with each office file among files replaced by a copy
@@ -196,12 +214,19 @@ type ProductsInUse interface {
 // announce records the board as it now stands, its scene included, filed under its hub; a trashed
 // board's record says so, as a page's does.
 func (s Studio) announce(ctx context.Context, actor appshared.ActorContext, board domain.Board) error {
+	return s.announceField(ctx, actor, "", board)
+}
+
+// announceField is announce naming the one field the write is about, so that the change log
+// stamps its clock (offline-sync.md §4.2). Only a move names one: a field's clock is what an
+// offline write of that field is merged against.
+func (s Studio) announceField(ctx context.Context, actor appshared.ActorContext, field string, board domain.Board) error {
 	if s.Changes == nil {
 		return nil
 	}
 	return s.Changes.Record(ctx, changelog.Change{
 		TenantID: actor.TenantID, Entity: domain.DocumentKind, EntityID: board.ID, Op: changelog.Upsert,
-		ContainerID: board.HubID, ActorID: actor.AccountID, HLC: s.HLC.Next(),
+		ContainerID: board.HubID, ActorID: actor.AccountID, HLC: s.HLC.Next(), Field: field,
 		Payload: BoardOutput(board, len(board.Scene.Elements), true),
 	})
 }

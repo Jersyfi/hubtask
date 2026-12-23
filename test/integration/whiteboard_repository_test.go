@@ -11,6 +11,7 @@ import (
 	"time"
 
 	syncrepo "github.com/Jersyfi/hubtask/core/application/repository/sync"
+	wbrepo "github.com/Jersyfi/hubtask/core/application/repository/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -135,15 +136,20 @@ func TestABoardsHistoryStaysInItsWorkspace(t *testing.T) {
 		if err := repo.FoldVersion(ctx, whiteboard.Version{BoardID: board, Seq: 1, Title: "Retro 2", Scene: scene, AuthorID: authorA, CreatedAt: at.Add(time.Minute)}); err != nil {
 			return err
 		}
-		if err := repo.NameVersion(ctx, board, 1, "Before"); err != nil {
+		before := "Before"
+		if _, err := repo.NameVersion(ctx, board, 1, wbrepo.VersionMark{Name: &before}); err != nil {
 			return err
 		}
+		// The mark of a version kept before a restore leaves the name alone (migration 0490).
+		if name, err := repo.NameVersion(ctx, board, 1, wbrepo.VersionMark{BeforeRestoreOf: 1}); err != nil || name != "Before" {
+			t.Errorf("marking answered %q, %v", name, err)
+		}
 		last, found, err := repo.LastVersion(ctx, board)
-		if err != nil || !found || last.Title != "Retro 2" || last.Name != "Before" || !last.Scene.Equal(scene) {
+		if err != nil || !found || last.Title != "Retro 2" || last.Name != "Before" || last.BeforeRestoreOf != 1 || !last.Scene.Equal(scene) {
 			t.Errorf("last %+v, %v, %v", last, found, err)
 		}
 		rows, err := repo.Versions(ctx, board, 0, 10)
-		if err != nil || len(rows) != 1 || rows[0].Elements != 2 || rows[0].AuthorID != authorA {
+		if err != nil || len(rows) != 1 || rows[0].Elements != 2 || rows[0].AuthorID != authorA || rows[0].BeforeRestoreOf != 1 {
 			t.Errorf("versions %+v, %v", rows, err)
 		}
 		return nil
@@ -160,8 +166,12 @@ func TestABoardsHistoryStaysInItsWorkspace(t *testing.T) {
 		if rows, _ := repo.Versions(ctx, board, 0, 10); len(rows) != 0 {
 			t.Error("the workspace next door listed the history")
 		}
-		if err := repo.NameVersion(ctx, board, 1, "x"); err == nil {
+		x := "x"
+		if _, err := repo.NameVersion(ctx, board, 1, wbrepo.VersionMark{Name: &x}); err == nil {
 			t.Error("the workspace next door named a version")
+		}
+		if _, err := repo.NameVersion(ctx, board, 1, wbrepo.VersionMark{BeforeRestoreOf: 1}); err == nil {
+			t.Error("the workspace next door marked a version")
 		}
 		return nil
 	}); err != nil {

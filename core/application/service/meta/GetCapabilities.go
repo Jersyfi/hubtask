@@ -684,6 +684,14 @@ func (g GetCapabilities) Execute(ctx context.Context, actor appshared.ActorConte
 			// collection hides (`WorkItem.hidden`), and writing it is refused with
 			// capability_not_supported (domain-model.md §2). A property of this version.
 			"structure_enforced": true,
+			// Whether `POST /sync:push` applies PAGE_MOVE, WHITEBOARD_MOVE and CONTAINER_REORDER
+			// (offline-sync.md §4.2). A property of this version, for search_filter's reason: a
+			// client queues a move offline only where it reads true.
+			"offline_moves": true,
+			// Whether naming a board's version takes `before_restore_of`, the mark of the version kept
+			// before a restore (UC-CNV-06 check 3). A property of this version: a client sends the
+			// mark only where it reads true, and names the kept version elsewhere.
+			"whiteboard_restore_marker": true,
 			// Whether the first start's setup is offered (UC-INS-01): true exactly while the
 			// installation has no workspace and nobody in its register, so a client draws the
 			// setup card in place of the sign-in card and never offers a setup the server refuses.

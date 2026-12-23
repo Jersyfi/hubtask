@@ -305,6 +305,49 @@ func (q *Queries) PurgeFieldClocks(ctx context.Context, ids []pgtype.UUID) error
 	return err
 }
 
+const purgeFieldClocksUnderContainers = `-- name: PurgeFieldClocksUnderContainers :exec
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id()
+  AND ((f.entity = 'page' AND f.entity_id IN (
+         SELECT p.id FROM page p
+          WHERE p.tenant_id = current_tenant_id() AND p.hub_id = ANY($1::uuid[])))
+    OR (f.entity = 'whiteboard' AND f.entity_id IN (
+         SELECT w.id FROM whiteboard w
+          WHERE w.tenant_id = current_tenant_id() AND w.hub_id = ANY($1::uuid[])))
+    OR (f.entity = 'label' AND f.entity_id IN (
+         SELECT l.id FROM label l
+          WHERE l.tenant_id = current_tenant_id() AND l.collection_id = ANY($1::uuid[])))
+    OR (f.entity = 'bucket' AND f.entity_id IN (
+         SELECT b.id FROM bucket b
+          WHERE b.tenant_id = current_tenant_id() AND b.collection_id = ANY($1::uuid[]))))
+`
+
+// Before the containers go: a hub's pages and boards and a collection's labels and buckets go with
+// them by cascade, and their clocks with no cascade (each is stamped when it changes). Entries are
+// not here: the purge hands every entry below over by identifier.
+func (q *Queries) PurgeFieldClocksUnderContainers(ctx context.Context, ids []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, purgeFieldClocksUnderContainers, ids)
+	return err
+}
+
+const purgeFieldClocksUnderItems = `-- name: PurgeFieldClocksUnderItems :exec
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id()
+  AND ((f.entity = 'reminder' AND f.entity_id IN (
+         SELECT r.id FROM reminder r
+          WHERE r.tenant_id = current_tenant_id() AND r.item_id = ANY($1::uuid[])))
+    OR (f.entity = 'recurrence_rule' AND f.entity_id IN (
+         SELECT s.id FROM recurrence_rule s
+          WHERE s.tenant_id = current_tenant_id() AND s.source_item_id = ANY($1::uuid[]))))
+`
+
+// Before the entries go: their reminders and series go with them by cascade, and their clocks
+// with no cascade (each is stamped when it changes).
+func (q *Queries) PurgeFieldClocksUnderItems(ctx context.Context, ids []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, purgeFieldClocksUnderItems, ids)
+	return err
+}
+
 const purgeWorkItems = `-- name: PurgeWorkItems :execrows
 DELETE FROM work_item
 WHERE id = ANY($1::uuid[])

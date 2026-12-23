@@ -29,6 +29,8 @@ const TYPES = {
  * Serves `root` on a free loopback port; resolves to the origin and the function that stops it.
  * `headers` go on every answer - the workbench layout test sends the product's `style-src 'self'`
  * with it, so a component that writes an inline style fails there as it would in production.
+ * Stopping ends every connection too: `server.close` alone waits, without a bound, for one a
+ * browser still open has made and sent nothing on.
  */
 export function serve(root, { headers = {} } = {}) {
   const server = createServer(async (request, response) => {
@@ -46,7 +48,10 @@ export function serve(root, { headers = {} } = {}) {
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address();
-      resolve({ origin: `http://127.0.0.1:${port}`, close: () => new Promise((done) => server.close(done)) });
+      resolve({ origin: `http://127.0.0.1:${port}`, close: () => new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+      }) });
     });
   });
 }

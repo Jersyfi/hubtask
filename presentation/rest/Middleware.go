@@ -164,6 +164,9 @@ func (o Observed) finish(ctx context.Context, span trace.Span, route, method str
 	}
 }
 
+// shedDetail is the detail of a call refused by load shedding (resilience.LoadShedder).
+const shedDetail = "capacity.shed"
+
 // logUnlogged writes the one line a 5xx needs when nothing further in wrote one: a route that
 // calls its service directly (sync, SAML, SCIM, media, public forms, the stream) passes no
 // registry observer, and a user's quoted request ID must still lead to a cause. A failure the
@@ -181,6 +184,12 @@ func logUnlogged(ctx context.Context, route, method string, recorder *statusReco
 	}
 	if recorder.problem != nil {
 		domainErr := shared.AsError(recorder.problem)
+		if domainErr.DetailCode == shedDetail {
+			// The shedder working as designed: counted by its signal and summarised once a minute
+			// (ShedSummary); a line per refusal would be the load the refusal exists to avoid
+			// (observability-reliability.md §3.1, §6).
+			return
+		}
 		if domainErr.Category == shared.CategoryUnavailable {
 			// A dependency saying "later", as logFailure grades it.
 			level = slog.LevelWarn

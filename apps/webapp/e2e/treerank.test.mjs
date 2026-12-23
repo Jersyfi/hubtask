@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
 // The hub tree ranks by drag and by key (ux-inventory.md §E1): a hub among the hubs, a collection
-// among its hub's collections, with the same writes the page menu's *Move up/down* sends and the
-// sentence the navigation concept's drop says (§5.4), with Undo. A reader whose role may not shape the workspace gets no grip and no
+// among its hub's collections, each by `:reorder` within its level, and the sentence the navigation
+// concept's drop says (§5.4), with Undo. A reader whose role may not shape the workspace gets no grip and no
 // key. Chromium only, as the shell walk.
 
 import { test } from 'node:test';
@@ -56,7 +56,8 @@ async function workspace(page, { role = 'OWNER' } = {}) {
       const [, moving, verb] = ranked;
       const body = request.postDataJSON();
       writes.push({ moving, verb, ...body });
-      if (verb === 'reorder') hubs = placed(hubs, moving, body.before_container_id);
+      // Ranked within the level that holds it; a `:move` is a change of hub, which this walk never sends.
+      if (hubs.some((each) => each.id === moving)) hubs = placed(hubs, moving, body.before_container_id);
       else beds = placed(beds, moving, body.before_container_id);
       return route.fulfill({ json: [...hubs, ...beds].find((each) => each.id === moving) });
     }
@@ -148,7 +149,7 @@ test('chromium: a hub dragged by its row lands where it is let go, and letting g
   assert.deepEqual(failures, []);
 });
 
-test('chromium: a collection ranks among its hub’s collections by the same move the page menu sends', async (t) => {
+test('chromium: a collection ranks among its hub’s collections by the reorder a hub takes', async (t) => {
   const browser = await sharedChromium(t);
   const { context, page, failures } = await signedIn(browser, 1280, 900);
   t.after(() => context.close());
@@ -162,7 +163,7 @@ test('chromium: a collection ranks among its hub’s collections by the same mov
   await beds.focus();
   await page.keyboard.press('Alt+ArrowDown');
   await order(['Tools', 'Beds', 'Seeds']);
-  assert.deepEqual(writes, [{ moving: id('11'), verb: 'move', target_parent_id: id('01'), before_container_id: id('13') }]);
+  assert.deepEqual(writes, [{ moving: id('11'), verb: 'reorder', before_container_id: id('13') }]);
   await said(page).filter({ hasText: 'Moved. Position 2 of 3.' }).waitFor({ timeout: 5_000 });
 
   // The level is the hub's: dragging a collection far past the first still lands it first among
@@ -174,7 +175,7 @@ test('chromium: a collection ranks among its hub’s collections by the same mov
   await page.mouse.move(from.x + from.width / 2, from.y - 60, { steps: 10 });
   await page.mouse.up();
   await order(['Seeds', 'Tools', 'Beds']);
-  assert.deepEqual(writes[1], { moving: id('13'), verb: 'move', target_parent_id: id('01'), before_container_id: id('12') });
+  assert.deepEqual(writes[1], { moving: id('13'), verb: 'reorder', before_container_id: id('12') });
   assert.deepEqual(failures, []);
 });
 

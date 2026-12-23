@@ -33,8 +33,13 @@ export {
   byDeadline,
   canAct,
   canExtend,
+  canRestart,
   canStart,
   confirmsStart,
+  integrationList,
+  isOpen,
+  stateFilterFor,
+  refusalPhrase,
   erasureLinePhrase,
   keptPartPhrase,
   keptPhrase,
@@ -56,9 +61,11 @@ export type {
   ExtensionReason,
   Kind,
   Phrase,
+  Refusal,
   Request,
   Standing,
   Status,
+  Wording,
 } from './privacy.ts';
 
 const REQUESTS = '/privacy/requests';

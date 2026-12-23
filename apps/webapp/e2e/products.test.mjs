@@ -57,6 +57,12 @@ function productsBackend(timeOptions = []) {
   ];
   return (method, path, _query, body) => {
     if (path === '/tenant/modules' && method === 'GET') return { json: { modules: states } };
+    // The tolerance's field, drawn in Planning's options; refused while baselines are not allowed.
+    if (path === '/plans:tolerance' && method === 'GET') {
+      return options.some((each) => each.option === 'baselines' && each.value !== 'OFF')
+        ? { json: { 'planning.time_tolerance_days': { value: null, source: 'DEFAULT', locked_by: null } } }
+        : { status: 403, contentType: 'application/problem+json', json: { type: 'about:blank', title: 'forbidden', status: 403, code: 'forbidden', detail_code: 'module.option_off', params: { module: 'PLANNING', option: 'baselines' }, request_id: 'e2e-option-off' } };
+    }
     const one = /^\/tenant\/modules\/PLANNING\/options\/([a-z_]+)$/.exec(path);
     if (one && method === 'PUT') {
       const held = options.find((each) => each.option === one[1]);
@@ -187,6 +193,8 @@ test('chromium: an option\'s Allowed switch acts at once, by the keyboard (UC-WR
   const writes = walk.written.filter((each) => each.path.startsWith('/tenant/modules/PLANNING/options/'));
   assert.deepEqual(writes, [{ method: 'PUT', path: '/tenant/modules/PLANNING/options/baselines', body: { value: 'AVAILABLE' } }]);
   assert.equal(await baselines.isChecked(), true, 'the switch is drawn off after its write');
+  // Its setting comes with it: the plans' tolerance, refused before.
+  assert.equal(await isShown(planning.locator('[data-setting="planning.time_tolerance_days"]')), true, 'the tolerance is not shown once baselines are allowed');
   assert.deepEqual(walk.errors(), []);
 });
 

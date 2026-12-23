@@ -29,7 +29,7 @@ function hostOf(over: Partial<FlowHost> = {}) {
     place: (files) => placed.push(...files.map((f) => f.name)),
     put: async (_c, target) => { asked.push(`put ${target}`); return true; },
     failure: (error) => ({ text: String((error as Error).message), canRetry: (error as Error).message === 'busy' }),
-    words: { empty: 'empty', tooLarge: (limit) => `over ${limit}`, held: 'held' },
+    words: { empty: 'empty', tooLarge: (limit) => `over ${limit}`, held: 'held', stillWorking: 'still working' },
     changed: () => {},
     ...over,
   };
@@ -121,12 +121,11 @@ test('a file the scanner holds is said held by its refusal; Try again converts i
 const transport = (status: number | undefined, kind: 'problem' | 'timeout' | 'offline' | 'malformed' = 'problem', detailCode?: string) =>
   new TransportError(kind, { status, detailCode });
 
-test('a failure passes when the engine says trying again can pass or the reading slot was busy or cut short; a key still in progress does not', () => {
-  for (const error of [transport(429), transport(503), transport(500), transport(undefined, 'offline'), transport(undefined, 'timeout'), { detailCode: 'whiteboards.convert_busy' }, { detailCode: 'whiteboards.convert_timeout' }]) {
+test('a failure passes when the engine says trying again can pass, the reading slot was busy or cut short, or the server still works on the key', () => {
+  for (const error of [transport(429), transport(503), transport(500), transport(undefined, 'offline'), transport(undefined, 'timeout'), { detailCode: 'whiteboards.convert_busy' }, { detailCode: 'whiteboards.convert_timeout' }, transport(409, 'problem', 'idempotency.in_progress')]) {
     assert.equal(passes(error), true, JSON.stringify(error) + String((error as Error).message));
   }
-  // The flow repeats a confirmation under a fresh key, so its own repeat never meets one in progress.
-  for (const error of [transport(422, 'problem', 'whiteboards.convert_file_unsafe'), transport(403), transport(409, 'problem', 'idempotency.in_progress'), transport(undefined, 'malformed'), new Error('thrown by the screen'), undefined]) {
+  for (const error of [transport(422, 'problem', 'whiteboards.convert_file_unsafe'), transport(403), transport(409, 'problem', 'idempotency.key_reused'), transport(undefined, 'malformed'), new Error('thrown by the screen'), undefined]) {
     assert.equal(passes(error), false, String((error as Error | undefined)?.message));
   }
 });
@@ -161,6 +160,37 @@ test('a staging the limiter refused is sent again by Try again under the same ke
   flow.choose(file('other.drawio'));
   await settled();
   assert.notEqual(keys[2], keys[0]);
+});
+
+// A first attempt that runs on past the deadline while the server goes on: it fails as a timeout,
+// its repeat under the same key finds it still running and says so in its own words, and Try
+// again gets the finished answer.
+test('a staging past the deadline fails, its repeat says the server still works on it, and Try again gets its answer under the same key', async () => {
+  const keys: string[] = [];
+  const answers: (TransportError | 'READY')[] = [transport(undefined, 'timeout'), transport(409, 'problem', 'idempotency.in_progress'), 'READY'];
+  const { host, asked } = hostOf({
+    upload: async (f, key) => {
+      asked.push(`upload ${f.name}`);
+      keys.push(key);
+      const answer = answers.shift();
+      if (answer instanceof TransportError) throw answer;
+      return { id: 'm1', status: 'READY' };
+    },
+    failure: (error) => ({ text: 'rendered', canRetry: passes(error) }),
+  });
+  const flow = new ImportFlow(host);
+  flow.choose(file('flow.drawio'));
+  await settled();
+  assert.equal(flow.state.step, 'failed');
+  assert.deepEqual(flow.state.failure, { text: 'rendered', canRetry: true }, 'the deadline is a failure of its own');
+  flow.retry();
+  await settled();
+  assert.deepEqual(flow.state.failure, { text: 'still working', canRetry: true, isWorking: true });
+  flow.retry();
+  await settled();
+  assert.equal(flow.state.step, 'preview');
+  assert.deepEqual(asked, ['upload flow.drawio', 'upload flow.drawio', 'upload flow.drawio', 'convert m1']);
+  assert.deepEqual(new Set(keys).size, 1, 'Try again asked under a new key, which the finished answer is not stored under');
 });
 
 /**
@@ -480,6 +510,20 @@ test('a put refused and tried again counts each picture placed once', async () =
   assert.equal((await bringIn(elements, counted, steps(false))).isPut, false);
   assert.equal((await bringIn(elements, counted, steps(true))).isPut, true);
   assert.deepEqual(said, ['counted', 'counted']);
+});
+
+test('an import puts its objects as the board holds them: an office file named by the board\'s own copy (UC-CNV-08 check 2)', async () => {
+  const elements = [
+    { id: 'i1', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'm1' },
+    { id: 'f1', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'plan' },
+  ] as Element[];
+  let put: readonly Element[] = [];
+  await bringIn(elements, new Set(), {
+    place: async (id) => ({ placed_media_id: id === 'plan' ? 'own-plan' : id }),
+    placed: () => {},
+    put: (placed) => { put = placed; return true; },
+  });
+  assert.deepEqual(put.map((e) => e.media_id), ['m1', 'own-plan']);
 });
 
 test('the flow hands the same placed pictures to every put of its preview', async () => {

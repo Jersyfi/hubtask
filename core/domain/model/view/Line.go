@@ -465,8 +465,16 @@ var operatorWords = map[Operator]string{
 
 // FormatLine writes a filter document and a sort list as a line ParseLine reads back to the same
 // document - a saved filter shared as one line. ok is false for a document no line spells (an
-// unknown operator, a malformed node).
+// unknown operator, a malformed node, a spelling longer than MaxLineLength).
 func FormatLine(filter any, sort []any) (string, bool) {
+	line, ok := formatLine(filter, sort)
+	if !ok || len(line) > MaxLineLength {
+		return "", false
+	}
+	return line, true
+}
+
+func formatLine(filter any, sort []any) (string, bool) {
 	var b strings.Builder
 	if filter != nil {
 		if !formatNode(&b, filter, false) {

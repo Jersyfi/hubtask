@@ -825,10 +825,8 @@ CREATE TABLE identity_provider (
   created_at            timestamptz NOT NULL,
   updated_at            timestamptz,
   version               integer NOT NULL DEFAULT 1,
-  -- An installation row's count of workspaces that switched it on, moved only through
-  -- move_provider_offer, and when its offer ends (ADR-0076, migration 0114). A workspace's own row
-  -- keeps zero and NULL.
-  offered_workspaces    integer NOT NULL DEFAULT 0,
+  -- When an installation row's offer ends (ADR-0076, migration 0114); a workspace's own row keeps
+  -- NULL. How many workspaces switched it on is counted where it is read (count_provider_offers).
   withdraw_at           timestamptz,
   -- What somebody the provider brings in new gets (migration 0132): one role on the workspace, or
   -- one group of it, or nothing (both NULL). Never on the installation's rows, never OWNER.
@@ -1648,7 +1646,22 @@ CREATE TABLE realtime_document (
   snapshot_seq bigint NOT NULL DEFAULT 0 CHECK (snapshot_seq >= 0 AND snapshot_seq <= head_seq),
   created_at   timestamptz NOT NULL,
   updated_at   timestamptz NOT NULL,
-  PRIMARY KEY (tenant_id, kind, document_id)
+  -- The generation (migration 0489): the rows at or below base_seq are earlier generations'
+  -- history and are never handed out; a page's new generation owes its seed until a writer's is
+  -- stored as its snapshot. 0 is every row made before the compatibility floor reached 0489.
+  generation       bigint      NOT NULL DEFAULT 0,
+  base_seq         bigint      NOT NULL DEFAULT 0,
+  seed_owed        boolean     NOT NULL DEFAULT false,
+  based_at         timestamptz,
+  generation_cause text,
+  PRIMARY KEY (tenant_id, kind, document_id),
+  CONSTRAINT realtime_document_generation_check CHECK (
+    generation BETWEEN 0 AND 9007199254740991
+    AND base_seq BETWEEN 0 AND head_seq
+    AND (NOT seed_owed OR head_seq = base_seq)
+    AND (generation_cause IS NULL
+         OR generation_cause IN ('restore', 'discard', 'import', 'erasure'))
+  )
 ) WITH (fillfactor = 70);
 GRANT SELECT, INSERT, UPDATE, DELETE ON realtime_document TO hubtask_app;
 
@@ -2047,6 +2060,8 @@ CREATE TABLE whiteboard_version (
   author_id     uuid,
   name          text NOT NULL DEFAULT '' CHECK (char_length(name) <= 120),
   created_at    timestamptz NOT NULL,
+  before_restore_of integer NOT NULL DEFAULT 0
+                CONSTRAINT whiteboard_version_before_restore_check CHECK (before_restore_of >= 0),
   PRIMARY KEY (tenant_id, whiteboard_id, seq),
   CONSTRAINT whiteboard_version_board_fkey FOREIGN KEY (tenant_id, whiteboard_id)
     REFERENCES whiteboard (tenant_id, id) ON DELETE CASCADE,
@@ -2312,7 +2327,14 @@ CREATE TABLE media_object (
   -- The recount maintains it, and the sweep waits it out before marking: an object is at
   -- ref_count = 0 between its confirmation and the first thing that uses it, and that window is
   -- not evidence of anything.
-  unreferenced_since timestamptz
+  unreferenced_since timestamptz,
+  -- The place the object was first put (migration 0494): an office file edited without a named
+  -- holder is asked there only. Written once by the first placement's claim.
+  first_holder text CONSTRAINT media_object_first_holder_check
+              CHECK (first_holder ~ '^(item|whiteboard|page|ci):[0-9a-f-]{36}$'),
+  -- The file an office file was copied from for a place (migration 0501): an entry that holds a
+  -- copy of a file is answered that copy again. Written once, by the copy; no foreign key.
+  copied_from uuid
 );
 
 CREATE UNIQUE INDEX media_object_tenant_id_uq ON media_object (tenant_id, id);
@@ -3385,6 +3407,7 @@ CREATE TABLE idempotency_key (
   response_code integer,
   response_body jsonb,
   created_at    timestamptz NOT NULL DEFAULT now(),
+  account_id    uuid,
   PRIMARY KEY (tenant_id, key, endpoint)
 );
 CREATE INDEX idempotency_gc_idx ON idempotency_key (created_at);
@@ -3453,9 +3476,9 @@ CREATE INDEX audit_target_idx     ON audit_log (tenant_id, target_id, occurred_a
 
 -- Immutability, level 2 (level 1 = the absent GRANTs, level 3 = the hash chain).
 -- The one exception (migration 0067): a row may fall only while the transaction-scoped
--- purge marker names exactly its tenant - and the only writer of that marker is
--- purge_tenant_trail, which closes the window before it returns. UPDATE stays impossible
--- unconditionally.
+-- purge marker names exactly its tenant - and its only writers are purge_tenant_trail and
+-- move_audit_default_month (0485), which copies each row into its month before it deletes it;
+-- both close the window before they return. UPDATE stays impossible unconditionally.
 CREATE OR REPLACE FUNCTION audit_log_immutable() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -3510,7 +3533,7 @@ CREATE TABLE data_subject_request (
   kind           text NOT NULL
                    CHECK (kind IN ('ACCESS','ERASURE','PORTABILITY','RESTRICTION','OBJECTION','RECTIFICATION')),
   status         text NOT NULL DEFAULT 'RECEIVED'
-                   CHECK (status IN ('RECEIVED','IN_PROGRESS','COMPLETED','REJECTED')),
+                   CHECK (status IN ('RECEIVED','IN_PROGRESS','BLOCKED','COMPLETED','REJECTED')),
   erasure_mode   text CHECK (erasure_mode IN ('ANONYMIZE','FULL_DELETE')),
   received_at    timestamptz NOT NULL DEFAULT now(),
   due_at         timestamptz NOT NULL,              -- the statutory deadline, +30 days by default
@@ -3529,10 +3552,19 @@ CREATE TABLE data_subject_request (
   extension_reason text CHECK (extension_reason IN ('COMPLEXITY','NUMBER_OF_REQUESTS')),
   informed_on      date,
   CONSTRAINT dsr_extension_whole_check
-    CHECK (num_nulls(original_due_at, extension_reason, informed_on) IN (0, 3))
+    CHECK (num_nulls(original_due_at, extension_reason, informed_on) IN (0, 3)),
+  -- Why a BLOCKED case waits (migration 0481): a message code, its counts and the moment - all
+  -- three or none, and only on a waiting case or one rejected while it waited.
+  refusal_code     text,
+  refusal_params   jsonb,
+  refused_at       timestamptz,
+  CONSTRAINT dsr_refusal_whole_check
+    CHECK (num_nulls(refusal_code, refusal_params, refused_at) IN (0, 3)),
+  CONSTRAINT dsr_refusal_state_check
+    CHECK (refusal_code IS NULL OR status IN ('BLOCKED','REJECTED'))
 );
-CREATE INDEX dsr_open_idx ON data_subject_request (tenant_id, status, due_at)
-  WHERE status IN ('RECEIVED','IN_PROGRESS');
+CREATE INDEX dsr_open_v2_idx ON data_subject_request (tenant_id, status, due_at)
+  WHERE status IN ('RECEIVED','IN_PROGRESS','BLOCKED');
 
 -- What an erasure kept, per legal hold (migration 0120, data-protection.md §4.1): counts, never a
 -- name or content. `hold_id` references no row, so a restore that rewrites `legal_hold` leaves the
@@ -3902,6 +3934,8 @@ CREATE TABLE change_log_2026_08 PARTITION OF change_log
   FOR VALUES FROM ('2026-08-01') TO ('2026-09-01');
 CREATE TABLE change_log_default PARTITION OF change_log DEFAULT;
 CREATE INDEX change_log_pull_idx ON change_log (tenant_id, seq) INCLUDE (entity, entity_id, op);
+-- One entity's records, which a deletion removes before it is written (migration 0500).
+CREATE INDEX change_log_entity_idx ON change_log (tenant_id, entity_id);
 
 -- The wake-up for the change stream (ADR-0007). A trigger rather than a NOTIFY in the
 -- application: every path that records a change would otherwise have to remember to announce it,
@@ -3937,6 +3971,24 @@ END $$;
 CREATE TRIGGER realtime_update_notify_document
   AFTER INSERT ON realtime_update
   FOR EACH ROW EXECUTE FUNCTION hubtask_notify_document();
+
+-- So do a new generation and its stored seed (migration 0489).
+CREATE TRIGGER realtime_document_notify_generation
+  AFTER UPDATE OF generation ON realtime_document
+  FOR EACH ROW WHEN (NEW.generation IS DISTINCT FROM OLD.generation)
+  EXECUTE FUNCTION hubtask_notify_document();
+CREATE TRIGGER realtime_document_notify_generation_insert
+  AFTER INSERT ON realtime_document
+  FOR EACH ROW WHEN (NEW.generation <> 0)
+  EXECUTE FUNCTION hubtask_notify_document();
+CREATE TRIGGER realtime_document_notify_seed
+  AFTER UPDATE OF seed_owed ON realtime_document
+  FOR EACH ROW WHEN (OLD.seed_owed AND NOT NEW.seed_owed)
+  EXECUTE FUNCTION hubtask_notify_document();
+
+-- A generation for a row the archive's import writes; 0 is never drawn.
+CREATE OR REPLACE FUNCTION hubtask_realtime_generation() RETURNS bigint LANGUAGE sql VOLATILE AS
+$$ SELECT (floor(random() * 9007199254740990))::bigint + 1 $$;
 
 -- A credential ended rings every process holding a stream of its account, which asks the
 -- credential again at once (migration 0339): `tenant/account`, or `tenant` for a whole workspace.
@@ -5298,21 +5350,9 @@ $$;
 REVOKE ALL ON FUNCTION resolve_single_operator_account(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION resolve_single_operator_account(text) TO hubtask_app;
 
--- ============ An offered provider's count (ADR-0076 §1) ====================
--- A workspace's switch moves the installation row's count by one step, and nothing else.
-CREATE OR REPLACE FUNCTION move_provider_offer(provider uuid, step integer) RETURNS void
-LANGUAGE sql SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  UPDATE identity_provider
-  SET offered_workspaces = greatest(0, offered_workspaces + step)
-  WHERE id = provider AND tenant_id IS NULL AND step IN (-1, 1)
-$$;
-
-REVOKE ALL ON FUNCTION move_provider_offer(uuid, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION move_provider_offer(uuid, integer) TO hubtask_app;
-
 -- Counted where it is read, since 0115 (ADR-0077 §1): how many live workspaces name the provider among
--- their own switches - a number, never which, and only outside a workspace. The column and the
--- function above stay for one release. Since 0133 an invite-only offer the installation's lock on the
+-- their own switches - a number, never which, and only outside a workspace. The stored count it
+-- replaced went with 0482. Since 0133 an invite-only offer the installation's lock on the
 -- ways in turns on (identity.md §18) counts every live workspace, whatever their own switches say.
 -- Since 0167 a plan's lock does the same for every live workspace on that plan, where the
 -- installation does not lock the ways in itself (multi-tenancy.md §4.2).
@@ -5544,15 +5584,19 @@ CREATE POLICY retention_maintenance_read ON retention_rule FOR SELECT
 
 -- The retention half: an aged-out month of a partitioned stream is a dropped partition, not a
 -- million-row DELETE. It refuses the default partition and anything not wholly past the cutoff,
--- and counts the rows for the evidence.
+-- and counts the rows for the evidence, one workspace at a time as that workspace (0484).
 CREATE OR REPLACE FUNCTION drop_stream_partition(parent text, default_days integer) RETURNS TABLE (
   dropped text, rows_removed bigint
 )
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
+  caller    text := coalesce(current_setting('app.tenant_id', true), '');
   kind      text;
   horizon   integer;
   cutoff    timestamptz;
+  everyone  uuid[];
+  one       uuid;
+  n         bigint;
   candidate record;
   removed   bigint;
 BEGIN
@@ -5582,6 +5626,7 @@ BEGIN
   PERFORM set_config('hubtask.retention_scan', '', true);
 
   cutoff := now() - make_interval(days => horizon);
+  SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
 
   FOR candidate IN
     SELECT c.relname AS name,
@@ -5596,7 +5641,14 @@ BEGIN
     IF candidate.upper_bound IS NULL OR candidate.upper_bound::timestamptz > cutoff THEN
       CONTINUE;
     END IF;
-    EXECUTE format('SELECT count(*) FROM %I', candidate.name) INTO removed;
+    removed := 0;
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      EXECUTE format('SELECT count(*) FROM %I WHERE tenant_id = $1', candidate.name)
+        INTO n USING one;
+      removed := removed + n;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
     EXECUTE format('ALTER TABLE %I DETACH PARTITION %I', parent, candidate.name);
     EXECUTE format('DROP TABLE %I', candidate.name);
     dropped := candidate.name;
@@ -5612,29 +5664,30 @@ GRANT EXECUTE ON FUNCTION drop_stream_partition(text, integer) TO hubtask_app;
 -- ============ The trail's period ====================================
 -- drop_stream_partition's shape for audit_log: a month goes whole once it ended more than the
 -- longest audit period any workspace has ago; a tenant-wide hold keeps it for every workspace in it,
--- the default partition is only counted, and an owner that cannot read across workspaces drops
--- nothing. See db/migrations/0153_audit_partition_drop.sql for the whole reasoning.
+-- the default partition is only counted. Each partition is read one workspace at a time, as that
+-- workspace, so the drop works where the owner is neither superuser nor BYPASSRLS (0484); see
+-- db/migrations/0153_audit_partition_drop.sql for the rest of the reasoning.
 CREATE OR REPLACE FUNCTION drop_audit_partition(default_days integer) RETURNS TABLE (
   part text, part_month date, workspace uuid, entries bigint, outcome text
 )
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
+  caller    text := coalesce(current_setting('app.tenant_id', true), '');
+  across    boolean;
   horizon   integer;
   cutoff    timestamptz;
+  everyone  uuid[];
   held      uuid[];
+  one       uuid;
+  n         bigint;
+  aged      bigint := 0;
   candidate record;
-  counted   record;
+  doomed    text[] := '{}';
+  name      text;
   is_held   boolean;
   any_rows  boolean;
 BEGIN
   IF default_days <= 0 THEN
-    RETURN;
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_roles WHERE rolname = current_user AND (rolsuper OR rolbypassrls)
-  ) THEN
-    part := NULL; part_month := NULL; workspace := NULL; entries := NULL; outcome := 'unreadable';
-    RETURN NEXT;
     RETURN;
   END IF;
 
@@ -5646,15 +5699,21 @@ BEGIN
               FROM retention_rule r WHERE r.data_kind = 'AUDIT' AND r.enabled), 0)
   ) INTO horizon;
   PERFORM set_config('hubtask.retention_scan', '', true);
-
   cutoff := now() - make_interval(days => horizon);
+
+  -- Read once, before any workspace setting changes: tenant and legal_hold are read through the
+  -- owner's doors_read (0159) on a managed database.
+  SELECT r.rolsuper OR r.rolbypassrls INTO across FROM pg_roles r WHERE r.rolname = current_user;
+  SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
   SELECT coalesce(array_agg(DISTINCT h.tenant_id), '{}') INTO held
   FROM legal_hold h WHERE h.scope_kind = 'TENANT' AND h.released_at IS NULL;
 
   FOR candidate IN
     SELECT c.relname AS name,
-           (regexp_match(pg_get_expr(c.relpartbound, c.oid), 'FROM \(''([^'')]+)''\)'))[1] AS lower_bound,
-           (regexp_match(pg_get_expr(c.relpartbound, c.oid), 'TO \(''([^'')]+)''\)'))[1] AS upper_bound
+           (regexp_match(pg_get_expr(c.relpartbound, c.oid),
+                         'FROM \(''([^'')]+)''\)'))[1] AS lower_bound,
+           (regexp_match(pg_get_expr(c.relpartbound, c.oid),
+                         'TO \(''([^'')]+)''\)'))[1] AS upper_bound
     FROM pg_class c
     JOIN pg_inherits i ON i.inhrelid = c.oid
     JOIN pg_class p ON p.oid = i.inhparent
@@ -5666,8 +5725,14 @@ BEGIN
       CONTINUE;
     END IF;
 
-    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I WHERE tenant_id = ANY($1))', candidate.name)
-      INTO is_held USING held;
+    is_held := false;
+    FOREACH one IN ARRAY held LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I WHERE tenant_id = $1)', candidate.name)
+        INTO is_held USING one;
+      EXIT WHEN is_held;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
     IF is_held THEN
       part := candidate.name; part_month := candidate.lower_bound::date;
       workspace := NULL; entries := NULL; outcome := 'held';
@@ -5676,34 +5741,200 @@ BEGIN
     END IF;
 
     any_rows := false;
-    FOR counted IN EXECUTE format(
-      'SELECT tenant_id AS tenant, count(*) AS n FROM %I GROUP BY tenant_id', candidate.name)
-    LOOP
-      any_rows := true;
-      part := candidate.name; part_month := candidate.lower_bound::date;
-      workspace := counted.tenant; entries := counted.n; outcome := 'dropped';
-      RETURN NEXT;
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      EXECUTE format('SELECT count(*) FROM %I WHERE tenant_id = $1', candidate.name)
+        INTO n USING one;
+      IF n > 0 THEN
+        any_rows := true;
+        part := candidate.name; part_month := candidate.lower_bound::date;
+        workspace := one; entries := n; outcome := 'dropped';
+        RETURN NEXT;
+      END IF;
     END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
     IF NOT any_rows THEN
       part := candidate.name; part_month := candidate.lower_bound::date;
       workspace := NULL; entries := 0; outcome := 'dropped';
       RETURN NEXT;
     END IF;
 
-    EXECUTE format('ALTER TABLE audit_log DETACH PARTITION %I', candidate.name);
-    EXECUTE format('DROP TABLE %I', candidate.name);
+    doomed := doomed || candidate.name::text;
   END LOOP;
 
   IF to_regclass('public.audit_log_default') IS NOT NULL THEN
-    SELECT count(*) INTO entries FROM audit_log_default d WHERE d.occurred_at < cutoff;
-    part := 'audit_log_default'; part_month := NULL; workspace := NULL; outcome := 'default_aged';
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      SELECT count(*) INTO n FROM audit_log_default d
+      WHERE d.tenant_id = one AND d.occurred_at < cutoff;
+      aged := aged + n;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
+    IF across THEN
+      SELECT count(*) INTO n FROM audit_log_default d
+      WHERE NOT (d.tenant_id = ANY (everyone)) AND d.occurred_at < cutoff;
+      aged := aged + n;
+    END IF;
+    part := 'audit_log_default'; part_month := NULL; workspace := NULL;
+    entries := aged; outcome := 'default_aged';
     RETURN NEXT;
   END IF;
+
+  FOREACH name IN ARRAY doomed LOOP
+    EXECUTE format('ALTER TABLE audit_log DETACH PARTITION %I', name);
+    EXECUTE format('DROP TABLE %I', name);
+  END LOOP;
   RETURN;
 END $$;
 
 REVOKE ALL ON FUNCTION drop_audit_partition(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION drop_audit_partition(integer) TO hubtask_app;
+
+-- Entries that landed in the catch-all partition move into their month, one month a call (0485):
+-- the default is detached, the month's partition made, each workspace's rows copied whole and
+-- deleted under the purge marker as that workspace, and the default attached again. A row of a
+-- workspace that no longer exists makes the attach refuse; the move then undoes itself and answers
+-- left_over. With no month given it leaves out a month the instance journal records as left over.
+CREATE OR REPLACE FUNCTION move_audit_default_month(month date)
+RETURNS TABLE (moved_month date, moved bigint, outcome text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp SET lock_timeout = '1s' AS $$
+DECLARE
+  caller   text := coalesce(current_setting('app.tenant_id', true), '');
+  across   boolean;
+  everyone uuid[];
+  present  uuid[] := '{}';
+  found    uuid[];
+  has_rows boolean;
+  again    boolean := false;
+  skipped  date[];
+  one      uuid;
+  oldest   timestamptz;
+  first    timestamptz;
+  starts   timestamptz;
+  ends     timestamptz;
+  n        bigint;
+  total    bigint;
+BEGIN
+  IF to_regclass('public.audit_log_default') IS NULL THEN
+    RETURN;
+  END IF;
+  SELECT r.rolsuper OR r.rolbypassrls INTO across FROM pg_roles r WHERE r.rolname = current_user;
+  SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
+
+  IF month IS NULL THEN
+    -- A month whose latest journal record is left_over waits for an operator (RB-A34).
+    SELECT coalesce(array_agg(l.month), '{}') INTO skipped
+    FROM (
+      SELECT DISTINCT ON (e.details->>'month') (e.details->>'month')::date AS month, e.action
+      FROM instance_event e
+      WHERE e.action IN ('retention.default_month_left_over', 'retention.default_month_moved')
+        AND e.details->>'table' = 'audit_log'
+      ORDER BY e.details->>'month', e.occurred_at DESC
+    ) l
+    WHERE l.action = 'retention.default_month_left_over';
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      SELECT min(d.occurred_at) INTO first FROM audit_log_default d
+      WHERE d.tenant_id = one
+        AND NOT (date_trunc('month', d.occurred_at)::date = ANY (skipped));
+      IF first IS NOT NULL AND (oldest IS NULL OR first < oldest) THEN
+        oldest := first;
+      END IF;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
+    IF across THEN
+      SELECT min(d.occurred_at) INTO first FROM audit_log_default d
+      WHERE NOT (d.tenant_id = ANY (everyone))
+        AND NOT (date_trunc('month', d.occurred_at)::date = ANY (skipped));
+      IF first IS NOT NULL AND (oldest IS NULL OR first < oldest) THEN
+        oldest := first;
+      END IF;
+    END IF;
+    IF oldest IS NULL THEN
+      RETURN;
+    END IF;
+    starts := date_trunc('month', oldest);
+  ELSE
+    starts := date_trunc('month', month);
+  END IF;
+  ends := starts + interval '1 month';
+
+  -- A month that has its partition holds nothing in the default: PostgreSQL routes it there.
+  IF to_regclass(format('public.%I', 'audit_log_' || to_char(starts, 'YYYY_MM'))) IS NOT NULL THEN
+    RETURN;
+  END IF;
+
+  LOOP
+    found := '{}';
+    FOREACH one IN ARRAY everyone LOOP
+      PERFORM set_config('app.tenant_id', one::text, true);
+      SELECT EXISTS (SELECT 1 FROM audit_log_default d
+                     WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends)
+        INTO has_rows;
+      IF has_rows THEN
+        found := found || one;
+      END IF;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', caller, true);
+    IF again AND found <@ present THEN
+      -- Under the lock nothing was written: the attach refused a gone workspace's row.
+      moved_month := starts::date; moved := 0; outcome := 'left_over';
+      RETURN NEXT;
+      RETURN;
+    END IF;
+    present := found;
+
+    -- Every audit write takes the trail first and its partition after it; the move takes the
+    -- trail exclusively in one step, the same order, so a write waits for it and never deadlocks.
+    -- Taken after the search: a workspace that writes into the month meanwhile is missed, the
+    -- attach then refuses, and the search runs once more under the lock, where nothing changes.
+    LOCK TABLE ONLY audit_log IN ACCESS EXCLUSIVE MODE;
+    -- Only who reads the default by its name holds it now: the move gives way at once rather than
+    -- wait under the trail's lock, and holds the default across the retry the block's undo frees.
+    LOCK TABLE audit_log_default IN ACCESS EXCLUSIVE MODE NOWAIT;
+    BEGIN
+      ALTER TABLE audit_log DETACH PARTITION audit_log_default;
+      PERFORM ensure_audit_partition(starts::date);
+
+      total := 0;
+      FOREACH one IN ARRAY present LOOP
+        PERFORM set_config('app.tenant_id', one::text, true);
+        INSERT INTO audit_log
+        SELECT d.* FROM audit_log_default d
+        WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends;
+        GET DIAGNOSTICS n = ROW_COUNT;
+        IF n > 0 THEN
+          PERFORM set_config('hubtask.trail_purge', one::text, true);
+          DELETE FROM audit_log_default d
+          WHERE d.tenant_id = one AND d.occurred_at >= starts AND d.occurred_at < ends;
+          PERFORM set_config('hubtask.trail_purge', '', true);
+          total := total + n;
+        END IF;
+      END LOOP;
+      PERFORM set_config('app.tenant_id', caller, true);
+
+      ALTER TABLE audit_log ATTACH PARTITION audit_log_default DEFAULT;
+      EXIT;
+    EXCEPTION WHEN check_violation THEN
+      -- A row of the month the copy did not reach. Everything in the block is undone, the default
+      -- attached as it was, nothing deleted; the lock on the trail stays.
+      PERFORM set_config('app.tenant_id', caller, true);
+      PERFORM set_config('hubtask.trail_purge', '', true);
+      IF again THEN
+        moved_month := starts::date; moved := 0; outcome := 'left_over';
+        RETURN NEXT;
+        RETURN;
+      END IF;
+      again := true;
+      SELECT coalesce(array_agg(t.id ORDER BY t.id), '{}') INTO everyone FROM tenant t;
+    END;
+  END LOOP;
+  moved_month := starts::date; moved := total; outcome := 'moved';
+  RETURN NEXT;
+END $$;
+
+REVOKE ALL ON FUNCTION move_audit_default_month(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION move_audit_default_month(date) TO hubtask_app;
 
 SELECT ensure_stream_partition('activity_entry', (date_trunc('month', now()) + interval '1 month')::date);
 SELECT ensure_stream_partition('outbox_event', (date_trunc('month', now()) + interval '1 month')::date);

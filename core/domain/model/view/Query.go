@@ -975,11 +975,21 @@ func editDistance(a, b string) int {
 
 // FormatQuery writes a query in the `field: value` spelling ParseQuery reads back to the same
 // query: the free words, the kinds, the filter, the flags, the sort. ok is false for a tree no
-// such text spells (an operator a field's spelling has no form for, a malformed node).
+// such text spells (an operator a field's spelling has no form for, a malformed node) and for one
+// written longer than MaxLineLength, which ParseQuery would refuse: the writer spaces its lists, so
+// a text that parsed near the bound can grow past it.
 func FormatQuery(q Query) (string, bool) {
+	text, ok := formatQuery(q)
+	if !ok || len(text) > MaxLineLength {
+		return "", false
+	}
+	return text, true
+}
+
+func formatQuery(q Query) (string, bool) {
 	var parts []string
 	if q.Words != "" {
-		parts = append(parts, q.Words)
+		parts = append(parts, spelled(q.Words))
 	}
 	if len(q.Kinds) > 0 {
 		parts = append(parts, "type: "+strings.Join(q.Kinds, ", "))
@@ -1151,7 +1161,7 @@ func formatNegated(rawNode any, top bool) (string, bool) {
 	name, _ := node["field"].(string)
 	if name == FieldText && op == "MATCHES" && !top {
 		if word, plain := node["value"].(string); plain && freeWord(word) {
-			return "-" + word, true
+			return "-" + spelled(word), true
 		}
 	}
 	text, ok := formatLeaf(node, top, true)
@@ -1161,12 +1171,35 @@ func formatNegated(rawNode any, top bool) (string, bool) {
 	return "-" + text, true
 }
 
-// freeWord reports whether a MATCHES value reads back from a bare word or phrase unchanged.
+// spelled writes free words as lexQuery reads them back: inside a phrase a backslash escapes the
+// byte after it, so each one a phrase holds is doubled. A bare word never holds a quote, so the
+// quotes are exactly the phrases' bounds.
+func spelled(words string) string {
+	if !strings.Contains(words, `\`) {
+		return words
+	}
+	var b strings.Builder
+	inside := false
+	for i := 0; i < len(words); i++ {
+		if words[i] == '"' {
+			inside = !inside
+		}
+		if words[i] == '\\' && inside {
+			b.WriteByte('\\')
+		}
+		b.WriteByte(words[i])
+	}
+	return b.String()
+}
+
+// freeWord reports whether a MATCHES value reads back from a bare word or phrase unchanged. A bare
+// `+` after a key's value joins that key's list instead.
 func freeWord(word string) bool {
 	if strings.HasPrefix(word, `"`) && strings.HasSuffix(word, `"`) && len(word) > 1 {
 		return !strings.Contains(word[1:len(word)-1], `"`)
 	}
-	return plainWord(word) && !strings.HasPrefix(word, "-") && !fieldMarker.MatchString(word) && word != "OR" && word != "AND" && word != "NOT"
+	return plainWord(word) && !strings.HasPrefix(word, "-") && !fieldMarker.MatchString(word) &&
+		!slices.Contains([]string{"OR", "AND", "NOT", "+"}, word)
 }
 
 func formatLeaf(node map[string]any, top, negated bool) (string, bool) {
@@ -1223,7 +1256,7 @@ func formatLeaf(node map[string]any, top, negated bool) (string, bool) {
 	key := keyOf(name)
 	if name == FieldText && op == "MATCHES" && !top && !negated {
 		if word, plain := value.(string); plain && freeWord(word) {
-			return word, true
+			return spelled(word), true
 		}
 	}
 	prefix := key + ": "
@@ -1326,15 +1359,16 @@ func formatLeaf(node map[string]any, top, negated bool) (string, bool) {
 			}
 			return prefix + text, true
 		}
+		// A sign only binds to a bare value: before a phrase it is read as a word of its own.
+		if strings.HasPrefix(text, `"`) {
+			return "", false
+		}
 		switch effective {
 		case "EQ":
 			return prefix + "=" + text, true
 		case "CONTAINS":
 			return prefix + "~" + text, true
 		case "STARTS_WITH":
-			if strings.HasPrefix(text, `"`) {
-				return "", false
-			}
 			return prefix + text + "*", true
 		}
 	}

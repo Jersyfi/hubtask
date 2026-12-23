@@ -1703,6 +1703,9 @@ type DataSubjectRequest struct {
 	OriginalDueAt    pgtype.Timestamptz
 	ExtensionReason  *string
 	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
 }
 
 type DeletionJournal struct {
@@ -2018,6 +2021,7 @@ type IdempotencyKey struct {
 	ResponseCode *int32
 	ResponseBody []byte
 	CreatedAt    pgtype.Timestamptz
+	AccountID    pgtype.UUID
 }
 
 type IdentityProvider struct {
@@ -2038,7 +2042,6 @@ type IdentityProvider struct {
 	Position            int32
 	// The provider's own identifiers for the organisations this row admits: Microsoft tid, Google hd. Empty under DOMAINS with a preset that has a directory claim admits nobody (ADR-0071 §2).
 	AllowedDirectories  []string
-	OfferedWorkspaces   int32
 	WithdrawAt          pgtype.Timestamptz
 	NewcomerRole        *MembershipRole
 	NewcomerGroupID     pgtype.UUID
@@ -2388,6 +2391,8 @@ type MediaObject struct {
 	Status            string
 	FileName          *string
 	UnreferencedSince pgtype.Timestamptz
+	FirstHolder       *string
+	CopiedFrom        pgtype.UUID
 }
 
 type MediaVersion struct {
@@ -2914,13 +2919,18 @@ type QuotaReached struct {
 }
 
 type RealtimeDocument struct {
-	TenantID    pgtype.UUID
-	Kind        string
-	DocumentID  pgtype.UUID
-	HeadSeq     int64
-	SnapshotSeq int64
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
+	TenantID        pgtype.UUID
+	Kind            string
+	DocumentID      pgtype.UUID
+	HeadSeq         int64
+	SnapshotSeq     int64
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	Generation      int64
+	BaseSeq         int64
+	SeedOwed        bool
+	BasedAt         pgtype.Timestamptz
+	GenerationCause *string
 }
 
 type RealtimeSnapshot struct {
@@ -3728,14 +3738,15 @@ type WhiteboardTemplateMedium struct {
 }
 
 type WhiteboardVersion struct {
-	TenantID     pgtype.UUID
-	WhiteboardID pgtype.UUID
-	Seq          int32
-	Title        string
-	Scene        []byte
-	AuthorID     pgtype.UUID
-	Name         string
-	CreatedAt    pgtype.Timestamptz
+	TenantID        pgtype.UUID
+	WhiteboardID    pgtype.UUID
+	Seq             int32
+	Title           string
+	Scene           []byte
+	AuthorID        pgtype.UUID
+	Name            string
+	CreatedAt       pgtype.Timestamptz
+	BeforeRestoreOf int32
 }
 
 type WorkItem struct {

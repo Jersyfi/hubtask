@@ -163,3 +163,23 @@ func TestAnOutageWhileAuthenticatingIsAWarningWithItsCause(t *testing.T) {
 		})
 	}
 }
+
+// A shed call is the shedder working as designed, counted by its signal (load_shed:*) and
+// summarised once a minute (ShedSummary): it writes no line of its own, as a storm is refused
+// thousands of times a second (observability-reliability.md §3.1, §6).
+func TestAShedCallWritesNoLine(t *testing.T) {
+	lines := captureLogs(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /items:bulk", func(w http.ResponseWriter, r *http.Request) {
+		WriteProblem(w, shared.ErrUnavailable.WithDetail("capacity.shed").WithParams(map[string]string{
+			"retry_after_seconds": "3"}), correlation.RequestIDFrom(r.Context()))
+	})
+	rec, _ := serve(t, mux, httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/items:bulk", nil))
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status %d, want 503", rec.Code)
+	}
+	if got := lines(); len(got) != 0 {
+		t.Fatalf("a shed call wrote %+v", got)
+	}
+}

@@ -30,6 +30,14 @@ export class MemoryStorage implements Storage {
     this.#collections.get(collection)?.delete(id);
   }
 
+  async deleteIf<T>(collection: string, id: string, same: (held: T) => boolean): Promise<boolean> {
+    const rows = this.#collections.get(collection);
+    const held = rows?.get(id);
+    if (held === undefined || !same(structuredClone(held) as T) || rows?.get(id) !== held) return false;
+    rows?.delete(id);
+    return true;
+  }
+
   async all<T>(collection: string): Promise<readonly T[]> {
     return [...(this.#collections.get(collection)?.values() ?? [])].map((v) => structuredClone(v)) as T[];
   }

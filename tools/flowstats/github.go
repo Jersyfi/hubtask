@@ -112,6 +112,7 @@ const noRuns = "no such run in the window"
 // not read like a share of three hundred.
 func counted(n float64, format string, of int, what string) value {
 	v := number(n, format)
+	v.of = of
 	v.text += fmt.Sprintf(" (n = %d %s)", of, what)
 	return v
 }

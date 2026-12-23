@@ -158,7 +158,11 @@ func TestThePreviewOfAnAddressCaseNamesTheWorkspaceHold(t *testing.T) {
 func TestEveryKindTheEraserHandlesHasALineInThePreview(t *testing.T) {
 	linesOf := map[string][]string{
 		"Credentials": {"CREDENTIALS"}, "Notifications": {"NOTIFICATIONS"}, "AiDrafts": {"AI_DRAFTS"},
-		"Kudos": {"KUDOS"}, "Arrangements": {"ARRANGEMENTS"}, "Time": {"TIME"},
+		// The sign-in step's kinds are ways in, which the credentials' line names.
+		"SecondFactors": {"CREDENTIALS"}, "RecoveryCodes": {"CREDENTIALS"}, "Passwords": {"CREDENTIALS"},
+		"ProviderLinks": {"CREDENTIALS"}, "Sessions": {"CREDENTIALS"}, "AppGrants": {"CREDENTIALS"},
+		"Connections": {"CREDENTIALS"},
+		"Kudos":       {"KUDOS"}, "Arrangements": {"ARRANGEMENTS"}, "Time": {"TIME"},
 		"Assignments": {"ASSIGNMENTS"}, "Comments": {"COMMENTS"}, "Intake": {"INTAKE"}, "Media": {"MEDIA"},
 		"Writings":       {"PAGE_COMMENTS", "WHITEBOARD_COMMENTS", "GOAL_CHECK_INS", "PORTFOLIO_UPDATES", "PAGE_DRAFTS", "POST_REPLIES"},
 		"AccountRemoved": {"ACCOUNT"}, "AccountAnonymised": {"ACCOUNT"}, "AccountKept": {"ACCOUNT"},

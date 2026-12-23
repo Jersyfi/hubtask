@@ -11,7 +11,7 @@ machine" below):
 
 ```bash
 make tools && make dev   # a database, the server, a demo workspace with content, the web app
-make check               # the checks of what you changed, in about a minute
+make check               # checks what you changed: one to two minutes, a few for a wide change
 make dev-down            # stops the server and the web app, removes the database and .dev/
 ```
 

@@ -266,12 +266,15 @@ by store and outcome, as `encryption.resealed` in the workspace's trail when any
 
 **The WOPI access token** ([ADR-0104](../adr/ADR-0104-wopi-host-and-file-viewer.md)) is a
 credential kind of its own: an HMAC under the purpose label `hubtask/wopi/v1`, carrying the tenant,
-the person, the file, a write flag and an expiry two hours out; never stored, never logged (the
+the person, the file, a write flag, the place it was opened from where one is named, and an expiry
+two hours out; never stored, never logged (the
 query string is not a log field), refused alike when forged, expired or presented for another
 file. The document server presents it on every call; each call is asked again in the application
-layer whether its person reads the file, and to write, whether they may change an entry, a board or a
-page holding it, never a file a template of the workspace keeps - a page's writers answered by the Knowledge context through a port, never read
-from its tables. The token's write flag only narrows.
+layer whether its person reads the file, and to write, whether they may change the one place the
+right is asked at - the place the token names, else the place the file was first put, else its
+single holder; a file with several holders and none of these opens read only -, never a file a
+template of the workspace keeps; a page's writers answered by the Knowledge context through a
+port, never read from its tables. The token's write flag only narrows.
 
 ---
 
@@ -281,7 +284,7 @@ from its tables. The token's write flag only narrows.
 |---|---|
 | Security headers | `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-site`, a minimal `Permissions-Policy`; a `Content-Security-Policy` per origin (below) |
 | CORS | Empty by default; an explicit allowlist; never `*` with credentials. The installed apps' two webview origins, `tauri://localhost` and `http://tauri.localhost`, pass always, whatever `HUBTASK_CORS_ALLOWED_ORIGINS` says - a person installs the app without an operator - for bearer requests only: no answer carries `Access-Control-Allow-Credentials`, and there is no cookie to send ([ADR-0096](../adr/ADR-0096-the-installed-apps-sign-in-through-the-system-browser.md)). A live document's WebSocket handshake admits the same origins, and its bearer travels as the subprotocol, never as a cookie |
-| Rate limits | Per IP (unauthenticated), per token, per tenant; stricter for login, password reset, invitation, search and bulk; `429` with `Retry-After` and `RateLimit-*`; a signed-in token's depth is a third of its minute; a media download with a valid capability counts per capability and per workspace, not per address (levels `capability` and `media`) |
+| Rate limits | Per IP (unauthenticated), per token, per tenant; stricter for login, password reset, invitation, search and bulk; `429` with `Retry-After` and `RateLimit-*`; a signed-in token's depth is a third of its minute; a media download with a valid capability counts per capability and per workspace, not per address (levels `capability` and `media`). An invented bearer is counted per bearer, so each one costs one sign-in lookup: a bucket of failed bearers per address would refuse everybody behind a shared address once one of them failed, and nothing has shown the lookup's cost to matter (the owner's decision on #1957, 2026-12-19). A bearer a workspace's load shedding refused is refused again in front of the lookup until its `Retry-After` passes, on every deferrable route and also when the workspace's share frees sooner, so jobs sharing one token wait together: a client told to wait is held to that wait; its interactive calls pass |
 | Client address | The peer of the connection; `X-Forwarded-For` (or `Forwarded`) only from a peer inside `HUBTASK_TRUSTED_PROXIES`, and then the right-most hop outside them. Resolved once at the edge, so every per-IP bucket, the sign-in ledger and a session's recorded network count the same address; a forwarded header with no proxy trusted warns in `/meta/health` |
 | Request sizes | A global body limit (1 MiB by default), a separate upload limit, a header limit; a request that saves a whiteboard whole may carry 8 MiB, twice its saved scene's limit |
 | Deadlines | A server-side request timeout; every handler receives a `context` with a deadline |
@@ -301,8 +304,11 @@ from its tables. The token's write flag only narrows.
 `presentation/webui` sets its policy on every answer, 404 and 405 included. **A local-storage
 target is minted at the host the request came on** - a workspace's own host - with the
 installation's scheme, so the page fetching it needs neither a wider policy nor CORS; a call from no
-request (a job) keeps `HUBTASK_BASE_URL`. No mail carries a media target. **The upload's middle
-step carries no credential**: the presigned URL is its own, and a bearer sent to a bucket is leaked.
+request (a job) keeps `HUBTASK_BASE_URL`. No mail carries a media target. **A media link answers
+on any workspace's address**, not only the host it was minted at: the token names its workspace,
+its file and whether it uploads or downloads, and opens only that, until it expires. **The upload's
+middle step carries no credential**: the presigned URL is its own, and a bearer sent to a bucket
+is leaked.
 
 ---
 

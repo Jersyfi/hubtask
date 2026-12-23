@@ -24,7 +24,7 @@ import (
 
 // WopiService is the slice of the WOPI host this door calls (core/application/service/media.WopiHost).
 type WopiService interface {
-	StartEditing(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (usecasemedia.EditingSession, error)
+	StartEditing(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID, holder string) (usecasemedia.EditingSession, error)
 	ConvertToPDF(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (io.ReadCloser, error)
 	CheckFileInfo(ctx context.Context, token string, mediaID shared.ID) (usecasemedia.FileInfo, error)
 	GetFile(ctx context.Context, token string, mediaID shared.ID) (storage.Object, error)
@@ -51,11 +51,18 @@ const (
 	wopiFilesPrefix    = APIBasePath + "/wopi/files/"
 )
 
-// StartMediaEditing answers POST /media/{mediaId}:edit.
-func (c *WopiDoor) StartMediaEditing(w http.ResponseWriter, r *http.Request, mediaID openapi.MediaId) {
+// StartMediaEditing answers POST /media/{mediaId}:edit: the place named travels inwards as it
+// arrived, the host decides (rule 2).
+func (c *WopiDoor) StartMediaEditing(
+	w http.ResponseWriter, r *http.Request, mediaID openapi.MediaId, params openapi.StartMediaEditingParams,
+) {
 	requestID := correlation.RequestIDFrom(r.Context())
 	actor, _ := appshared.ActorFrom(r.Context())
-	session, err := c.Host.StartEditing(r.Context(), actor, shared.ID(mediaID.String()))
+	holder := ""
+	if params.Holder != nil {
+		holder = *params.Holder
+	}
+	session, err := c.Host.StartEditing(r.Context(), actor, shared.ID(mediaID.String()), holder)
 	if err != nil {
 		WriteProblem(w, err, requestID)
 		return

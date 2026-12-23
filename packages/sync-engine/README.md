@@ -77,6 +77,16 @@ const stop = engine.subscribe<Account>({ path: '/accounts/me' }, (state) => {
   loaded with; an unwatched one is forgotten. An invalidation that arrives while the same entry is
   being read shares one follow-up read with everything else that arrives meanwhile, and the
   follow-up is never skipped, because the read in flight may predate the change.
+* **A read answered while a write is on its way** is not published where the write names its path:
+  it may predate the change. The answer is held. Once the write is answered or refused, or its caller
+  stops it, the path is read again and the held answer dropped. A write that did not reach the
+  server and was not queued shows the held answer and reads nothing again; one that timed out may
+  have been applied, so what it names is read once more when a call is answered. A push of queued
+  writes holds reads the same way; a byte transfer holds none. A `refresh` that awaits a first read
+  held so answers once the write has ended, never `loading`.
+* **A listener that throws** harms nobody else: each is called in its own guard, the other
+  listeners and the write that published are untouched, and the throw reaches
+  `SyncEngineOptions.onListenerError`, by default thrown again in a microtask.
 
 ## The replica
 
@@ -85,8 +95,10 @@ opened by the platform seam — and mints the device (a UUIDv7 held in the store
 hybrid logical clock (`hlc.ts`: the server's textual form, physical time from the `Clock`, a
 counter, the device; the physical part never moves backwards). `IndexedDbStorage`,
 `SqliteStorage` and `MemoryStorage` are held to one contract by `test/storage.test.ts`; nothing
-under `apps/` touches IndexedDB. There is no encryption in the browser store: what must not sit
-unencrypted on a shared machine does not go there at all (ADR-0033 §4), and `clear()` deletes the
+under `apps/` touches IndexedDB. `Storage.deleteIf(collection, id, same)` deletes a record only
+where `same` accepts what is held then, in one step no other write of that record comes between:
+the web app's kept live words use it, so a tab never deletes what another tab saved since.
+There is no encryption in the browser store: what must not sit unencrypted on a shared machine does not go there at all (ADR-0033 §4), and `clear()` deletes the
 database rather than emptying it (§9.6). `SqliteStorage` is the installed apps' copy: the shell
 keeps it in SQLite encrypted under a key in the platform's keystore (`apps/webapp/src-tauri/src/copy.rs`),
 called through a function the platform seam hands in, so this package needs no shell's library;
@@ -105,14 +117,22 @@ catch-up after the last page held rather than begun again (SY-B).
 **Applying a record** transcribes a decision the server already took: a whole object replaces the
 stored document, a field updates that field, a set record adds or removes an element in the set
 held beside the document, a `DELETE` removes the entity and everything under a container, and
-`ACCESS_REVOKED` does what a subtree deletion does (§6). An unknown field or entity is stored as it
-came (§9.7). Every record is applied and then invalidates what the application's `pathsFor` names
+`ACCESS_REVOKED` does what a subtree deletion does (§6). Each record the server sends is filed
+under the container its envelope names (`containerId`, `null` for a record of the whole
+workspace), and a revocation takes every record filed under the lost containers, the conflicts of
+its entries with them; the device's own writes keep the filing they found. An answer to a push is
+transcribed only into a record the copy still holds. After a fresh snapshot asked for under
+`filing`, a record still held without a filing, that no queued change names, is swept: the
+snapshot no longer delivers it. An unknown field or entity is stored as it came (§9.7). Every record is applied and then invalidates what the application's `pathsFor` names
 — the engine does not learn what a hub is. `sync.cursor_too_old` empties the store, keeps the
 device and synchronises again (§9.4); `sync.cursor_invalid` forgets the cursor and keeps the copy;
 `reset()` deletes the store, which is what sign-out means (§9.6). `resynchronise(reason)` asks for a
 fresh snapshot over the copy, once per device and reason: the next catch-up walks the delta from
 the held cursor and then reads the snapshot whole, an open stream reconnects to do it now, and
-offline the request waits in the store. When one is due is the application's to say (§4.2).
+offline the request waits in the store. When one is due is the application's to say (§4.2), with
+one exception the engine takes itself: a move offline that the server refuses as
+`sync.kind_unknown` (an older server in a rolling update) asks for one under the reason `place`,
+asked again whenever a refusal comes after the last snapshot under it was taken.
 
 **A bound** (`bound: ReplicaBound`, the browser's alone, offline-sync.md §1) stops an initial
 synchronisation once more records than `records` that `counts` accepts have arrived, empties the
@@ -132,7 +152,9 @@ direct write fails to reach the server — the application's `mutationFor` — t
 order, and its **prediction** is applied to the replica marked `pending`. `push()` sends batches of
 at most 500 in order, on every reconnect, at `reconnect()` and at once when something is queued
 while the server answers, and applies each result as the server's word: `APPLIED` and `MERGED`
-write `server_state` over the prediction, `CONFLICT` writes the server's state and keeps both values in `conflicts`,
+write `server_state` over the prediction (a `SET_ADD`'s `placed_element` takes the pushed
+element's place in the set and in the queued mutations of that entry and set that name it; a batch
+ends after an attachment's `SET_ADD` such a mutation follows, and other sets stay one batch), `CONFLICT` writes the server's state and keeps both values in `conflicts`,
 `REJECTED` keeps the mutation with its code in `rejected` until dismissed. A push that does not
 reach the server leaves the queue as it was; `sync.device_revoked` empties the copy, forgets the
 device and keeps what the queue held as refused. `queue()` publishes the count, the oldest moment,
@@ -179,8 +201,14 @@ with the next pull.
 `holdsFiles` keeps its bytes in the store's `files` under the operation's identifier and queues a
 step in order. The push uploads it first (`POST /media`, the bytes through `transfer`,
 `:confirm`, all under the operation as `Idempotency-Key`), turns the step into the `SET_ADD` that
-attaches the object, and only then pushes what was made after it; a refusal at upload is kept in
-`rejected` with its code, and the bytes leave the store either way. Without `holdsFiles` — the
+attaches the object, and only then pushes what was made after it. A step repeated after a
+release is staged from its key's record with the first address: a file already sealed is
+confirmed under the same key, an address the content route refuses is staged once more under a new
+key. A refusal of the file itself is kept in `rejected` with its code, and the bytes leave the
+store; a refusal for the workspace's storage (`capacity.media_bytes`) keeps them with the record
+(`file`) until `sendFileAgain` captures the file anew under a new key or `dismissRejected` deletes
+them. A busy server or a sign-in that lapsed keeps the step and its bytes for the next push. Until
+then the bytes are the device's own: emptying the copy keeps them. Without `holdsFiles` — the
 browser, whose store is not encrypted — `capture` is refused with `sync.needs_connection`.
 
 ## The network primitives

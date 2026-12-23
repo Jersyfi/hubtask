@@ -505,6 +505,10 @@ export const PRIVACY_REQUESTS = [
   { id: '01a0e2e0-0000-7000-8000-0000000000a5', kind: 'ERASURE', status: 'COMPLETED', scope: 'TENANT', subject_email: 'kept@example.invalid', erasure_mode: 'FULL_DELETE', received_at: '2026-09-01T08:00:00Z', due_at: '2026-10-01T08:00:00Z', completed_at: '2026-09-05T08:00:00Z', kept: [{ hold_id: '01a0e2e0-0000-7000-8000-0000000003a1', hold_scope: { kind: 'CONTAINER', id: HUB.id }, account: false, entries: 0, comments: 2, assignments: 1, intake: 0 }], kept_legal_basis: 'ART_17_3_E' },
   // A hold released, and the rest waiting: the person is the workspace's only owner (UC-PRV-03 check 14).
   { id: '01a0e2e0-0000-7000-8000-0000000000a6', kind: 'ERASURE', status: 'COMPLETED', scope: 'TENANT', subject_email: 'onlyowner@example.invalid', erasure_mode: 'ANONYMIZE', received_at: '2026-09-02T08:00:00Z', due_at: '2026-10-02T08:00:00Z', completed_at: '2026-09-06T08:00:00Z', kept: [{ hold_id: '01a0e2e0-0000-7000-8000-0000000003a2', hold_scope: { kind: 'ACCOUNT', id: OTHER.id }, account: true, entries: 0, comments: 0, assignments: 0, intake: 0, blocked: { code: 'memberships.last_owner' } }], kept_legal_basis: 'ART_17_3_E' },
+  // Waiting for an owner: a full deletion of a person who still runs two automation rules, and one
+  // the queue gave up on after one attempt (UC-PRV-03 check 5, data-protection.md §4).
+  { id: '01a0e2e0-0000-7000-8000-0000000000a7', kind: 'ERASURE', status: 'BLOCKED', scope: 'TENANT', subject_email: 'waiting@example.invalid', erasure_mode: 'FULL_DELETE', received_at: '2026-09-11T08:00:00Z', due_at: '2026-10-14T08:00:00Z', refusal: { code: 'privacy.erasure_blocked_by_rule', params: { rules: '2' }, at: '2026-09-12T09:00:00Z' } },
+  { id: '01a0e2e0-0000-7000-8000-0000000000a8', kind: 'ERASURE', status: 'BLOCKED', scope: 'TENANT', subject_email: 'gaveup@example.invalid', erasure_mode: 'ANONYMIZE', received_at: '2026-09-11T08:00:00Z', due_at: '2026-10-15T08:00:00Z', refusal: { code: 'privacy.erasure_gave_up', params: { attempts: '1' }, at: '2026-09-12T10:00:00Z' } },
 ];
 
 /** Two holds in force: one on the hub, one on a person. */
@@ -1709,6 +1713,42 @@ export async function takeTheTour(page) {
     await help.waitFor({ timeout: 250 }).catch(() => undefined);
   }
   await help.getByRole('button', { name: /^Take the tour( again)?$/ }).click({ timeout: 10_000 });
+}
+
+/**
+ * Waits until `check`, run in the page, answers a truthy value, and throws once `timeout` ms have
+ * passed. For a check that has to await: Playwright's `waitForFunction` takes the promise an async
+ * function returns as its truthy answer and ends at once. Asked again one frame later.
+ */
+export async function untilAnswered(page, check, arg, { timeout = 5_000, what = 'the check' } = {}) {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    if (await page.evaluate(check, arg)) return;
+    if (Date.now() > deadline) throw new Error(`${what} did not answer within ${timeout} ms`);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+  }
+}
+
+/**
+ * Waits until the device's copy holds a record. A change offline is queued only for an entry the
+ * copy holds (UC-SYN-01 check 3), so a walk that goes offline to change one waits for it first.
+ * Asked of the engine's own store, the account's database in this origin.
+ */
+export async function copyHolds(page, collection, id, account = ACCOUNT.id) {
+  await untilAnswered(page, async ([store, key, owner]) => {
+    const name = `hubtask:${location.origin}:${owner}`;
+    if (!(await indexedDB.databases()).some((each) => each.name === name)) return false;
+    return new Promise((resolve) => {
+      const open = indexedDB.open(name);
+      open.onerror = () => resolve(false);
+      open.onsuccess = () => {
+        const db = open.result;
+        const get = db.transaction('records', 'readonly').objectStore('records').get([store, key]);
+        get.onsuccess = () => { db.close(); resolve(get.result !== undefined); };
+        get.onerror = () => { db.close(); resolve(false); };
+      };
+    });
+  }, [collection, id, account], { timeout: 15_000, what: `the copy holding ${collection}/${id}` });
 }
 
 /** A workspace in which nobody wrote an entry yet: Today shows its first steps (user-experience.md §3.3). */

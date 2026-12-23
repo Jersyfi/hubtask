@@ -51,3 +51,24 @@ func (l Locator) Locate(ctx context.Context, actor appshared.ActorContext, id sh
 	}
 	return place, nil
 }
+
+// SeedText answers the text a new generation of the page's live document starts from: what its
+// writers last wrote, which is the waiting draft's body only while the page keeps drafts. A draft
+// left behind by a space that no longer does is not the page's text.
+func (l Locator) SeedText(ctx context.Context, actor appshared.ActorContext, id shared.ID) (string, error) {
+	page, err := l.Space.find(ctx, id, false)
+	if err != nil {
+		return "", err
+	}
+	drafts, err := l.Space.pageDrafting(ctx, actor.TenantID, page)
+	if err != nil || !drafts {
+		return page.Body, err
+	}
+	draft, err := l.Space.draftOf(ctx, page.ID)
+	if err != nil || draft == nil || !draft.Pending() {
+		return page.Body, err
+	}
+	return draft.Body, nil
+}
+
+var _ realtime.Seeder = Locator{}

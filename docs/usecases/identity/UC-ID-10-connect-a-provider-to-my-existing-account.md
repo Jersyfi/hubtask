@@ -57,6 +57,6 @@ link sent to its address, then a fresh sign-in at the provider.
 ## Where it ends
 
 * No second factor at every provider sign-in afterwards; the proof is asked once, at connecting.
-* Disconnecting a provider from an account is an administrator's tool today and is not required
-  here.
+* Disconnecting one provider from one account is not offered; removing the provider disconnects
+  everybody connected through it, and each is told (UC-ID-04 check 9).
 * Accounts that already have a connected identity from this provider are not asked again.

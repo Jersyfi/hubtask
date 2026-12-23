@@ -12,7 +12,6 @@ import (
 	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/privacy"
-	realtimerepo "github.com/Jersyfi/hubtask/core/application/repository/realtime"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	lifecycle "github.com/Jersyfi/hubtask/core/domain/model/lifecycle"
@@ -145,7 +144,7 @@ func TestAnErasureByAddressRemovesTheIntakesFromLine(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(lines, entries)
-	erased, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize))
+	erased, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -181,7 +180,7 @@ func TestAnIntakeLineFallsBackToTheEraserAndAHoldKeepsIt(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(intakeLines(), entries)
-	if _, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 	if len(entries.calls) != 6 || entries.calls[1].actor.Kind != appshared.ActorUser {
@@ -194,7 +193,7 @@ func TestAnIntakeLineFallsBackToTheEraserAndAHoldKeepsIt(t *testing.T) {
 	eraser = h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(intakeLines(), entries)
-	if _, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 	if len(entries.calls) != 0 {
@@ -254,7 +253,7 @@ func TestAnErasureWithALineInAnArchivedCollectionStaysOpen(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(intakeLines(), entries)
-	_, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize))
+	_, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil)
 	if shared.AsError(err).DetailCode != "items.collection_archived" {
 		t.Fatalf("erasing answered %v, want the archived collection's refusal", err)
 	}
@@ -298,7 +297,7 @@ func TestAnErasureRemovesMoreLinesThanOnePageHolds(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = stripWith(lines, entries)
-	erased, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize))
+	erased, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -322,19 +321,25 @@ func TestAnErasureStaysOpenWhileALineStillNamesTheAddress(t *testing.T) {
 	eraser.Addresses = &addressStore{held: 1}
 	// The edits succeed but the store keeps the lines: what a line arriving during each pass looks like.
 	eraser.IntakeLines = StripIntakeLines{Lines: lines, Entries: &entryCatalogue{}}
-	_, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize))
+	_, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil)
 	if shared.AsError(err).DetailCode != domain.CodeIntakeLinesRemain {
 		t.Fatalf("erasing answered %v, want the case kept open", err)
 	}
 }
 
-// pageTexts is one page's texts as the store holds them; erased records the live documents erased.
+// pageTexts is one page's texts as the store holds them; resets records the live documents started
+// anew, each after the texts were written.
 type pageTexts struct {
 	texts   map[shared.ID]repository.IntakePageTexts
 	written int
-	erased  []realtime.Ref
+	resets  []documentReset
 	lines   *lineStore
-	realtimerepo.Documents
+}
+
+type documentReset struct {
+	ref     realtime.Ref
+	cause   realtime.Cause
+	written int
 }
 
 func (p *pageTexts) PageTexts(_ context.Context, id shared.ID) (repository.IntakePageTexts, bool, error) {
@@ -357,13 +362,13 @@ func (p *pageTexts) WritePageTexts(_ context.Context, id shared.ID, texts reposi
 	return nil
 }
 
-func (p *pageTexts) Erase(_ context.Context, ref realtime.Ref) error {
-	p.erased = append(p.erased, ref)
+func (p *pageTexts) Reset(_ context.Context, ref realtime.Ref, cause realtime.Cause) error {
+	p.resets = append(p.resets, documentReset{ref: ref, cause: cause, written: p.written})
 	return nil
 }
 
 // Sixth answers 11 (UC-PRV-01 check 13): a page's line goes from its body, its draft and every
-// version that opens with it - the rest of each text stays - and its live document is erased, so
+// version that opens with it - the rest of each text stays - and its live document starts anew, so
 // the editor builds it again from the stripped body; a workspace hold keeps it all.
 func TestAnErasureRemovesTheIntakeLineFromAPage(t *testing.T) {
 	pageID := shared.MustParseID("0192f000-0000-7000-8000-0000000000a6")
@@ -384,7 +389,7 @@ func TestAnErasureRemovesTheIntakeLineFromAPage(t *testing.T) {
 	eraser := h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = StripIntakeLines{Lines: lines, Entries: &entryCatalogue{store: lines}, Pages: pages, Documents: pages}
-	if _, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 	got := pages.texts[pageID]
@@ -392,8 +397,9 @@ func TestAnErasureRemovesTheIntakeLineFromAPage(t *testing.T) {
 		got.Versions[2] != "From: someone@else.test\n\nTheirs" {
 		t.Errorf("the page's texts are %q, draft %q, versions %v", got.Body, *got.Draft, got.Versions)
 	}
-	if len(pages.erased) != 1 || pages.erased[0].ID != pageID || pages.erased[0].Kind != "page" {
-		t.Errorf("the live documents erased are %v, want the page's", pages.erased)
+	want := documentReset{ref: realtime.Ref{Kind: "page", ID: pageID}, cause: realtime.CauseErasure, written: 1}
+	if len(pages.resets) != 1 || pages.resets[0] != want {
+		t.Errorf("the live documents started anew are %+v, want the page's after its texts", pages.resets)
 	}
 
 	h = newErasureHarness()
@@ -402,10 +408,10 @@ func TestAnErasureRemovesTheIntakeLineFromAPage(t *testing.T) {
 	eraser = h.eraser()
 	eraser.Addresses = &addressStore{held: 1}
 	eraser.IntakeLines = StripIntakeLines{Lines: lines, Entries: &entryCatalogue{store: lines}, Pages: pages, Documents: pages}
-	if _, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing under a hold: %v", err)
 	}
-	if pages.written != 0 || len(pages.erased) != 0 {
-		t.Errorf("a workspace hold let the page be written %d times, %d documents erased", pages.written, len(pages.erased))
+	if pages.written != 0 || len(pages.resets) != 0 {
+		t.Errorf("a workspace hold let the page be written %d times, %d documents started anew", pages.written, len(pages.resets))
 	}
 }

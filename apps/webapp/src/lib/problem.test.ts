@@ -404,6 +404,12 @@ test('a file refused for its objects or files names the numbers as the reader wr
   assert.equal(renderProblem(objects, german).sentence, 'Diese Datei ergibt 7.412 Objekte; das Whiteboard hat Platz für 5.000.');
 });
 
+// UC-INS-22 check 2: a picture's bound is said as the reader writes numbers.
+test('a picture refused for its size names the bound as the reader writes numbers', () => {
+  const error = new TransportError('problem', { status: 422, code: 'validation_failed', detailCode: 'media.picture_too_large', params: { max_side: '10000', max_pixels: '50000000' } });
+  assert.equal(renderProblem(error, messages).sentence, 'A picture may be at most 10,000 pixels wide and high, and at most 50,000,000 pixels in all.');
+});
+
 // `convert_too_large` is always bytes and `convert_too_many_parts` always a count (D-02): each
 // sentence names its bound as a person reads it, never a bare number.
 test('a file refused as unpacking to too much names the bound as a file size', () => {

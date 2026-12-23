@@ -476,6 +476,27 @@ func TestASuspendedTenantRefusesAuthentication(t *testing.T) {
 	}
 }
 
+// A workspace pending deletion refuses at authentication as well, before any use case runs. A
+// restore in place names the caller's own workspace, so it can start only in an active one; the
+// restore keeps the live state, and a purge never meets restored data (backup-restore.md §8.4).
+func TestAWorkspacePendingDeletionRefusesAuthentication(t *testing.T) {
+	raw, credential := mintCredential(t)
+	credential.TenantStatus = identity.TenantPendingDeletion
+	store := &tokens{credential: credential}
+
+	_, err := handlerFor(store, &unitOfWork{}).Execute(t.Context(), AuthenticateTokenCommand{
+		Credential: raw, FallbackLocale: "en", FallbackTimeZone: "UTC",
+	})
+
+	var domainErr *shared.Error
+	if !errors.As(err, &domainErr) {
+		t.Fatalf("not a domain error: %v", err)
+	}
+	if !errors.Is(err, shared.ErrForbidden) || domainErr.DetailCode != "access.tenant_pending_deletion" {
+		t.Errorf("answer %v, want forbidden access.tenant_pending_deletion", err)
+	}
+}
+
 // The slug rides with the actor so the middleware can compare multi-tenancy.md §3's weaker sources
 // without a second lookup.
 func TestTheActorCarriesTheWorkspaceSlug(t *testing.T) {

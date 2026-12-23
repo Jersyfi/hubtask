@@ -31,7 +31,7 @@
         if (ended) return;
         const doc = new Doc();
         const connection = new LiveDocument(doc, {
-          open: () => engine.liveSocket<WebSocket>(presencePath(id)) as unknown as LiveSocket,
+          open: (stated) => engine.liveSocket<WebSocket>(presencePath(id), stated) as unknown as LiveSocket,
           writable: false,
           onStatus: (status) => { if (status !== 'connected') others = []; },
         });

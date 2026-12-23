@@ -12,6 +12,7 @@ import (
 
 	mediarepo "github.com/Jersyfi/hubtask/core/application/repository/media"
 	workrepo "github.com/Jersyfi/hubtask/core/application/repository/work"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -171,5 +172,60 @@ func TestAnObjectHoldsABoundedNumberOfFiles(t *testing.T) {
 	_, err := call(t, AttachCiMedia{Inventory: f.inv}.Descriptor(), as(anna), usecase.Input{"ci_id": host.String(), "media_id": manual.String()})
 	if !errors.Is(err, shared.ErrConflict) {
 		t.Errorf("the 501st file: %v", err)
+	}
+}
+
+// placer is the media module's answer to how a file is put (media.Placing).
+type placer struct {
+	answer shared.ID
+	err    error
+}
+
+func (p placer) Place(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) (shared.ID, error) {
+	if p.err != nil || !p.answer.IsZero() {
+		return p.answer, p.err
+	}
+	return mediaID, nil
+}
+
+// An object holds what the media module answers for the file named: an office file somebody else
+// uploaded, which the writer changes at no place that holds it, as the writer's own copy; a file
+// they read at no place that holds it is not found, as an unknown one is (UC-MED-06, T-04).
+func TestAnObjectHoldsTheFileThePlacingAnswers(t *testing.T) {
+	copied := ciID("0205")
+	for name, tc := range map[string]struct {
+		placer placer
+		want   shared.ID
+	}{
+		"somebody else's office file, as the own copy":    {placer: placer{answer: copied}, want: copied},
+		"a file read at a place that holds it, as itself": {placer: placer{}, want: manual},
+		"read at no place that holds it":                  {placer: placer{err: shared.ErrNotFound}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, _ := assuredFixture()
+			files := newShelf()
+			f.inv.Files, f.inv.Reader, f.inv.Audit = files, seeing{}, &trail{}
+			f.inv.Placing = tc.placer
+			files.objects[manual] = media.Object{ID: manual, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: bert}
+			files.objects[copied] = media.Object{ID: copied, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: anna}
+
+			out, err := call(t, AttachCiMedia{Inventory: f.inv}.Descriptor(), as(anna),
+				usecase.Input{"ci_id": host.String(), "media_id": manual.String()})
+			if tc.want.IsZero() {
+				if err == nil || shared.AsError(err).DetailCode != "media.not_found" || len(files.links[host]) != 0 {
+					t.Fatalf("attached %v, %v; want media.not_found", out, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ids := out["media_ids"].([]string); len(ids) != 1 || ids[0] != tc.want.String() {
+				t.Errorf("the object holds %v, want %s", ids, tc.want)
+			}
+			if files.objects[tc.want].RefCount != 1 {
+				t.Errorf("the count of %s is %d", tc.want, files.objects[tc.want].RefCount)
+			}
+		})
 	}
 }

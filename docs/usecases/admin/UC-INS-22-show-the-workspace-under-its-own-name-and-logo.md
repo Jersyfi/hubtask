@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-01, P-06, P-07, P-08, P-09, P-12]
 state: partial
 tasks: []
-checked_by: [core/domain/model/identity/Branding_test.go, core/domain/model/identity/OwnBrandingSwitch_test.go, core/domain/model/media/Object_test.go, core/application/service/identity/WorkspaceBranding_test.go, core/application/service/identity/WorkspaceLook_test.go, core/application/service/media/ReadMedia_test.go, test/integration/workspace_branding_test.go, test/contract/workspace_branding_test.go, core/application/service/identity/SignInPictures_test.go, core/application/service/identity/WorkspaceAnnounce_test.go, core/application/service/setting/ModuleRecords_test.go, presentation/rest/WorkspacePictureController_test.go, presentation/rest/SignInRulesController_test.go, test/integration/workspace_look_record_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/src/lib/workspace/branding.test.ts, apps/webapp/e2e/branding.test.mjs, apps/webapp/e2e/instancesettings.test.mjs, apps/webapp/e2e/instanceplans.test.mjs, apps/webapp/e2e/devicelist.test.mjs, apps/webapp/e2e/livechanges.test.mjs, apps/webapp/src/lib/data/live.test.ts, apps/webapp/src/lib/frame/tabtitle.test.ts]
+checked_by: [core/domain/model/identity/Branding_test.go, core/domain/model/identity/OwnBrandingSwitch_test.go, core/domain/model/media/Object_test.go, core/application/service/media/ConfirmMediaUpload_test.go, infrastructure/storage/Measure_test.go, core/application/service/identity/WorkspaceBranding_test.go, core/application/service/identity/WorkspaceLook_test.go, core/application/service/media/ReadMedia_test.go, test/integration/workspace_branding_test.go, test/contract/workspace_branding_test.go, core/application/service/identity/SignInPictures_test.go, core/application/service/identity/WorkspaceAnnounce_test.go, core/application/service/setting/ModuleRecords_test.go, presentation/rest/WorkspacePictureController_test.go, presentation/rest/SignInRulesController_test.go, test/integration/workspace_look_record_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/src/lib/workspace/branding.test.ts, apps/webapp/e2e/branding.test.mjs, apps/webapp/e2e/instancesettings.test.mjs, apps/webapp/e2e/instanceplans.test.mjs, apps/webapp/e2e/devicelist.test.mjs, apps/webapp/e2e/livechanges.test.mjs, apps/webapp/src/lib/data/live.test.ts, apps/webapp/src/lib/frame/tabtitle.test.ts]
 ---
 
 # Show the workspace under its own name and logo
@@ -30,8 +30,9 @@ off for the installation, and every settings screen says that the installation d
 
 1. Whoever may change the workspace's name sets a logo for the light theme, a logo for the dark
    theme and a square symbol; the workspace keeps each and every member reads it.
-2. A file that is not a PNG, JPEG, GIF or WebP image - an SVG included - or that is larger than
-   5 MB is refused with a stated reason, and the workspace's pictures stay as they were.
+2. A file that is not a PNG, JPEG, GIF or WebP image - an SVG included -, that is larger than 5 MB,
+   or that is wider or higher than 10,000 pixels or larger than 50 million pixels, is refused with
+   a stated reason, and the workspace's pictures stay as they were.
 3. Whoever may change the workspace's name chooses what the header shows: the product's name, the
    workspace's name, or the logo alone; a workspace that chose nothing shows the product's name, as
    before.

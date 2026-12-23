@@ -256,6 +256,27 @@ func TestAProofFromTheEnvironmentTravelsOnTheFirstAttempt(t *testing.T) {
 	}
 }
 
+// Several proofs in the environment are for a batched command; an act that spends one says so
+// and sends nothing, rather than spending the first and leaving the operator to guess (C-54).
+func TestAnActOfOneProofRefusesSeveral(t *testing.T) {
+	sent := 0
+	stub := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		sent++
+		w.WriteHeader(http.StatusAccepted)
+	})
+	env := signedIn(stub)
+	env[envStepUp] = "hbt_" + "sup_first hbt_" + "sup_second"
+
+	code, _, errOut := invokeAgainst(t, stub, env, "",
+		"admin", "tenant", "delete", acmeID, "--confirmation", "Acme")
+	if code == exitOK || sent != 0 {
+		t.Fatalf("exit %d after %d requests", code, sent)
+	}
+	if !strings.Contains(errOut, "holds 2") || !strings.Contains(errOut, "one") {
+		t.Errorf("the refusal reads %q", errOut)
+	}
+}
+
 // And where there is neither a session nor a carried proof, the refusal says where one comes
 // from - otherwise the catalogue's sentence sends an operator to sign in as somebody who could
 // not make the call anyway.

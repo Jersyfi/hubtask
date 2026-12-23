@@ -179,6 +179,50 @@ func TestTheCasesAreServedAsAPage(t *testing.T) {
 	}
 }
 
+// A case that waits answers why, its counts as strings; one rejected while it waited keeps the
+// reason, and a case in progress answers none.
+func TestAWaitingCaseAnswersItsReasonInTheContractsShape(t *testing.T) {
+	at := time.Date(2026, 8, 27, 7, 0, 0, 0, time.UTC)
+	refusal := map[string]any{
+		"code": "privacy.erasure_blocked_by_integration", "at": at,
+		"params": map[string]string{"connectors": "1", "hooks": "0", "agents": "2"},
+	}
+	for status, want := range map[string]bool{"BLOCKED": true, "REJECTED": true, "IN_PROGRESS": false} {
+		out := caseOutput()
+		out["status"] = status
+		if want {
+			out["refusal"] = refusal
+		}
+		recorder := privacyRequest(t, &catalogue{out: out}, http.MethodPatch,
+			"/privacy/requests/0192f000-0000-7000-8000-00000000000b", `{"notes":"Seen"}`)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s: the step answered %d: %s", status, recorder.Code, recorder.Body)
+		}
+		var body struct {
+			Status  string `json:"status"`
+			Refusal *struct {
+				Code   string            `json:"code"`
+				Params map[string]string `json:"params"`
+				At     string            `json:"at"`
+			} `json:"refusal"`
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+			t.Fatalf("%s: the answer is not the contract's shape: %v", status, err)
+		}
+		if !want {
+			if body.Refusal != nil {
+				t.Errorf("a case %s answers a reason: %s", status, recorder.Body)
+			}
+			continue
+		}
+		if body.Refusal == nil || body.Refusal.Code != "privacy.erasure_blocked_by_integration" ||
+			body.Refusal.Params["agents"] != "2" || body.Refusal.Params["hooks"] != "0" ||
+			body.Refusal.At != "2026-08-27T07:00:00Z" {
+			t.Errorf("a case %s answers %s", status, recorder.Body)
+		}
+	}
+}
+
 // An empty list is an empty array rather than a null: a client reading `data` unconditionally is
 // what the shape promises.
 func TestAnEmptyCaseListIsAnEmptyArray(t *testing.T) {

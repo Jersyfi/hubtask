@@ -5,6 +5,9 @@
 // 10): the extension offered only on a case that answers a bound, the form starting on that bound
 // and sending three facts, and an extended case showing both dates and its reason as a sentence.
 // An installation-wide case is the operator's: the screen offers nothing on it (UC-PRV-06).
+// A case the erasure could not finish waits with its reason (UC-PRV-03 check 5,
+// data-protection.md §4, UC-PRV-01 checks 3, 4 and 5): listed as open with its reason, found by
+// the State filter, started again by the owner only.
 //
 // A case is its record page (page-system §9.3): its acts are its head's, the extension a Dialog M.
 //
@@ -24,7 +27,7 @@ import { choose } from './choose.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
-const [OPEN, EXTENDED, INSTALLATION, ERASURE, KEPT, WAITS_FOR_OWNER] = PRIVACY_REQUESTS;
+const [OPEN, EXTENDED, INSTALLATION, ERASURE, KEPT, WAITS_FOR_OWNER, WAITING, GAVE_UP] = PRIVACY_REQUESTS;
 const WORKSPACE = {
   id: '01a0e2e0-0000-7000-8000-0000000000b0', slug: 'house', display_name: 'House', status: 'ACTIVE',
   default_locale: 'en', default_time_zone: 'Europe/Berlin', require_admin_totp: false,
@@ -48,6 +51,8 @@ async function open(browser, role = 'OWNER', options = {}) {
   // What the server answers a recording with, where a walk needs the case it made in the register.
   const { recordAnswer, refuseStart, ...contextOptions } = options;
   const recorded = [];
+  // A case moved by a step, as the server answers it from then on: the list is read again after it.
+  const moved = new Map();
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...contextOptions });
   if (options.now) await context.clock.setFixedTime(options.now);
   await context.route('**/api/v1/**', async (route) => {
@@ -73,7 +78,11 @@ async function open(browser, role = 'OWNER', options = {}) {
         });
       }
       const before = PRIVACY_REQUESTS.find((each) => path.endsWith(each.id));
-      return route.fulfill({ json: { ...before, ...request.postDataJSON() } });
+      const answer = { ...before, ...request.postDataJSON() };
+      // Starting a waiting case again clears its reason.
+      if (before?.status === 'BLOCKED' && answer.status === 'IN_PROGRESS') delete answer.refusal;
+      moved.set(answer.id, answer);
+      return route.fulfill({ json: answer });
     }
     // The writes are kept for the assertions and answered by the fixture, as every walk's is.
     if (path.endsWith(':extend') && request.method() === 'POST') {
@@ -88,8 +97,9 @@ async function open(browser, role = 'OWNER', options = {}) {
       }
       return route.fulfill({ status: 201, json: { ...OPEN, ...request.postDataJSON() } });
     }
-    if (path === '/privacy/requests' && request.method() === 'GET' && recorded.length > 0) {
-      return route.fulfill({ json: { data: [...PRIVACY_REQUESTS, ...recorded], page: { next_cursor: null, has_more: false } } });
+    if (path === '/privacy/requests' && request.method() === 'GET' && (recorded.length > 0 || moved.size > 0)) {
+      const data = [...PRIVACY_REQUESTS.map((each) => moved.get(each.id) ?? each), ...recorded];
+      return route.fulfill({ json: { data, page: { next_cursor: null, has_more: false } } });
     }
     return stub(route);
   });
@@ -322,7 +332,7 @@ test('chromium: starting an erasure asks first, naming the person and what the m
     const dialog = page.locator('dialog[open]');
     await dialog.waitFor();
     assert.match(await dialog.innerText(), new RegExp(`Erase ${ERASURE.subject_email}\\?`));
-    assert.match(await dialog.innerText(), /account goes, and every comment they wrote goes with it/);
+    assert.match(await dialog.innerText(), /account goes with every way they signed in, and every comment they wrote goes with it/);
     // What the hold keeps, said before the start (UC-PRV-03 check 11), for the case's own mode.
     await dialog.getByText('A hold on a hub or collection keeps 2 comments, 1 assignment').waitFor();
     assert.match(await dialog.innerText(), /Art\. 17\(3\)\(e\)/);
@@ -356,6 +366,9 @@ test('chromium: the erasure of the only owner is refused at the start, saying wh
     await page.locator('dialog[open]').getByRole('button', { name: 'Erase' }).last().click();
     // Said in the dialog, which stays open over the page.
     await page.locator('dialog[open]').getByText('The workspace needs at least one owner. Give somebody else Owner first.').waitFor();
+    // Asking again cannot change the answer, so Erase is unavailable (scene privacy-restart).
+    const erase = page.locator('dialog[open]').getByRole('button', { name: 'Erase' }).last();
+    assert.equal(await erase.getAttribute('aria-disabled'), 'true');
     await page.keyboard.press('Escape');
     // A rest that waits for another owner says so, not a count of rules.
     assert.match(await (await caseOf(page, WAITS_FOR_OWNER)).innerText(), /The rest waits: the person is this workspace's only owner\. Give somebody else Owner first\./);
@@ -391,6 +404,103 @@ test('chromium: a case a hold kept part of says so, with the legal basis', async
     const text = await (await caseOf(page, KEPT)).innerText();
     assert.match(text, /Partly completed: a legal hold keeps part of it, for legal claims \(Art\. 17\(3\)\(e\) GDPR\)/);
     assert.match(text, /A hold on a hub or collection keeps 2 comments, 1 assignment and their name on no entry\./);
+    assert.deepEqual(failures, []);
+    await close();
+  } finally {
+    await browser.close();
+  }
+});
+
+// A case the erasure could not finish waits with its reason, under the person and on the case; the
+// owner starts it again through the erasure's confirmation, and the request leaves IN_PROGRESS.
+for (const [width, height, colorScheme] of [[1440, 900, 'light'], [1440, 900, 'dark'], [390, 844, 'light'], [390, 844, 'dark']]) {
+  test(`chromium ${width} ${colorScheme}: a waiting erasure says why, and the owner starts it again`, async () => {
+    const browser = await chromium.launch();
+    try {
+      const { page, failures, writes, close } = await open(browser, 'OWNER', { viewport: { width, height }, colorScheme });
+      const main = page.locator('main');
+      await main.getByText('Waiting: the person still runs automation rules (2).', { exact: false }).first().waitFor();
+      assert.match(await main.innerText(), /Waiting for you/);
+
+      await caseOf(page, WAITING);
+      const banner = page.getByRole('alert').filter({ hasText: 'Waiting: the person still runs automation rules (2).' });
+      assert.match(await banner.innerText(), /Waiting since /);
+      assert.equal(await page.getByRole('button', { name: 'Mark it answered' }).count(), 0);
+      await page.getByRole('button', { name: 'Start again' }).first().click();
+      const dialog = page.locator('dialog[open]');
+      await dialog.waitFor();
+      const sent = page.waitForRequest((each) => each.method() === 'PATCH' && each.url().endsWith(WAITING.id));
+      await dialog.getByRole('button', { name: 'Erase' }).last().click();
+      await sent;
+      assert.equal(writes().length, 1);
+      assert.ok(writes()[0].path.endsWith(WAITING.id));
+      assert.deepEqual(writes()[0].body, { status: 'IN_PROGRESS' });
+      await page.getByRole('button', { name: 'Start again' }).waitFor({ state: 'detached' });
+      assert.match(await page.locator('main').innerText(), /Being answered/);
+      assert.deepEqual(failures, []);
+      await close();
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
+test('chromium: the State filter finds the waiting cases', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, failures, close } = await open(browser, 'OWNER', { viewport: { width: 1440, height: 900 } });
+    await page.locator('main tbody tr.row', { hasText: WAITING.subject_email }).waitFor();
+    await page.getByRole('button', { name: 'State: any' }).click();
+    await page.getByRole('radio', { name: 'Waiting for you' }).check();
+    await page.keyboard.press('Escape');
+    await page.locator('main tbody tr.row', { hasText: OPEN.subject_email }).waitFor({ state: 'detached' });
+    const rows = await page.locator('main tbody tr.row').allInnerTexts();
+    assert.equal(rows.length, 2, rows.join('\n'));
+    assert.ok(rows.every((row) => /Waiting for you/.test(row)), rows.join('\n'));
+    // The reason is a sentence in the warning's text colour, as the scene privacy-list draws it.
+    const [reason, warning] = await page.locator('main tbody tr.row .waits').first().evaluate((node) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--text-warning)';
+      node.append(probe);
+      const colours = [getComputedStyle(node).color, getComputedStyle(probe).color];
+      probe.remove();
+      return colours;
+    });
+    assert.equal(reason, warning);
+    assert.deepEqual(failures, []);
+    await close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('chromium: an administrator reads that only an owner starts a waiting case again', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, failures, close } = await open(browser, 'ADMIN');
+    await caseOf(page, WAITING);
+    await page.getByText('Only an owner can start it again.').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Start again' }).count(), 0);
+    assert.deepEqual(failures, []);
+    await close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('chromium: an erasure that gave up after one attempt waits and cannot be marked answered', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, failures, close } = await open(browser);
+    const text = await (await caseOf(page, GAVE_UP)).innerText();
+    assert.match(text, /Waiting: the erasure did not finish after 1 attempt, so it stopped\. Start it again\./);
+    assert.equal(await page.getByRole('button', { name: 'Mark it answered' }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Start again' }).count(), 1);
+    // Offline the button is unavailable and why stands under the banner (scene privacy-case-owner).
+    await page.context().setOffline(true);
+    await page.locator('main p.offline', { hasText: 'Hubtask cannot reach the server.' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Start again' }).getAttribute('aria-disabled'), 'true');
+    await page.context().setOffline(false);
     assert.deepEqual(failures, []);
     await close();
   } finally {

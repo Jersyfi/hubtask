@@ -14,7 +14,7 @@
 
   import { untrack } from 'svelte';
 
-  import { EmptyState, RecordPage, Select, Stack, type RecordList } from '@hubtask/design-system/components';
+  import { Banner, Button, EmptyState, Icon, RecordPage, Select, Stack, type RecordList } from '@hubtask/design-system/components';
   import type { ErasureKept } from '@hubtask/sync-engine';
   import type { MenuItem } from '@hubtask/design-system/components';
 
@@ -22,8 +22,9 @@
   import { accounts } from '../lib/data/accounts.svelte.ts';
   import { backup } from '../lib/data/backup.svelte.ts';
   import { holdsHere } from '../lib/data/capability.svelte.ts';
+  import { live } from '../lib/data/live.svelte.ts';
   import {
-    canAct, canExtend, canStart, confirmsStart, deadlinePhrase, extensionPhrase, keptPartPhrase, keptPhrase, privacy, producesArchive, standingOf,
+    canAct, canExtend, canRestart, canStart, confirmsStart, deadlinePhrase, extensionPhrase, isOpen, keptPartPhrase, keptPhrase, privacy, producesArchive, standingOf,
     type ErasureMode, type Request,
   } from '../lib/data/privacy.svelte.ts';
   import { workspace } from '../lib/data/workspace.svelte.ts';
@@ -35,7 +36,7 @@
   import ConfirmEraseDialog from '../lib/privacy/ConfirmEraseDialog.svelte';
   import ExtendDialog from '../lib/privacy/ExtendDialog.svelte';
   import RejectDialog from '../lib/privacy/RejectDialog.svelte';
-  import { day, kindWord, statusTone, statusWord, subjectOf, when } from '../lib/privacy/words.svelte.ts';
+  import { day, kindWord, refusalWords, statusTone, statusWord, subjectOf, when, wording } from '../lib/privacy/words.svelte.ts';
   import ErasureLines from '../lib/workspace/ErasureLines.svelte';
 
   interface Props {
@@ -85,12 +86,15 @@
     }
   }
 
-  const isOpenCase = $derived(request !== undefined && (request.status === 'RECEIVED' || request.status === 'IN_PROGRESS'));
+  const isOpenCase = $derived(request !== undefined && isOpen(request));
   const mayMove = $derived(request !== undefined && canAct(request, reader) && isOpenCase);
 
-  /** The next step as the head's act: start a received case, complete one in progress. */
+  /**
+   * The next step as the head's act: start a received case, complete one in progress. A waiting
+   * case has none here: *Start again* stands with its reason, and it is not marked answered.
+   */
   const next = $derived.by(() => {
-    if (!request || !mayMove) return undefined;
+    if (!request || !mayMove || request.status === 'BLOCKED') return undefined;
     if (request.status === 'RECEIVED') {
       if (!canStart(request, reader)) return undefined;
       const current = request;
@@ -139,6 +143,13 @@
   const targetName = (target: string | null | undefined) => (target ? backup.all.find((each) => each.id === target)?.name : undefined) ?? target ?? '';
   const scopeWord = (part: ErasureKept) => t(`app.privacy.hold_scope_${part.hold_scope.kind.toLowerCase()}`);
   const standing = $derived(request ? standingOf(request, now) : undefined);
+
+  /** A waiting case's *Start again*: the erasure's own confirmation, or the start itself. */
+  function restart(current: Request): void {
+    if (confirmsStart(current)) confirming = current;
+    else void attempt(() => privacy.change(current.id, { status: 'IN_PROGRESS' }), t('app.privacy.started_announced'));
+  }
+  const offline = $derived(live.state === 'offline' ? t('app.offline') : undefined);
 </script>
 
 <RecordPage
@@ -160,6 +171,7 @@
       : undefined,
   }}
   {lists}
+  strip={request?.status === 'BLOCKED' && request.refusal ? waiting : undefined}
   refused={reading.status === 'failed' || (reading.status === 'ready' && !request) ? notHere : undefined}
 >
   {#snippet list(item: RecordList)}
@@ -178,10 +190,11 @@
           <!-- Where it went. No download (ADR-0047). -->
           <p class="quiet">{t('app.privacy.archive_at', { target: targetName(request.result_target_id), path: request.result_archive })}</p>
         {/if}
-        {#if keptPhrase(request)}
-          {@const kept = keptPhrase(request)}
+        {#if keptPhrase(request, wording)}
+          {@const kept = keptPhrase(request, wording)}
           <!-- Partly completed: what a hold kept, and why it may (UC-PRV-03 check 11). -->
-          <p class="quiet">{kept ? t(kept.code, { ...kept.params, at: kept.params.at ? (when(String(kept.params.at)) ?? '') : '' }) : ''}</p>
+          <!-- The rest waiting is a sentence in the warning's text colour, as the scene draws it. -->
+          <p class={kept?.code.startsWith('app.privacy.kept_waits') ? 'waits' : 'quiet'}>{kept ? t(kept.code, { ...kept.params, at: kept.params.at ? (when(String(kept.params.at)) ?? '') : '' }) : ''}</p>
           {#each (request.kept ?? []).filter((part) => !part.erased_at) as part (part.hold_id)}
             {@const line = keptPartPhrase(part, scopeWord(part))}
             <p class="quiet">{t(line.code, line.params)}</p>
@@ -220,6 +233,27 @@
 <ExtendDialog request={extending} onClose={() => (extending = undefined)} />
 <RejectDialog request={rejecting} onClose={() => (rejecting = undefined)} />
 
+{#snippet waiting()}
+  {#if request?.refusal}
+    {@const current = request}
+    <!-- Why the case waits and since when; the owner's way on, or who has it (P-05). -->
+    <Banner tone="warning" title={refusalWords(request.refusal)}>
+      {t('app.privacy.blocked_since', { at: when(request.refusal.at) ?? '' })}
+      {#snippet action()}
+        {#if canRestart(current, reader)}
+          <span class="restart">
+            <Button tone="primary" icon="rotate-ccw" isBusy={isWorking} busyLabel={t('app.privacy.starting')} disabledReason={offline} onclick={() => restart(current)}>{t('app.privacy.restart')}</Button>
+          </span>
+        {:else if canAct(current, reader)}
+          <span class="owner-only">{t('app.privacy.restart_owner_only')}</span>
+        {/if}
+      {/snippet}
+    </Banner>
+    <!-- Why the button is unavailable, written under the banner rather than in a tooltip. -->
+    {#if offline && canRestart(current, reader)}<p class="offline"><Icon name="cloud-off" size="sm" />{offline}</p>{/if}
+  {/if}
+{/snippet}
+
 {#snippet notHere()}
   {#if reading.status === 'failed'}
     <FailureNote problem={renderProblem(reading.error, messages)} />
@@ -231,6 +265,10 @@
 <style>
   p { margin: 0; }
   .quiet { color: var(--text-secondary); }
+  .waits { color: var(--text-warning); }
   .label { color: var(--text-secondary); margin-inline-end: var(--sp-100); }
   .narrow { max-inline-size: var(--layout-field-md); }
+  .restart { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
+  .owner-only { font-weight: var(--fw-semibold); }
+  .offline { display: inline-flex; align-items: center; gap: var(--sp-050); color: var(--text-danger); font-size: var(--fs-075); }
 </style>

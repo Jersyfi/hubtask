@@ -325,6 +325,37 @@ ORDER BY path;
 DELETE FROM field_clock
 WHERE tenant_id = current_tenant_id() AND entity_id = ANY(sqlc.arg('ids')::uuid[]);
 
+-- name: PurgeFieldClocksUnderContainers :exec
+-- Before the containers go: a hub's pages and boards and a collection's labels and buckets go with
+-- them by cascade, and their clocks with no cascade (each is stamped when it changes). Entries are
+-- not here: the purge hands every entry below over by identifier.
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id()
+  AND ((f.entity = 'page' AND f.entity_id IN (
+         SELECT p.id FROM page p
+          WHERE p.tenant_id = current_tenant_id() AND p.hub_id = ANY(sqlc.arg('ids')::uuid[])))
+    OR (f.entity = 'whiteboard' AND f.entity_id IN (
+         SELECT w.id FROM whiteboard w
+          WHERE w.tenant_id = current_tenant_id() AND w.hub_id = ANY(sqlc.arg('ids')::uuid[])))
+    OR (f.entity = 'label' AND f.entity_id IN (
+         SELECT l.id FROM label l
+          WHERE l.tenant_id = current_tenant_id() AND l.collection_id = ANY(sqlc.arg('ids')::uuid[])))
+    OR (f.entity = 'bucket' AND f.entity_id IN (
+         SELECT b.id FROM bucket b
+          WHERE b.tenant_id = current_tenant_id() AND b.collection_id = ANY(sqlc.arg('ids')::uuid[]))));
+
+-- name: PurgeFieldClocksUnderItems :exec
+-- Before the entries go: their reminders and series go with them by cascade, and their clocks
+-- with no cascade (each is stamped when it changes).
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id()
+  AND ((f.entity = 'reminder' AND f.entity_id IN (
+         SELECT r.id FROM reminder r
+          WHERE r.tenant_id = current_tenant_id() AND r.item_id = ANY(sqlc.arg('ids')::uuid[])))
+    OR (f.entity = 'recurrence_rule' AND f.entity_id IN (
+         SELECT s.id FROM recurrence_rule s
+          WHERE s.tenant_id = current_tenant_id() AND s.source_item_id = ANY(sqlc.arg('ids')::uuid[]))));
+
 -- name: ClearPartsOfPurged :many
 -- The parts naming entries about to be removed for good lose that parent first, in the same
 -- transaction, so each part's history and change record can say so (data.md §4.3); the reference's

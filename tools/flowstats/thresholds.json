@@ -1,7 +1,7 @@
 {
   "pr_run_median_minutes": { "max": 20 },
-  "pr_runs_failed_percent": { "max": 15 },
-  "main_second_attempt_percent": { "max": 10 },
+  "pr_runs_failed_percent": { "max": 15, "min_runs": 10 },
+  "main_second_attempt_percent": { "max": 10, "min_runs": 10 },
   "main_red_hours": { "max": 2 },
   "fix_after_feat": { "rule": "no_rise_twice" },
   "uncited_checks_built": { "rule": "no_rise" },

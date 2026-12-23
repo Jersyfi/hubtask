@@ -18,17 +18,20 @@
 
 import type { GroupDetail, InvitationDelivery, Membership, MembershipPage, MembershipRole, MembershipScope, SignInDetail } from '@hubtask/sync-engine';
 
+import { actor } from './account.svelte.ts';
 import { accounts } from './accounts.svelte.ts';
 import { containers } from './containers.svelte.ts';
 import { engine } from './engine.ts';
+import { roleFromViewer } from './hubviewer.ts';
 import { reachOf } from './paging.ts';
 import { stepUp } from './stepup.svelte.ts';
+import { MEMBERSHIP_TOUCHES } from './touches.ts';
 import { customRoleOf, handedOverLink } from '../people/invitation.ts';
 import { roles } from './roles.svelte.ts';
 import { administratorsOf, candidatesOf, effectiveRole, groupsNamedBy, holdersOf, membershipsPath, readWhole, scopeAnswer, scopesAlong, scopesInForce, type Holder, type Path, type Scope } from './people.ts';
 
 /** A membership write changes who may be named, and therefore every list composed from one. */
-const TOUCHES = ['/memberships'];
+const TOUCHES = MEMBERSHIP_TOUCHES;
 
 class People {
   /** One entry per scope path, so two screens asking the same question share one read. */
@@ -111,6 +114,11 @@ class People {
    */
   roleOf(path: Path, accountId: string | undefined, order: readonly string[]): string | null | undefined {
     if (path.hubId && !containers.find(path.hubId)) return undefined;
+    // The reader's own role at a hub comes with the hub list (`viewer`), so no hub is read for it.
+    const viewed = path.hubId && !path.collectionId && !path.itemId && accountId !== undefined && accountId === actor.account?.id
+      ? roleFromViewer(containers.viewers, path.hubId)
+      : undefined;
+    if (viewed) return viewed;
     const isPrivate = path.hubId ? containers.find(path.hubId)?.private === true : false;
     const answers = scopesInForce(path, isPrivate).map((scope) => {
       const key = membershipsPath(scope);

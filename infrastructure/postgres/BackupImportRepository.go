@@ -29,7 +29,15 @@ import (
 // SQL text, not even a column name. A field the archive carries and the table no longer has is
 // dropped by the unpacking, and a column the archive predates arrives NULL - which is what makes
 // an archive from an older schema restorable at all.
-type BackupImportRepository struct{}
+type BackupImportRepository struct {
+	// Generations answers whether a live document written now has a generation; nil answers no.
+	Generations GenerationGate
+}
+
+// GenerationGate is the release gate of the live documents' generations (versioning-release.md §4).
+type GenerationGate interface {
+	KeepsGenerations(ctx context.Context) (bool, error)
+}
 
 func NewBackupImportRepository() BackupImportRepository { return BackupImportRepository{} }
 
@@ -74,7 +82,19 @@ func (r BackupImportRepository) Write(
 			return false, err
 		}
 	}
-	written, err := entity.write(ctx, queries, payload, overwrite)
+	write := entity.write
+	if table == "realtime_document" && r.Generations != nil {
+		kept, err := r.Generations.KeepsGenerations(ctx)
+		if err != nil {
+			return false, err
+		}
+		write = func(ctx context.Context, queries *sqlc.Queries, payload []byte, overwrite bool) (int64, error) {
+			return queries.ImportRealtimeDocument(ctx, sqlc.ImportRealtimeDocumentParams{
+				Payload: payload, Overwrite: overwrite, GateOpen: kept,
+			})
+		}
+	}
+	written, err := write(ctx, queries, payload, overwrite)
 	if err != nil {
 		if conflict := rowConflict(err, table, data); conflict != nil {
 			return false, conflict

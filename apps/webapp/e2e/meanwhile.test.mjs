@@ -12,7 +12,9 @@
 // The kept version of an offline merge (UC-SYN-02 check 7) is shown as what it is and has an
 // address: opened at it the entry lands there, marked, focused and headed as a kept version, the
 // text as filed; an address of a comment that is not there says so; the offline conflict's link
-// to the displaced version lands there too and decides nothing. Chromium only.
+// to the displaced version lands there too and decides nothing. Notes written offline for an entry
+// the device's copy lacks are refused where they were typed (UC-SYN-01 check 3): said to be not
+// kept, never queued, the text left in the field and the leave guard holding. Chromium only.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +24,7 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { serve } from './serve.mjs';
-import { ACCOUNT, COLLECTION, ITEMS, OTHER, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, COLLECTION, HUB, ITEMS, OTHER, copyHolds, signedIn, stub } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const ENTRY = { ...ITEMS[0], notes: 'Tiles from the shop on the corner.' };
@@ -52,7 +54,7 @@ const keptComment = (id, body, device = 'another-device') => ({
  * write is answered only once `patchHeld` settles, a read of the entry once `readHeld` settles. A write against an older version than the one
  * held is refused as the server refuses it (`version_conflict`, `ensureExpectedVersion`).
  */
-async function openEntry(browser, width, address = `/items/${ENTRY.id}`) {
+async function openEntry(browser, width, address = `/items/${ENTRY.id}`, { copyLacksEntry = false } = {}) {
   const { page, context, failures } = await signedIn(browser, width, 1000);
   let named;
   /** The reader's name was read: a name asked for offline is not asked again until something else wants it. */
@@ -70,6 +72,14 @@ async function openEntry(browser, width, address = `/items/${ENTRY.id}`) {
     const method = request.method();
     if (state.isOffline) return route.abort('internetdisconnected');
     if (path === `/accounts/${ACCOUNT.id}`) named();
+    // The copy holds the entry: a change offline to one it lacks is refused (UC-SYN-01 check 3).
+    if (path === '/sync:snapshot') {
+      const records = [
+        ...[HUB, COLLECTION].map((c) => ({ op: 'UPSERT', entity: 'container', entity_id: c.id, container_id: c.parent_id, payload: c })),
+        ...(copyLacksEntry ? [] : [{ op: 'UPSERT', entity: 'item', entity_id: ENTRY.id, container_id: COLLECTION.id, payload: state.entry }]),
+      ].map((each) => JSON.stringify(each));
+      return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${records.join('\n')}\n{"cursor":"c-e2e"}\n` });
+    }
     // A device's queued notes met notes somebody else wrote while it was away (offline-sync.md §5):
     // theirs stays, the pushed text is filed as the displaced version and answered as the conflict.
     if (path === '/sync:push' && method === 'POST') {
@@ -779,6 +789,7 @@ test('chromium: 1280 px — an address whose conversation could not be read at a
 /** Notes written offline meet notes somebody else wrote meanwhile; the strip offers both versions. */
 async function conflictWhileAway(page, context, state) {
   await state.isNamed;
+  await copyHolds(page, 'items', ENTRY.id);
   state.isOffline = true;
   await context.setOffline(true);
   await page.waitForFunction(() => document.querySelector('.trigger')?.getAttribute('data-connection') === 'offline', null, { timeout: 5_000 });
@@ -799,6 +810,32 @@ async function conflictWhileAway(page, context, state) {
   await reread;
   return strip;
 }
+
+test('chromium: 1280 px — offline, notes for an entry the copy lacks are refused, said not to be kept, and stay typed (UC-SYN-01 check 3)', async (t) => {
+  const browser = await sharedChromium(t);
+  const { page, context, state } = await openEntry(browser, 1280, undefined, { copyLacksEntry: true });
+  t.after(() => context.close());
+
+  await state.isNamed;
+  await copyHolds(page, 'containers', COLLECTION.id);
+  state.isOffline = true;
+  await context.setOffline(true);
+  await page.waitForFunction(() => document.querySelector('.trigger')?.getAttribute('data-connection') === 'offline', null, { timeout: 5_000 });
+  const notes = page.getByRole('textbox', { name: 'Notes' });
+  await notes.fill(MINE);
+  await page.locator('[data-tour="entry"]').getByRole('button', { name: 'Edit title' }).focus();
+  await page.getByText('This needs a connection. It is not kept on this device, and the server cannot be reached right now.').waitFor({ timeout: 10_000 })
+    .catch(async () => assert.fail(`the refusal is not said as one: ${await page.locator('main').innerText()}`));
+  // The frame said on going offline what it keeps; nothing on the screen says this text is kept.
+  const kept = await page.getByText(/kept here/).allInnerTexts();
+  assert.deepEqual(kept.filter((text) => !text.includes('what it has stored')), [], 'the screen says the refused notes are kept');
+  assert.equal(await page.evaluate(() => document.querySelector('.trigger')?.getAttribute('aria-label')?.includes('waiting to be sent')), false, 'the notes were queued');
+  assert.deepEqual(state.pushed, []);
+  await notes.filter({ hasText: MINE }).waitFor({ timeout: 5_000 });
+  await page.locator('aside.sidenav').getByRole('link', { name: 'Today' }).click();
+  await page.getByRole('dialog', { name: 'Leave without saving?' }).waitFor({ timeout: 5_000 })
+    .catch(() => assert.fail('leaving dropped the refused notes without asking'));
+});
 
 test('chromium: 1280 px — offline, write mine again writes the notes and files nothing (UC-SYN-02 check 7)', async (t) => {
   const browser = await sharedChromium(t);

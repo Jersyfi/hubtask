@@ -244,7 +244,8 @@ interface PageInput {
   readonly id: string;
   readonly parent_id: string | null;
   readonly title: string;
-  readonly order_key?: string;
+  /** The page's key among its siblings, in the key space of a board's `order_key`. */
+  readonly position?: string;
   readonly template?: boolean;
   readonly updated_at?: string;
 }
@@ -258,9 +259,9 @@ interface BoardInput {
 
 /**
  * The hub's pages and whiteboards as one tree (§2.4 part 3, §7.2). In `TREE` the siblings stand by
- * their shared `order_key`; a board without one (written before the change) stands after the keyed
- * siblings, A–Z, until somebody files it; a board under a page the reader does not see stands at the
- * top. Templates are not in the tree. `RECENT` and `NAME` are flat lists.
+ * one key - a page's `position`, a board's `order_key`; a board without one (written before the
+ * change) stands after the keyed siblings, A–Z, until somebody files it; a board under a page the
+ * reader does not see stands at the top. Templates are not in the tree. `RECENT` and `NAME` are flat lists.
  */
 export function contentsTree(pages: readonly PageInput[], boards: readonly BoardInput[], mode: ContentsMode | null | undefined = 'TREE', locale?: string): readonly ContentNode[] {
   const shownPages = pages.filter((page) => page.template !== true);
@@ -280,7 +281,7 @@ export function contentsTree(pages: readonly PageInput[], boards: readonly Board
     const at = parent && pageIds.has(parent) ? parent : '';
     under.set(at, [...(under.get(at) ?? []), entry]);
   };
-  for (const page of shownPages) put(page.parent_id, { node: { id: page.id, kind: 'page', title: page.title }, key: page.order_key ?? null });
+  for (const page of shownPages) put(page.parent_id, { node: { id: page.id, kind: 'page', title: page.title }, key: page.position ?? null });
   for (const board of boards) put(board.parent_page_id, { node: { id: board.id, kind: 'whiteboard', title: board.title }, key: board.order_key ?? null });
   const build = (parent: string, seen: Set<string>): ContentNode[] =>
     [...(under.get(parent) ?? [])]

@@ -169,22 +169,11 @@ func TestTheDoorsAnswerOnADatabaseWithoutASuperuser(t *testing.T) {
 		}
 	})
 
-	t.Run("an offered provider is counted and moved", func(t *testing.T) {
+	t.Run("an offered provider is counted", func(t *testing.T) {
 		var offers int
 		one(t, `SELECT count_provider_offers($1)`, &offers, provider)
 		if offers != 1 {
 			t.Errorf("count_provider_offers answered %d, want 1", offers)
-		}
-		if _, err := app.Exec(ctx, `SELECT move_provider_offer($1, 1)`, provider); err != nil {
-			t.Fatalf("move_provider_offer: %v", err)
-		}
-		var moved int
-		if err := super.QueryRow(ctx,
-			`SELECT offered_workspaces FROM identity_provider WHERE id = $1`, provider).Scan(&moved); err != nil {
-			t.Fatalf("reading the provider: %v", err)
-		}
-		if moved != 1 {
-			t.Errorf("move_provider_offer left %d offered workspaces, want 1", moved)
 		}
 	})
 

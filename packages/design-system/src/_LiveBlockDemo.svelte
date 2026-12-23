@@ -4,7 +4,7 @@
   import LiveBlock from './LiveBlock.svelte';
 
   interface Props {
-    mode?: 'view' | 'board';
+    mode?: 'view' | 'board' | 'failed';
   }
 
   const { mode = 'view' }: Props = $props();
@@ -18,6 +18,10 @@
         <li>TAMA-1 · Sign in with a passkey</li>
         <li>TAMA-10 · Orders without a network</li>
       </ul>
+    </LiveBlock>
+  {:else if mode === 'failed'}
+    <LiveBlock title="…" icon="frame" product="whiteboards" failedLabel="Could not be read" retryLabel="Try again" onretry={() => (said = 'Reading again')}>
+      <p class="board">The board, as its own read draws it.</p>
     </LiveBlock>
   {:else}
     <LiveBlock title="Sign-in flow · frame “Flow”" icon="layout-template" product="whiteboards" liveLabel="Live" openLabel="Open the board" onopen={() => (said = 'Opened')}>

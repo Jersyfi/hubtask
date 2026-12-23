@@ -8,6 +8,7 @@ import (
 	"errors"
 	"testing"
 
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/activity"
 	media "github.com/Jersyfi/hubtask/core/domain/model/media"
@@ -371,4 +372,60 @@ func attachmentObject() media.Object {
 	object := readyCover(pictureID)
 	object.Usage = media.UsageAttachment
 	return object
+}
+
+// fileReading answers the placing's read question for a file, and records what it was asked.
+type fileReading struct {
+	refuse bool
+	asked  []shared.ID
+}
+
+func (r *fileReading) Reads(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) error {
+	r.asked = append(r.asked, mediaID)
+	if r.refuse {
+		return shared.ErrNotFound.WithDetail("media.not_found")
+	}
+	return nil
+}
+
+// A cover is an image the setter uploaded or reads at a place that holds it, asked before
+// anything else of the image: one they may not read is not found, even one that is not ready
+// (T-04).
+func TestACoverTheSetterMayNotReadIsNotFound(t *testing.T) {
+	for name, object := range map[string]media.Object{
+		"a ready image": readyCover(pictureID), "an image held for its scan": pendingObject(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newCoverHarness(t)
+			h.withItem(domain.ItemTask, nil)
+			object.ID = pictureID
+			h.media.stored[pictureID] = object
+			reads := &fileReading{refuse: true}
+			h.set.Cover.Reading = reads
+
+			_, err := h.set.Execute(t.Context(), actor(), imageCmd(pictureID))
+			if err == nil || shared.AsError(err).DetailCode != "media.not_found" || len(h.items.covers) != 0 {
+				t.Fatalf("covered %v, %v; want media.not_found", h.items.covers, err)
+			}
+			if len(reads.asked) != 1 || reads.asked[0] != pictureID {
+				t.Errorf("asked about %v", reads.asked)
+			}
+		})
+	}
+}
+
+// A cover is a picture: an office file staged as a cover is refused at the cover's writer, so no
+// entry, and no duplicate of one, carries a file an edit would rewrite.
+func TestAnOfficeFileIsNoCover(t *testing.T) {
+	h := newCoverHarness(t)
+	h.withItem(domain.ItemTask, nil)
+	object := readyCover(pictureID)
+	object.FileName = "plan.docx"
+	object.ContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	h.media.stored[pictureID] = object
+
+	_, err := h.set.Execute(t.Context(), actor(), imageCmd(pictureID))
+	if err == nil || shared.AsError(err).DetailCode != "media.cover_not_an_image" || len(h.items.covers) != 0 {
+		t.Fatalf("covered %v, %v; want media.cover_not_an_image", h.items.covers, err)
+	}
 }

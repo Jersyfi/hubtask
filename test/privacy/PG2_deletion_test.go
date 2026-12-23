@@ -8,6 +8,7 @@ package privacy
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -84,9 +85,9 @@ func TestPG2AnErasureLeavesNothingBehind(t *testing.T) {
 	objects := newBucket()
 	eraser := eraserFor(ctx, t, objects)
 
-	if _, err := eraser.Erase(ctx, appshared.ActorContext{
+	if _, err := eraser.EraseAndSettle(ctx, appshared.ActorContext{
 		Kind: appshared.ActorSystem, TenantID: tenant, AccountName: "the installation",
-	}, startedErasure(ctx, t, tenant, subject, domain.ModeFullDelete)); err != nil {
+	}, startedErasure(ctx, t, tenant, subject, domain.ModeFullDelete), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -499,9 +500,9 @@ func TestPG2AnErasureIsRefusedWhileARuleActsAsThePerson(t *testing.T) {
 	ctx := context.Background()
 	subject, tenant, _ := seedErasableSubject(ctx, t, runsAsThePerson)
 
-	_, err := eraserFor(ctx, t, newBucket()).Erase(ctx, appshared.ActorContext{
+	_, err := eraserFor(ctx, t, newBucket()).EraseAndSettle(ctx, appshared.ActorContext{
 		Kind: appshared.ActorSystem, TenantID: tenant, AccountName: "the installation",
-	}, startedErasure(ctx, t, tenant, subject, domain.ModeFullDelete))
+	}, startedErasure(ctx, t, tenant, subject, domain.ModeFullDelete), nil)
 
 	problem := shared.AsError(err)
 	if problem == nil || problem.DetailCode != domain.CodeErasureBlockedByRule {
@@ -518,5 +519,65 @@ func TestPG2AnErasureIsRefusedWhileARuleActsAsThePerson(t *testing.T) {
 	}
 	if accounts != 1 {
 		t.Error("the refusal did not leave the account where it was")
+	}
+}
+
+// signInTables are the ways in and the connections to other servers that an anonymisation removes
+// whole (data-protection.md §4.1): the sweep may find the person's identifier in none of them.
+var signInTables = []string{
+	"access_token", "webauthn_credential", "account_mfa", "account_recovery_code",
+	"account_password_history", "account_identity", "file_store_connection",
+	"file_store_authorization", "calendar_push_authorization",
+}
+
+// seedWaysIn gives the person a second factor, a recovery code, an earlier password, a file store
+// connection and a pending file store and calendar authorisation.
+func seedWaysIn(ctx context.Context, t *testing.T, tenant, subject shared.ID) {
+	t.Helper()
+	admin := dbtest.AdminPool(ctx, t)
+	who := []any{tenant.String(), subject.String()}
+	for _, statement := range []string{
+		`INSERT INTO account_mfa (account_id, tenant_id, secret_enc, secret_key_id, created_at, updated_at)
+		  VALUES ($2, $1, '\x01', 'k1', now(), now())`,
+		`INSERT INTO account_recovery_code (id, tenant_id, account_id, code_hash, created_at)
+		  VALUES (gen_random_uuid(), $1, $2, convert_to('rc-' || $2::uuid::text, 'UTF8'), now())`,
+		`INSERT INTO account_password_history (id, tenant_id, account_id, password_hash, set_at)
+		  VALUES (gen_random_uuid(), $1, $2, 'old', now())`,
+		`INSERT INTO file_store_connection (id, tenant_id, account_id, kind, server, login, secret_enc,
+		    secret_key_id, created_at, used_at)
+		  VALUES (gen_random_uuid(), $1, $2, 'NEXTCLOUD', 'https://files.example.org', 'anna', '\x04', 'k1',
+		    now(), now())`,
+		`INSERT INTO file_store_authorization (id, tenant_id, account_id, kind, state_hash, secret_enc,
+		    secret_key_id, expires_at)
+		  VALUES (gen_random_uuid(), $1, $2, 'NEXTCLOUD', convert_to('fs-' || $2::uuid::text, 'UTF8'), '\x05', 'k1',
+		    now() + interval '10 minutes')`,
+		`INSERT INTO calendar_push_authorization (id, tenant_id, account_id, feed_id, provider, state_hash,
+		    verifier_enc, verifier_key_id, expires_at)
+		  VALUES (gen_random_uuid(), $1, $2, gen_random_uuid(), 'GOOGLE', convert_to('cal-' || $2::uuid::text, 'UTF8'),
+		    '\x06', 'k1', now() + interval '10 minutes')`,
+	} {
+		if _, err := admin.Exec(ctx, statement, who...); err != nil {
+			t.Fatalf("seeding the ways in: %v\n%s", err, statement)
+		}
+	}
+}
+
+// PG-2 for the mode that keeps the account row (UC-PRV-03 check 3): the sweep finds the person in no table of
+// a way in or a connection to another server.
+func TestPG2AnAnonymisationLeavesNoWayIn(t *testing.T) {
+	ctx := context.Background()
+	subject, tenant, email := seedErasableSubject(ctx, t, runsAsARobot)
+	seedWaysIn(ctx, t, tenant, subject)
+
+	if _, err := eraserFor(ctx, t, newBucket()).EraseAndSettle(ctx, appshared.ActorContext{
+		Kind: appshared.ActorSystem, TenantID: tenant, AccountName: "the installation",
+	}, startedErasure(ctx, t, tenant, subject, domain.ModeAnonymize), nil); err != nil {
+		t.Fatalf("anonymising: %v", err)
+	}
+
+	for _, hit := range sweepFor(ctx, t, subject.String(), email) {
+		if slices.Contains(signInTables, hit.table) {
+			t.Errorf("%s.%s still holds a way in of the anonymised person (%d row(s))", hit.table, hit.column, hit.rows)
+		}
 	}
 }

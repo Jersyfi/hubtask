@@ -57,13 +57,14 @@ const WORKSPACE = {
 const served = await serve(DIST);
 test.after(() => served.close());
 
-async function open(browser, answer) {
+async function open(browser, answer, { tenancy } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await context.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/v1/, '');
     // `answer` hands back the fulfilment it started, or nothing where the route is not its own.
     const handled = answer(route, path);
     if (handled) return handled;
+    if (tenancy && path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, tenancy_mode: tenancy } });
     return stub(route);
   });
   await context.addInitScript(() => {
@@ -813,7 +814,8 @@ test('chromium: a provider the installation\'s lock turns on is shown on and set
   assert.equal(await mandatedSwitch.isDisabled(), true, 'the mandated provider can be switched off');
   const said = (await mandated.textContent() ?? '').replace(/\s+/g, ' ');
   assert.match(said, /on in every workspace while its ways to sign in are locked/, said);
-  assert.match(said, /Set by the installation for every workspace/, said);
+  // A single installation, as the fixture's: the lock applies to every workspace (UC-INS-09 check 5).
+  assert.match(said, /Applies to every workspace\./, said);
 
   // Admitted by domain: still this workspace's own switch.
   const own = list.getByRole('listitem').filter({ hasText: 'Entra' }).locator('input');
@@ -859,38 +861,54 @@ test('chromium: a link field holds the workspace\'s own, with the installation\'
 
 // UC-ID-12 check 4, UC-ID-18 check 2, UC-WRK-32 check 5: a rule or a link locked by the
 // installation or by a plan carries one chip with its lock - whose value, and whom to ask - its
-// control is not usable, and the reason is the control's own description.
-test('chromium: a locked rule or link says its lock once', async (t) => {
-  const browser = await sharedChromium(t);
-  const locked = policy();
-  locked.password.max_age_days = rule(90, 90, { lock: 'PLAN', source: 'PLAN', above: 'INSTANCE' });
-  locked.legal.imprint_url = rule('https://provider.example/imprint', 'https://provider.example/imprint', { lock: 'INSTANCE', source: 'INSTANCE', above: 'INSTANCE' });
-  const { page, close } = await open(browser, (route, path) =>
-    path === '/tenant' ? route.fulfill({ json: { ...WORKSPACE, sign_in_policy: locked } }) : undefined);
-  t.after(close);
+// control is not usable, and the reason is the control's own description. UC-INS-09 check 5: in
+// single mode the chip, the reason and the pressed chip's sentence say the lock applies to every
+// workspace and name no installation (deployments.md D1); the pressed chip's line on who changes
+// it still names one. An installation of many keeps its words.
+for (const [tenancy, installationChip, installationReason, installationSentence] of [
+  ['single', 'Locked for every workspace', 'Applies to every workspace.', 'Applies to every workspace, and locked: it cannot be changed here.'],
+  ['multi', 'Locked by the installation', 'Set by the installation for every workspace.', 'Set by the installation for every workspace, and locked: it cannot be changed here.'],
+]) {
+  test(`chromium: ${tenancy} mode — a locked rule or link says its lock once`, async (t) => {
+    const browser = await sharedChromium(t);
+    const locked = policy();
+    locked.password.max_age_days = rule(90, 90, { lock: 'PLAN', source: 'PLAN', above: 'INSTANCE' });
+    locked.legal.imprint_url = rule('https://provider.example/imprint', 'https://provider.example/imprint', { lock: 'INSTANCE', source: 'INSTANCE', above: 'INSTANCE' });
+    const { page, close } = await open(browser, (route, path) =>
+      path === '/tenant' ? route.fulfill({ json: { ...WORKSPACE, sign_in_policy: locked } }) : undefined, { tenancy });
+    t.after(close);
 
-  await page.goto(`${served.origin}/administration/sign-in`);
-  await page.getByLabel('Minimum length', { exact: true }).waitFor();
+    await page.goto(`${served.origin}/administration/sign-in`);
+    await page.getByLabel('Minimum length', { exact: true }).waitFor();
 
-  const lockedRules = [
-    ['Remember previous passwords', 'INSTANCE-locked', 'Set by the installation for every workspace.'],
-    [/^Expires after, in days/, 'PLAN-locked', 'Set by your plan.'],
-    ['Imprint', 'INSTANCE-locked', 'Set by the installation for every workspace.'],
-  ];
-  for (const [label, chip, reason] of lockedRules) {
-    if (label === 'Imprint') {
-      // An open rule keeps its origin line.
-      assert.match(await originOf(page, 'Minimum length'), /Set here/);
-      await page.goto(`${served.origin}/administration/legal`);
-      await page.getByLabel('Imprint', { exact: true }).waitFor();
+    const lockedRules = [
+      ['Remember previous passwords', 'INSTANCE-locked', installationReason],
+      [/^Expires after, in days/, 'PLAN-locked', 'Set by your plan.'],
+      ['Imprint', 'INSTANCE-locked', installationReason],
+    ];
+    for (const [label, chip, reason] of lockedRules) {
+      if (label === 'Imprint') {
+        // An open rule keeps its origin line.
+        assert.match(await originOf(page, 'Minimum length'), /Set here/);
+        await page.goto(`${served.origin}/administration/legal`);
+        await page.getByLabel('Imprint', { exact: true }).waitFor();
+      }
+      assert.equal(await sourcesOf(page, label), chip, String(label));
+      assert.equal(await control(page, label).isDisabled(), true, String(label));
+      const described = await control(page, label).evaluate((input) =>
+        (input.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent?.trim()).join(' '));
+      assert.ok(described.includes(reason), `${label}: ${described}`);
+      if (chip === 'INSTANCE-locked') {
+        const said = await originOf(page, label);
+        assert.ok(said.includes(installationChip), `${label}: ${said}`);
+        if (tenancy === 'single') assert.doesNotMatch(said, /installation/i, `${label}: ${said}`);
+      }
     }
-    assert.equal(await sourcesOf(page, label), chip, String(label));
-    assert.equal(await control(page, label).isDisabled(), true, String(label));
-    const described = await control(page, label).evaluate((input) =>
-      (input.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent?.trim()).join(' '));
-    assert.ok(described.includes(reason), `${label}: ${described}`);
-  }
-});
+    // Pressed, the chip says the lock in a sentence.
+    await page.getByRole('button', { name: installationChip }).click();
+    await page.getByText(installationSentence, { exact: true }).waitFor({ timeout: 5_000 });
+  });
+}
 
 test('chromium: a provider the plan\'s lock turns on says it is the plan\'s', async (t) => {
   const browser = await sharedChromium(t);

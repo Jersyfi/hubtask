@@ -7,6 +7,7 @@ package integration
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -215,6 +216,35 @@ func TestEveryKindBeyondTheEntryLandsThroughThePushAndOnlyOnce(t *testing.T) {
 	}
 	request := syncservice.PushRequest{DeviceID: freshID(t), Platform: "hubctl", Mutations: mutations}
 
+	// The queue as far as the deletions first, as a push cut short there: each change stamped
+	// under the device's reading. A deletion takes its clocks (data-catalog.md, `field_clock`), so
+	// the stamps are read before it.
+	deletions := slices.IndexFunc(mutations, func(m syncservice.Mutation) bool {
+		return m.Kind == syncdomain.ReminderDelete
+	})
+	cut := request
+	cut.Mutations = mutations[:deletions]
+	if _, err := push.Push(ctx, actor, cut); err != nil {
+		t.Fatalf("pushing as far as the deletions: %v", err)
+	}
+	stamps := []struct {
+		what  string
+		query string
+		args  []any
+	}{
+		{"the reminder's offset was written under the device's reading",
+			`SELECT count(*) FROM field_clock WHERE entity = 'reminder' AND entity_id = $1 AND field = 'offset_spec' AND hlc = $2`,
+			[]any{reminder.String(), readingAt(t, 3)}},
+		{"the series was created under the device's identifier and its time zone written under the reading",
+			`SELECT count(*) FROM field_clock WHERE entity = 'recurrence_rule' AND entity_id = $1 AND field = 'time_zone' AND hlc = $2`,
+			[]any{rule.String(), readingAt(t, 5)}},
+	}
+	for _, stamp := range stamps {
+		if rows := countIn(ctx, t, stamp.query, stamp.args...); rows != 1 {
+			t.Errorf("%s: %d rows, want one", stamp.what, rows)
+		}
+	}
+
 	first, err := push.Push(ctx, actor, request)
 	if err != nil {
 		t.Fatalf("pushing: %v", err)
@@ -232,12 +262,8 @@ func TestEveryKindBeyondTheEntryLandsThroughThePushAndOnlyOnce(t *testing.T) {
 	}{
 		{"the reminder was created under the device's identifier, changed, and deleted",
 			`SELECT count(*) FROM change_log WHERE entity = 'reminder' AND entity_id = $1 AND op = 'DELETE'`, []any{reminder.String()}},
-		{"the reminder's offset was written under the device's reading",
-			`SELECT count(*) FROM field_clock WHERE entity = 'reminder' AND entity_id = $1 AND field = 'offset_spec' AND hlc = $2`,
-			[]any{reminder.String(), readingAt(t, 3)}},
-		{"the series was created under the device's identifier and its time zone written under the reading",
-			`SELECT count(*) FROM field_clock WHERE entity = 'recurrence_rule' AND entity_id = $1 AND field = 'time_zone' AND hlc = $2`,
-			[]any{rule.String(), readingAt(t, 5)}},
+		{"the series was created under the device's identifier and deleted",
+			`SELECT count(*) FROM change_log WHERE entity = 'recurrence_rule' AND entity_id = $1 AND op = 'DELETE'`, []any{rule.String()}},
 		{"the hub carries the description and is in the trash",
 			`SELECT count(*) FROM container WHERE id = $1 AND description = 'The garden by the river' AND deleted_at IS NOT NULL`, []any{hub.String()}},
 		{"the label was renamed and deleted",
@@ -251,6 +277,10 @@ func TestEveryKindBeyondTheEntryLandsThroughThePushAndOnlyOnce(t *testing.T) {
 		if rows := countIn(ctx, t, check.query, check.args...); rows != 1 {
 			t.Errorf("%s: %d rows, want one", check.what, rows)
 		}
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE entity_id = ANY($1::uuid[])`,
+		[]string{reminder.String(), rule.String()}); rows != 0 {
+		t.Errorf("the deleted reminder and series left %d field clocks, want none", rows)
 	}
 
 	// The whole queue again, as a device whose connection died before the answer does: every
@@ -268,9 +298,11 @@ func TestEveryKindBeyondTheEntryLandsThroughThePushAndOnlyOnce(t *testing.T) {
 		collection.String()); rows != 1 {
 		t.Errorf("the template was applied %d times", rows)
 	}
-	if rows := countIn(ctx, t, `SELECT count(*) FROM change_log WHERE entity = 'label' AND entity_id = $1 AND op = 'UPSERT' AND payload ? 'collection_id'`,
+	// The deletion stands for the label's whole past, its creation included (offline-sync.md §7):
+	// one record, and a second push wrote none after it.
+	if rows := countIn(ctx, t, `SELECT count(*) FROM change_log WHERE entity = 'label' AND entity_id = $1`,
 		label.String()); rows != 1 {
-		t.Errorf("the label was created %d times", rows)
+		t.Errorf("the change log holds %d records of the label, want its deletion alone", rows)
 	}
 }
 

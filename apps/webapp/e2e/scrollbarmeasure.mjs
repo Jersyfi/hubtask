@@ -9,6 +9,20 @@
 export const PAGE = 'page';
 
 /**
+ * `work`, failed under `name` once a minute has passed. A Playwright evaluate, mouse move, new page
+ * or page close carries no timeout of its own, and one that hung held a walk until the run's ten
+ * minutes ended it, saying nothing of which statement it was.
+ */
+export function within(name, work, ms = 60_000) {
+  const limit = AbortSignal.timeout(ms);
+  return new Promise((resolve, reject) => {
+    const hung = () => reject(new Error(`${name} did not settle within ${ms / 1000} s`));
+    limit.addEventListener('abort', hung, { once: true });
+    Promise.resolve(work).then(resolve, reject).finally(() => limit.removeEventListener('abort', hung));
+  });
+}
+
+/**
  * Where the box's bar stands: its gutter, as the box's border box less its border and its client
  * width. `target` is a locator, an element handle, or `PAGE`.
  */
@@ -24,20 +38,22 @@ async function geometry(page, target) {
     const gutter = root ? innerWidth - box.clientWidth : box.offsetWidth - Number.parseFloat(style.borderLeftWidth) - borderEnd - box.clientWidth;
     return { left: right - gutter, right, top: rect.top + borderTop, height: box.clientHeight };
   };
-  return target === PAGE ? page.evaluate(read, null) : target.evaluate(read);
+  return within('geometry: evaluate', target === PAGE ? page.evaluate(read, null) : target.evaluate(read));
 }
 
 /** The colour `token` resolves to inside the box, as red, green and blue. */
 export async function tokenColour(page, target, token) {
-  const host = target === PAGE ? await page.evaluateHandle(() => document.body) : target.elementHandle ? await target.elementHandle() : target;
-  return host.evaluate((node, name) => {
+  const host = target === PAGE
+    ? await within('tokenColour: evaluateHandle', page.evaluateHandle(() => document.body))
+    : target.elementHandle ? await within('tokenColour: elementHandle', target.elementHandle()) : target;
+  return within('tokenColour: evaluate', host.evaluate((node, name) => {
     const probe = document.createElement('span');
     probe.style.color = `var(${name})`;
     node.append(probe);
     const colour = getComputedStyle(probe).color;
     probe.remove();
     return colour.match(/[\d.]+/g).slice(0, 3).map(Number);
-  }, token);
+  }, token));
 }
 
 /** How far apart two colours are: the largest difference of a channel. */
@@ -54,11 +70,11 @@ export const distance = (a, b) => Math.max(...a.map((value, i) => Math.abs(value
  */
 export async function measureBar(browser, page, target) {
   const at = await geometry(page, target);
-  const inset = Number.parseFloat(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sp-100')));
+  const inset = Number.parseFloat(await within('measureBar: evaluate --sp-100', page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sp-100'))));
   const png = await page.screenshot();
-  const reader = await browser.newPage();
+  const reader = await within('measureBar: browser.newPage', browser.newPage());
   try {
-    return await reader.evaluate(async ([data, g, end]) => {
+    return await within('measureBar: reader.evaluate', reader.evaluate(async ([data, g, end]) => {
       const image = new Image();
       image.src = `data:image/png;base64,${data}`;
       await image.decode();
@@ -97,8 +113,8 @@ export async function measureBar(browser, page, target) {
         thumb: px(middle, centre),
         track: below < bottom - 1 && below > thumbBottom + 1 ? { colour: px(middle, below), beside: px(left - 1, below) } : undefined,
       };
-    }, [png.toString('base64'), at, inset]);
+    }, [png.toString('base64'), at, inset]));
   } finally {
-    await reader.close();
+    await within('measureBar: reader.close', reader.close());
   }
 }

@@ -859,3 +859,64 @@ func TestARemovalTakesOnlyRowsStillMarkedInItsOwnWorkspace(t *testing.T) {
 		t.Error("the removal took a row that is no longer marked")
 	}
 }
+
+// UC-MED-06 and migration 0494: the first placement's claim writes the object's first place, a
+// later one keeps it, and the places that hold the file are read with the scope each is asked at.
+// Workspace B neither writes A's first place nor reads A's places (SG-3).
+func TestTheFirstPlacementIsTheFirstPlaceInItsOwnWorkspaceOnly(t *testing.T) {
+	ctx := context.Background()
+	hub, board, _ := seedBoard(ctx, t)
+	file := sealMedia(ctx, t, tenantA, stagedMedia(ctx, t, tenantA, authorA, media.UsageAttachment))
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`INSERT INTO whiteboard_media (tenant_id, whiteboard_id, media_id) VALUES ($1, $2, $3)`,
+		tenantA.String(), board.String(), file.ID.String()); err != nil {
+		t.Fatal(err)
+	}
+	holders := func(tenant shared.ID) (string, []mediarepo.Holder, error) {
+		var first string
+		var held []mediarepo.Holder
+		err := read(ctx, t, tenant, func(ctx context.Context) error {
+			var err error
+			first, held, err = mediaRepo().Holders(ctx, file.ID)
+			return err
+		})
+		return first, held, err
+	}
+	claimFor := func(tenant shared.ID, holder string) error {
+		return write(ctx, t, tenant, func(ctx context.Context) error { return mediaRepo().ClaimFor(ctx, file.ID, holder) })
+	}
+	if first, _, err := holders(tenantA); err != nil || first != "" {
+		t.Fatalf("before any named placement the first place is %q, %v", first, err)
+	}
+
+	onBoard := "whiteboard:" + board.String()
+	if err := claimFor(tenantB, onBoard); !errors.Is(err, shared.ErrNotFound) {
+		t.Fatalf("workspace B claimed A's file: %v", err)
+	}
+	if _, _, err := holders(tenantB); !errors.Is(err, shared.ErrNotFound) {
+		t.Fatalf("workspace B read A's places: %v", err)
+	}
+	if first, _, _ := holders(tenantA); first != "" {
+		t.Fatalf("B's refused claim wrote A's first place %q", first)
+	}
+	if err := claimFor(tenantA, onBoard); err != nil {
+		t.Fatal(err)
+	}
+	if err := claimFor(tenantA, "page:"+freshID(t).String()); err != nil {
+		t.Fatal(err)
+	}
+	first, held, err := holders(tenantA)
+	if err != nil || first != onBoard {
+		t.Fatalf("first place %q, %v; want the board's", first, err)
+	}
+	if len(held) != 1 || held[0].Name() != onBoard || held[0].ScopeID != hub {
+		t.Errorf("places %+v, want the board at its hub", held)
+	}
+	if stored := findMedia(ctx, t, tenantA, file.ID); stored.RefCount != 2 {
+		t.Errorf("ref_count %d after two claims, want 2", stored.RefCount)
+	}
+	if _, err := adminPool(ctx, t).Exec(ctx,
+		`UPDATE media_object SET first_holder = 'board:x' WHERE id = $1`, file.ID.String()); err == nil {
+		t.Error("the column took a place that is no holder's name")
+	}
+}

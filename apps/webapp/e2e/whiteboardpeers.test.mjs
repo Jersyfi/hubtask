@@ -4,8 +4,11 @@
 // Who else is on a board (UC-CNV-05 check 3): a reader who may not write sees another person's
 // cursor with their name and the list of who is there, follows their view, and stops following
 // once they move the board themselves; one person with two tabs is listed once, and followed to
-// the view that moved last; whoever presents stands first, marked, with *Follow* (D-21). The realtime socket is played by the test, speaking the editors'
-// framing: a sync step 2 with an empty drawing, then awareness updates for Ada's views.
+// the view that moved last; whoever presents stands first, marked, with *Follow* (D-21); a follow
+// begun in a presentation ends with it, and any follow when its person leaves, each said (checks 3
+// and 8); another person's restore names the version by its seconds where two share a minute.
+// The realtime socket is played by the test, speaking the editors' framing: a sync step 2 with
+// an empty drawing, then awareness updates for Ada's views.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +49,7 @@ function awareness(clock, state, client = ADA) {
 const EMPTY_DRAWING = Buffer.from([0, 1, ...varBytes([0, 0])]);
 
 /** The reader on the board, the socket played by `opened`: it gets the empty drawing and whatever `opened` sends. */
-async function onBoard(browser, opened, { heard = false, width = 1280, height = 900, account, refused = false, locale = 'en' } = {}) {
+async function onBoard(browser, opened, { heard = false, width = 1280, height = 900, account, refused = false, locale = 'en', versions = [] } = {}) {
   const { page, context, failures } = await signedIn(browser, width, height);
   // `heard`: every text a live region takes, from the first paint on, in `window.heard`.
   if (heard) await context.addInitScript(() => {
@@ -68,6 +71,7 @@ async function onBoard(browser, opened, { heard = false, width = 1280, height = 
     const at = new URL(route.request().url()).pathname;
     if (at.endsWith(`/whiteboards/${BOARD_ID}`)) return route.fulfill({ json: BOARD });
     if (at.endsWith(`/whiteboards/${BOARD_ID}/comments`)) return route.fulfill({ json: { data: [] } });
+    if (at.endsWith(`/whiteboards/${BOARD_ID}/versions`)) return route.fulfill({ json: { data: versions } });
     if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [] } });
     // `account`: the reader's own account is answered once it settles, so the board can be there before it.
     if (account && at.endsWith('/accounts/me')) await account;
@@ -392,5 +396,99 @@ test('chromium: where one\'s own account is never answered, another person\'s st
   settle();
   await page.waitForFunction(() => window.heard.some((text) => text.includes('Ada presents.')), null, { timeout: 5_000 });
   assert.deepEqual(await page.evaluate(() => window.heard.filter((text) => text.includes('presents.'))), ['Ada presents.']);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: a follow begun while the person presents ends with the presentation and says so; one begun before ends only when they leave, and says that (UC-CNV-05 checks 3 and 8, scene live-follow-ends)', async (t) => {
+  const browser = await sharedChromium(t);
+  let socket;
+  const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', view: { x: 900, y: 700, zoom: 1 } };
+  let reopened;
+  const { page, context, failures } = await onBoard(browser, (ws) => {
+    socket = ws;
+    reopened?.();
+    ws.send(awareness(1, { ...ada, presenting: { frame: 'f1' } }, ADA));
+  });
+  t.after(() => context.close());
+  const here = page.locator('[data-board-here]');
+  await here.locator('[data-board-presenter]').waitFor({ timeout: 15_000 });
+  await here.click();
+  await page.locator('[data-board-people] .person').first().getByRole('button', { name: 'Follow', exact: true }).click();
+  const bar = page.locator('[data-board-following]');
+  await bar.getByText('You follow Ada').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  // The person stands on *Stop* when the follow ends by itself.
+  await bar.getByRole('button', { name: 'Stop' }).focus();
+
+  // Ada stops presenting and stays: the follow begun in her presentation ends, said once, and the
+  // focus the bar held goes to the board (scene live-follow-ends).
+  socket.send(awareness(2, ada, ADA));
+  await bar.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.locator('.toast', { hasText: 'Ada stopped presenting, so you no longer follow.' }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'application', null, { timeout: 5_000 });
+
+  // Followed again while she does not present: her presentation's start and end leave the follow on.
+  await here.click();
+  await page.locator('[data-board-people] .person').first().getByRole('button', { name: 'Follow', exact: true }).click();
+  await bar.getByText('You follow Ada').waitFor({ timeout: 5_000 });
+  await page.keyboard.press('Escape');
+  socket.send(awareness(3, { ...ada, presenting: { frame: 'f1' } }, ADA));
+  socket.send(awareness(4, ada, ADA));
+  socket.send(awareness(5, { ...ada, view: { x: 600, y: 400, zoom: 1 } }, ADA));
+  await page.waitForFunction(() => {
+    const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
+    return Math.abs(x + w / 2 - 600) < 2;
+  }, null, { timeout: 5_000 });
+  assert.equal(await bar.count(), 1, 'a follow begun outside a presentation ended with one');
+
+  // This device's own connection drops and comes back while Ada stays: the follow is held, its
+  // bar stays, nothing says she left, and it goes on once she is heard again (UC-CNV-05 check 3).
+  const back = new Promise((resolve) => { reopened = resolve; });
+  socket.close();
+  await back;
+  assert.equal(await bar.count(), 1, 'a follow held through one\'s own drop lost its bar');
+  await bar.getByText('You follow Ada').waitFor({ timeout: 5_000 });
+  socket.send(awareness(6, { ...ada, view: { x: 650, y: 400, zoom: 1 } }, ADA));
+  await page.waitForFunction(() => {
+    const [x, , w] = document.querySelector('[role="application"]').getAttribute('viewBox').split(/\s+/).map(Number);
+    return Math.abs(x + w / 2 - 650) < 2;
+  }, null, { timeout: 10_000 });
+  assert.equal(await bar.count(), 1, 'one\'s own drop ended the follow');
+  assert.equal(await page.locator('.toast', { hasText: 'Ada left the whiteboard' }).count(), 0, 'one\'s own drop said that Ada left');
+
+  // She leaves: the follow ends, and the message says she left.
+  socket.send(Buffer.from([...varUint(1), ...varBytes([...varUint(1), ...varUint(ADA), ...varUint(7), ...varBytes([...Buffer.from('null')])])]));
+  await bar.waitFor({ state: 'detached', timeout: 5_000 });
+  await page.locator('.toast', { hasText: 'Ada left the whiteboard, so you no longer follow.' }).waitFor({ timeout: 5_000 });
+  // Said as a status, which a screen reader reads at its next pause.
+  assert.equal(await page.getByRole('status').filter({ hasText: 'Ada left the whiteboard, so you no longer follow.' }).count(), 1);
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: another person\'s restore names the version they brought back, with seconds where two versions share its minute, and History opens the pane (scene live-restore-message)', async (t) => {
+  const browser = await sharedChromium(t);
+  let socket;
+  // A writer, as the server stamps her state: only a writer's restore is said.
+  const ada = { account: '01a0e2e0-0000-7000-8000-0000000000ad', name: 'Ada Lovelace', writes: 2, view: { x: 900, y: 700, zoom: 1 } };
+  // As `GET /whiteboards/{id}/versions` answers: the newest first, two of one minute.
+  const version = (seq, created_at) => ({ seq, title: 'Retro', author_id: ada.account, name: null, before_restore_of: null, element_count: 1, created_at });
+  const versions = [version(4, '2026-12-17T14:40:00Z'), version(3, '2026-12-17T14:32:51Z'), version(2, '2026-12-17T14:32:08Z'), version(1, '2026-12-17T09:00:00Z')];
+  const { page, context, failures } = await onBoard(browser, (ws) => {
+    socket = ws;
+    ws.send(awareness(1, ada, ADA));
+  }, { versions });
+  t.after(() => context.close());
+  await page.waitForFunction(() => (document.querySelector('[data-board-here]')?.textContent ?? '').includes('Ada Lovelace'), null, { timeout: 15_000 });
+  // Ada brings back version 2: her moment is the restore's, the version she names is 2.
+  socket.send(awareness(2, { ...ada, restore: { seq: 1, at: '2026-12-17T14:45:00Z', version: 2 } }, ADA));
+  const told = page.locator('.toast', { hasText: 'Ada brought back the version of' });
+  await told.waitFor({ timeout: 5_000 });
+  const words = (await told.textContent()).trim();
+  assert.match(words, /Ada brought back the version of .*\b\d{1,2}:32:08\b.*; what stood before is kept in the history\./u, `the message does not name the version by its seconds: ${words}`);
+  assert.doesNotMatch(words, /14:45|:45:00/u, `the message names the moment of the restore: ${words}`);
+  await told.getByRole('button', { name: 'History' }).click();
+  await page.getByRole('group', { name: 'History' }).getByRole('radio').first().waitFor({ timeout: 5_000 });
+  // The focus stands on the version named (scene live-restore-message).
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-board-version') === '2', null, { timeout: 5_000 });
   assert.deepEqual(failures, []);
 });

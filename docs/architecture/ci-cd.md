@@ -25,9 +25,9 @@ GitHub-specific; the pipeline may.
 | `ci.yml` | A pull request once it is ready (opened ready, leaving draft, or pushed to while ready); a push to `main`; manual dispatch on a pushed branch (§3.4) | The pull request gates (§3) |
 | `codeql.yml` | A ready pull request, a push to `main`, weekly | Static security analysis of Go, of JavaScript and TypeScript, and of the workflows, one job per language. Not part of `CI required`; a red CodeQL is a finding to fix, not to suppress |
 | `scorecard.yml` | A push to `main`; weekly (Monday, 06:00 UTC) | OpenSSF Scorecard (§12): reads the repository's supply chain, publishes the result the README's badge shows, and uploads it as code scanning alerts. Not part of `CI required` |
-| `after-ci.yml` | A `ci.yml` run ends; every 15 minutes; manual dispatch | A failed run is re-run once; a red `main` opens the issue "CI: main is red" and holds the green pull requests; a green `main` closes it and re-runs the pull requests that waited (§3.5) |
+| `after-ci.yml` | A `ci.yml` run ends; a schedule that asks every 15 minutes, which GitHub starts hours apart (§3.5); manual dispatch | A failed run is re-run once; a red `main` opens the issue "CI: main is red" and holds the green pull requests; a green `main` closes it and re-runs the pull requests that waited (§3.5) |
 | `pr-description-rerun.yml` | A pull request's description or title is edited | If the head commit's latest `ci.yml` run failed, re-runs its description job and `CI required` (§3.1) |
-| `nightly.yml` | Schedule (overnight) | Long runs (§9): `deep` (fuzzing, load, resilience), the `matrix-*` cells, the PITR drill (`make gate-pitr`), the image scan, the action pins; the arm64 cell also runs `make gate-privacy-full` and `make gate-selftest`. A failure files an issue |
+| `nightly.yml` | Schedule (overnight) | Long runs (§9): `deep` (fuzzing, load, resilience), the `matrix-*` cells, the PITR drill (`make gate-pitr`), the image scan, the action pins; the arm64 cell also runs `make gate-privacy-full` and `make gate-selftest`. A failure files an issue; the automation storm only reports (§3.2) |
 | `flow.yml` | Weekly (Monday, 05:00 UTC); manual dispatch | The flow report (§11): `make flowstats` for the last seven days beside the seven before, as a comment on the issue "Flow report"; a measure over its threshold opens a `finding`. It starts no work |
 | `release.yml` | Tag `v*` | The installed apps built without a secret (`apps`: Windows, Linux, Android); after the `production` environment's approval: the gates again, image, SBOM, signature, provenance, the CSAF advisories and the release record, each signed, chart, the apps signed with the project's keys, one checksum file, GitHub release; then the n8n node to npm and the Zapier app, each only when the owner's account secret (`NPM_TOKEN`, `ZAPIER_DEPLOY_KEY`) is set (UC-INT-11) ([deployment.md](./deployment.md) §7, [security.md](./security.md) §14.2, [versioning-release.md](./versioning-release.md) §3, §9) |
 | `deploy.yml` | Push to `main`, manual dispatch | Builds, signs and verifies the per-commit image and runs `helm upgrade` into `integration` ([deployment.md](./deployment.md) §3) |
@@ -66,7 +66,7 @@ Every job of `ci.yml`, in file order. `ci-required` waits for all of the others 
 | `numbers` | `make gate-numbers`: one file per migration and ADR number in the tree; on a pull request and on a manual run, no number the branch adds that another open pull request adds (§3.5) |
 | `pr-description` | `make gate-pr` over the description and the title read from the API; not for Dependabot's pull requests (§3.1) |
 | `node` | Per affected workspace package: the workspace map lint, build, lint, typecheck, test; for the website `make website` first |
-| `engines` | The built web app in Chromium through pinned Playwright ([ADR-0048](../adr/ADR-0048-browser-job-driver.md)), asserting [ADR-0044](../adr/ADR-0044-browser-support-row.md)'s feature table, with Firefox and WebKit best effort by hand (`ENGINES=firefox,webkit`); the suites in three shards by file (`node --test --test-shard`), each on its own runner; the one job that runs a browser. The walks write down every answer they give for `/api/v1`, and `make gate-walks` then holds this shard's answers to `api/openapi.yaml`: an answer the contract does not allow fails unless `test/contract/testdata/walks-baseline.txt` lists it, and `make gate-pr` refuses a line added to that list. The rules for a walk, and the two counts the `node` job holds (fixed waits, suites that cite no use case check), are in [`apps/webapp/e2e/AGENTS.md`](../../apps/webapp/e2e/AGENTS.md) |
+| `engines` | The built web app in Chromium through pinned Playwright ([ADR-0048](../adr/ADR-0048-browser-job-driver.md)), asserting [ADR-0044](../adr/ADR-0044-browser-support-row.md)'s feature table, with Firefox and WebKit best effort by hand (`ENGINES=firefox,webkit`); the suites in three shards by file (`node --test --test-shard`), each on its own runner; the one job that runs a browser. Each test is bound at ten minutes (`--test-timeout=600000`, a little under three times the slowest test of a green run) and a shard ends when its last test does (`--test-force-exit`), so a walk that hangs fails by its name instead of holding the job to its limit; each hook is bound the same, while a `describe`'s own body and a file's top level are not. The walks write down every answer they give for `/api/v1`, and `make gate-walks` then holds this shard's answers to `api/openapi.yaml`: an answer the contract does not allow fails unless `test/contract/testdata/walks-baseline.txt` lists it, and `make gate-pr` refuses a line added to that list. The rules for a walk, and the two counts the `node` job holds (fixed waits, suites that cite no use case check), are in [`apps/webapp/e2e/AGENTS.md`](../../apps/webapp/e2e/AGENTS.md) |
 | `shell` | The installed apps' shell (`apps/webapp/src-tauri/`) on Linux, Windows and Android: the icons generated from the mark and checked, a debug build bundled as `.deb`, NSIS and an x86_64 APK, each with the `walk` feature; on Linux also `cargo-deny` (licences, sources), `rustfmt`, `clippy` and the Rust tests. Then each leg's smoke walk (UC-SYN-07 check 9, `apps/webapp/e2e/webview/smoke.mjs`): sign in, open a hub, create, edit and complete an entry, sign out, against a server built from the commit on the runner's PostgreSQL, through the engine's own WebDriver - WebKitWebDriver, msedgedriver of the webview's major (the runner's, or the webview's exact version from Microsoft's download host with its Authenticode signature checked, `edgedriver.mjs`), the runner's chromedriver with an API 35 emulator. A failure in one engine fails the lane. Behind the `shell` filter: the web app, the packages it is built from, the workspace manifests |
 | `tokens-drift` | `make tokens`; the committed `LabelTokens.go` must not change |
 | `api-client-drift` | `make api-client`, then the workspace built and typechecked against it; nothing generated may be committed |
@@ -110,6 +110,14 @@ load is nightly.**
   interactive request refused, the interactive P95 inside its target, recovery. Percent-level
   questions belong to the release tier of the [load suite](../../test/load/README.md)
   ([observability-reliability.md](./observability-reliability.md) §13.2).
+* The automation storm (`test/load/storm_test.go`) runs nightly in a step of its own in `deep`
+  that reports and does not fail the nightly: its numbers go to the job summary and to `storm/`
+  in the `load-evidence` artifact, apart from the other load tests' error report, and a red storm
+  is a warning on the run. A report that cannot read the evidence does not fail the job. The step
+  stops after 20 minutes; GitHub's workflow syntax does not say whether a step cut by its
+  `timeout-minutes` passes under `continue-on-error`, and no nightly has shown it yet. Load tests
+  belong on the standing integration server, not in CI; the storm reports only until they move
+  there. Every other test of `make gate-load` still fails the job.
 
 ### 3.1 Where a job runs, and where it does not
 
@@ -313,8 +321,12 @@ so what merged meanwhile is first checked by `main`'s own run. Four things keep 
   jobs and the revert, and re-runs `CI required` alone on every green ready pull request so that the
   guard holds it; a green `main` closes the issue and re-runs the failed jobs of every pull request
   that failed only at the guard. GitHub starts no workflow for what its own token caused, a re-run's
-  end included, so the same workflow sweeps every 15 minutes and on dispatch. A write GitHub refuses
-  (a Dependabot run's read-only token, a run already re-running) is a warning.
+  end included, so the same workflow sweeps on a schedule and on dispatch. The schedule asks every
+  15 minutes; GitHub starts it hours apart (the 12 scheduled sweeps up to 2026-12-19 started 2.9 to
+  6.7 hours apart, and the nightly's 02:00 started between 07:05 and 20:55 UTC). So the end of a
+  re-run that GitHub reports to no workflow is picked up hours late; the guard itself does not
+  wait for the sweep, because `main-green.sh` reads `main`'s runs on every pull request. A write
+  GitHub refuses (a Dependabot run's read-only token, a run already re-running) is a warning.
 * **No number twice.** The `numbers` job fails a pull request that adds a migration or ADR number
   another open pull request adds, drafts included, under another file name, and any tree with two
   files of one number. Each run looks after its own push, so of two such pull requests the second
@@ -470,7 +482,12 @@ The `matrix-*` jobs in `nightly.yml` are the evidence behind [support-matrix.md]
 wait on.
 
 A failing nightly job files an issue labelled `finding`: one per job, reopened rather than
-duplicated, closed by the first run that passes. It starts no work by itself.
+duplicated, closed by the first run that passes. It starts no work by itself. A job that did not
+run to its end — GitHub refused its runner or it passed its time limit, and it ended `cancelled`
+inside a run that was not cancelled — is filed like a failure. Only a run on `main` files and
+closes; a dispatch on a branch shows its jobs' results in its own run and files nothing. The
+decision is `scripts/ci/nightly-report.mjs`, held by its test in CI. A red automation storm
+leaves `deep` green (§3.2), so it files nothing.
 
 The image scan targets `ghcr.io/<repo>:latest`, which exists only after a `v*` release; before
 that the scan is skipped with a notice, and `govulncheck` scans the source every night regardless.
@@ -534,7 +551,10 @@ measure, and the weeks after go like this:
 | not measured, or a rule without the earlier value it compares with | any | nothing |
 
 A "does not rise" measure is within its threshold in the week after it rose, at the higher
-value: the rule is about the rise.
+value: the rule is about the rise. A percent "from 10 runs" is reported over fewer runs and holds
+nothing there: one re-run in four runs is 25 percent (the owner's decision of 2026-12-19). Such a
+week counts as not measured, so an open finding of that measure stays open through it and closes
+in the first week of ten runs or more within the threshold; no number of weeks closes it alone.
 
 The badge's row breaches when its level is below the one asked for, and its finding is titled
 "Flow report: OpenSSF Best Practices badge is below its threshold". The badge's project on the
@@ -544,8 +564,8 @@ changes no threshold.
 | Measure | Id | Threshold |
 |---|---|---|
 | Pull request run, last attempt, median wall minutes | `pr_run_median_minutes` | ≤ 20 |
-| Pull request runs failed, percent | `pr_runs_failed_percent` | ≤ 15 |
-| `main` runs needing a second attempt, percent | `main_second_attempt_percent` | ≤ 10 |
+| Pull request runs failed, percent | `pr_runs_failed_percent` | ≤ 15, from 10 runs |
+| `main` runs needing a second attempt, percent | `main_second_attempt_percent` | ≤ 10, from 10 runs |
 | Hours `main` was red | `main_red_hours` | ≤ 2 |
 | `fix` pull requests merged within seven days of a `feat` touching the same package | `fix_after_feat` | does not rise two windows running |
 | Open `finding` issues, and the oldest | `open_findings` | reported |

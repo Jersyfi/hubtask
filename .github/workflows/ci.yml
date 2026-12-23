@@ -982,6 +982,9 @@ jobs:
       # runs before the install and fails fast.
       - if: ${{ matrix.run }}
         run: node build/lint-workspace-map.mjs --selftest && node build/lint-workspace-map.mjs
+      # The nightly reporter's decision (ci-cd.md §9), plain node like the map above.
+      - if: ${{ matrix.run }}
+        run: node --test scripts/ci/nightly-report.test.mjs
       # The same command a contributor runs, so the version of pnpm is pinned in exactly one
       # place - `packageManager` in package.json (ADR-0027).
       - if: ${{ matrix.run }}

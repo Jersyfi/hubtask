@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/presentation/openapi"
 )
 
 // catalogue is the registry as this layer sees it: it records what it was asked to run and
@@ -233,5 +235,50 @@ func TestACollectionAnswersItsLevels(t *testing.T) {
 	}
 	if hub := containerResponse(usecase.Output{"id": "0190a000-0000-7000-8000-000000000002", "type": "HUB", "name": "Hub"}); hub.StateMode != nil || hub.StateModes != nil {
 		t.Fatal("a hub answers a level")
+	}
+}
+
+// The mapping is written by hand, so a member the contract declares and the use case answers can be
+// left out of it without a word - `key_prefix` was, and `viewer`. Each member of the schema is
+// given here and has to reach the client; one without a value here fails until it has one.
+func TestEveryDeclaredMemberOfAContainerReachesTheClient(t *testing.T) {
+	const id, at = "0190a000-0000-7000-8000-000000000001", "2026-12-22T10:00:00Z"
+	when := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	given := usecase.Output{
+		"id": id, "parent_id": id, "type": "HUB", "name": "Hub", "description": "What it is for",
+		"icon": "hub", "color_token": "blue", "handle": "hub", "key_prefix": "HUB", "order_key": "a0",
+		"private": true, "effective_archived": false, "version": 3,
+		"archived_at": when, "deleted_at": when, "created_at": when, "updated_at": when,
+		"policies":   map[string]any{"completion_policy": "MANUAL"},
+		"structure":  map[string]any{},
+		"figure":     map[string]any{},
+		"state_mode": "COLUMNS", "state_modes": map[string]any{"task": "COLUMNS"},
+		"milestone": map[string]any{"reached_at": at},
+		"viewer":    usecase.Output{"role": "OWNER", "modules_on": []string{"KNOWLEDGE"}, "pages_to_review": 2},
+	}
+	encoded, err := json.Marshal(containerResponse(given))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var answered map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &answered); err != nil {
+		t.Fatal(err)
+	}
+
+	schema := reflect.TypeOf(openapi.Container{})
+	for i := range schema.NumField() {
+		name, _, _ := strings.Cut(schema.Field(i).Tag.Get("json"), ",")
+		if name == "clipped_by_levels" || name == "kept_by_lock" {
+			continue // a structure save's alone, mapped by containerStructureResponse
+		}
+		if _, held := given[name]; !held {
+			t.Errorf("no value for %q here: the schema gained it, so give it one", name)
+		}
+		if _, held := answered[name]; !held {
+			t.Errorf("%q does not reach the client", name)
+		}
+	}
+	if got, want := string(answered["viewer"]), `{"modules_on":["KNOWLEDGE"],"pages_to_review":2,"role":"OWNER"}`; got != want {
+		t.Errorf("viewer = %s, want %s", got, want)
 	}
 }

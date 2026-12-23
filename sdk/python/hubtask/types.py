@@ -1385,6 +1385,14 @@ class ErasureCaseRecord(TypedDict, total=False):
 class ErasureReapplyResult(TypedDict, total=False):
     erasures: Required[list[dict[str, Any]]]
 
+class CaseReplaceRequest(TypedDict, total=False):
+    """The data subject cases of this workspace that the rewind took or set back, as the cluster recovered to the end of the WAL archive holds them."""
+    recovery_point: Required[str]
+    cases: Required[list[dict[str, Any]]]
+
+class CaseReplaceResult(TypedDict, total=False):
+    cases: Required[list[dict[str, Any]]]
+
 class PasswordOpeningRequest(TypedDict, total=False):
     hours: int
     requester: Required[str]
@@ -2723,11 +2731,12 @@ class Reference(TypedDict, total=False):
     anchor: str
 
 class ReferenceTarget(TypedDict, total=False):
-    """What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present."""
+    """What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash."""
     kind: Required["ReferenceKind"]
     id: Required[str]
     anchor: Required[str | None]
     available: Required[bool]
+    unavailable_reason: Literal["TRASHED"]
     title: str
     key: str | None
     number: int | None
@@ -3962,6 +3971,7 @@ class Container(TypedDict, total=False):
     clipped_by_levels: list["StructureSettingName"]
     figure: "CollectionFigure"
     milestone: "ContainerMilestone"
+    viewer: dict[str, Any]
 
 class ContainerMilestone(TypedDict, total=False):
     reached_at: Required[str]
@@ -5082,6 +5092,7 @@ class ItemAttachments(TypedDict, total=False):
     """The attachments one entry carries. Returned by attaching and detaching rather than the entry itself, for the reason ItemMembers is: neither touches the entry's own row."""
     item_id: Required[str]
     media_ids: Required[list[str]]
+    placed_media_id: str | None
 
 class WorkItem(TypedDict, total=False):
     id: Required[str]
@@ -5226,7 +5237,7 @@ class MoveResult(TypedDict, total=False):
 
 class DroppedReference(TypedDict, total=False):
     item_id: str
-    kind: Required[Literal["LABEL", "BUCKET", "MEMBER", "ASSIGNEE", "ATTACHMENT", "CUSTOM_FIELD", "NOTES", "DUE_DATE"]]
+    kind: Required[Literal["LABEL", "BUCKET", "MEMBER", "ASSIGNEE", "ATTACHMENT", "COVER", "CUSTOM_FIELD", "NOTES", "DUE_DATE"]]
     id: Required[str]
     code: Required[str]
 
@@ -5542,7 +5553,7 @@ class ReminderUpdate(TypedDict, total=False):
 
 DataSubjectRequestKind = Literal["ACCESS", "ERASURE", "PORTABILITY", "RESTRICTION", "OBJECTION", "RECTIFICATION"]
 
-DataSubjectRequestStatus = Literal["RECEIVED", "IN_PROGRESS", "COMPLETED", "REJECTED"]
+DataSubjectRequestStatus = Literal["RECEIVED", "IN_PROGRESS", "BLOCKED", "COMPLETED", "REJECTED"]
 
 DataSubjectRequestScope = Literal["TENANT", "INSTALLATION"]
 
@@ -5566,6 +5577,7 @@ class DataSubjectRequest(TypedDict, total=False):
     completed_at: str | None
     handled_by: str | None
     rejection_reason: str | None
+    refusal: dict[str, Any] | None
     result_archive: str | None
     result_target_id: str | None
     notes: str | None
@@ -6079,7 +6091,7 @@ class SyncPullResponse(TypedDict, total=False):
 
 class SyncMutation(TypedDict, total=False):
     op_id: Required[str]
-    kind: Required[Literal["ITEM_CREATE", "ITEM_PATCH", "ITEM_DELETE", "SET_ADD", "SET_REMOVE", "MOVE", "COMMENT_ADD", "REMINDER_CREATE", "REMINDER_PATCH", "REMINDER_DELETE", "RECURRENCE_CREATE", "RECURRENCE_PATCH", "RECURRENCE_DELETE", "TEMPLATE_APPLY", "CONTAINER_CREATE", "CONTAINER_PATCH", "CONTAINER_DELETE", "LABEL_CREATE", "LABEL_PATCH", "LABEL_DELETE", "BUCKET_CREATE", "BUCKET_PATCH", "BUCKET_DELETE", "ENTITY_UPSERT", "ENTITY_PATCH", "ENTITY_DELETE"]]
+    kind: Required[Literal["ITEM_CREATE", "ITEM_PATCH", "ITEM_DELETE", "SET_ADD", "SET_REMOVE", "MOVE", "COMMENT_ADD", "REMINDER_CREATE", "REMINDER_PATCH", "REMINDER_DELETE", "RECURRENCE_CREATE", "RECURRENCE_PATCH", "RECURRENCE_DELETE", "TEMPLATE_APPLY", "CONTAINER_CREATE", "CONTAINER_PATCH", "CONTAINER_DELETE", "LABEL_CREATE", "LABEL_PATCH", "LABEL_DELETE", "BUCKET_CREATE", "BUCKET_PATCH", "BUCKET_DELETE", "ENTITY_UPSERT", "ENTITY_PATCH", "ENTITY_DELETE", "PAGE_MOVE", "WHITEBOARD_MOVE", "CONTAINER_REORDER"]]
     item_id: str
     entity: Literal["entry_type", "link_type", "entry_link", "workflow", "custom_role", "time_timer", "time_record"] | None
     entity_key: str | None
@@ -6103,6 +6115,7 @@ class SyncMutationResult(TypedDict, total=False):
     result: Required[Literal["APPLIED", "MERGED", "REJECTED", "CONFLICT"]]
     entity_id: str | None
     server_state: dict[str, Any] | None
+    placed_element: str | None
     conflict: dict[str, Any] | None
     error: dict[str, Any] | None
 
@@ -6412,6 +6425,7 @@ class PageChange(TypedDict, total=False):
     content_language: str
     archived: bool
     cover: "PageCover" | Any
+    live_generation: int
 
 class PageCover(TypedDict, total=False):
     """A page's cover: one of the gradients or gallery pictures the clients draw by their key, or an image of the media context by its id. A key a client does not know draws as no cover there."""
@@ -6720,6 +6734,7 @@ class PageBacklinkList(TypedDict, total=False):
 
 class PageMediaAttachment(TypedDict, total=False):
     media_id: Required[str]
+    placed_media_id: str
 
 class WhiteboardComment(TypedDict, total=False):
     id: Required[str]
@@ -7742,20 +7757,28 @@ class WhiteboardChange(TypedDict, total=False):
     background_color: Literal["DEFAULT", "AMBER", "BLUE", "GREEN", "VIOLET"]
     elements: list["WhiteboardElement"]
     scene_version: int
+    live_generation: int
 
 class WhiteboardVersion(TypedDict, total=False):
     seq: Required[int]
     title: Required[str]
     author_id: Required[str | None]
     name: Required[str | None]
+    before_restore_of: int | None
     element_count: Required[int]
     created_at: Required[str]
+
+class WhiteboardVersionName(TypedDict, total=False):
+    """A version's name, and the mark of a version kept before a restore. Without the mark, an absent name takes the name away, as before the mark existed."""
+    name: str
+    before_restore_of: int
 
 class WhiteboardVersionRead(TypedDict, total=False):
     seq: Required[int]
     title: Required[str]
     author_id: Required[str | None]
     name: Required[str | None]
+    before_restore_of: int | None
     element_count: Required[int]
     created_at: Required[str]
     elements: Required[list["WhiteboardElement"]]

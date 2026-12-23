@@ -11,21 +11,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const advanceRealtimeHead = `-- name: AdvanceRealtimeHead :one
+const advanceHeldRealtimeHead = `-- name: AdvanceHeldRealtimeHead :one
+
 UPDATE realtime_document SET head_seq = head_seq + 1, updated_at = $1
 WHERE tenant_id = current_tenant_id() AND kind = $2 AND document_id = $3
+  AND generation = $4 AND NOT seed_owed
 RETURNING head_seq
 `
 
-type AdvanceRealtimeHeadParams struct {
+type AdvanceHeldRealtimeHeadParams struct {
 	At         pgtype.Timestamptz
 	Kind       string
 	DocumentID pgtype.UUID
+	Held       int64
 }
 
-// Takes the next place; the row lock orders two writers of one document.
-func (q *Queries) AdvanceRealtimeHead(ctx context.Context, arg AdvanceRealtimeHeadParams) (int64, error) {
-	row := q.db.QueryRow(ctx, advanceRealtimeHead, arg.At, arg.Kind, arg.DocumentID)
+// Live documents (migration 0237, F-8). The tenant is the transaction's in every statement
+// (ADR-0010).
+// Takes the next place; the row lock orders two writers of one document. No row is a generation
+// that is not the document's, or one that still owes its seed.
+func (q *Queries) AdvanceHeldRealtimeHead(ctx context.Context, arg AdvanceHeldRealtimeHeadParams) (int64, error) {
+	row := q.db.QueryRow(ctx, advanceHeldRealtimeHead,
+		arg.At,
+		arg.Kind,
+		arg.DocumentID,
+		arg.Held,
+	)
 	var head_seq int64
 	err := row.Scan(&head_seq)
 	return head_seq, err
@@ -34,6 +45,7 @@ func (q *Queries) AdvanceRealtimeHead(ctx context.Context, arg AdvanceRealtimeHe
 const advanceRealtimeSnapshot = `-- name: AdvanceRealtimeSnapshot :execrows
 UPDATE realtime_document SET snapshot_seq = $1, updated_at = $2
 WHERE tenant_id = current_tenant_id() AND kind = $3 AND document_id = $4
+  AND generation = $5 AND base_seq < $1
   AND snapshot_seq < $1 AND head_seq >= $1
 `
 
@@ -42,16 +54,18 @@ type AdvanceRealtimeSnapshotParams struct {
 	At         pgtype.Timestamptz
 	Kind       string
 	DocumentID pgtype.UUID
+	Held       int64
 }
 
-// Moves the head's snapshot mark forward only; zero rows is a snapshot at or past this one stored
-// meanwhile.
+// Moves the head's snapshot mark forward only, within the generation the snapshot was made under;
+// zero rows is a snapshot at or past this one stored meanwhile, or a generation that moved.
 func (q *Queries) AdvanceRealtimeSnapshot(ctx context.Context, arg AdvanceRealtimeSnapshotParams) (int64, error) {
 	result, err := q.db.Exec(ctx, advanceRealtimeSnapshot,
 		arg.UpToSeq,
 		arg.At,
 		arg.Kind,
 		arg.DocumentID,
+		arg.Held,
 	)
 	if err != nil {
 		return 0, err
@@ -83,9 +97,13 @@ const countExpiredRealtimeUpdates = `-- name: CountExpiredRealtimeUpdates :one
 SELECT count(*)::int FROM (
   SELECT 1 FROM realtime_update u
   JOIN (
-    SELECT s.kind, s.document_id, max(s.up_to_seq) AS up_to_seq FROM realtime_snapshot s
-    WHERE s.tenant_id = current_tenant_id() AND s.created_at < $1
-    GROUP BY s.kind, s.document_id
+    SELECT c.kind, c.document_id, max(c.up_to)::bigint AS up_to_seq FROM (
+      SELECT s.kind, s.document_id, s.up_to_seq AS up_to FROM realtime_snapshot s
+      WHERE s.tenant_id = current_tenant_id() AND s.created_at < $1
+      UNION ALL
+      SELECT d.kind, d.document_id, d.base_seq FROM realtime_document d
+      WHERE d.tenant_id = current_tenant_id() AND d.based_at < $1
+    ) c GROUP BY c.kind, c.document_id
   ) covered ON u.kind = covered.kind AND u.document_id = covered.document_id AND u.seq <= covered.up_to_seq
   WHERE u.tenant_id = current_tenant_id()
   LIMIT $2
@@ -97,8 +115,9 @@ type CountExpiredRealtimeUpdatesParams struct {
 	Ceiling int32
 }
 
-// What retention may remove: the updates a snapshot older than the cutoff covers, counted up to a
-// ceiling (migration 0361: compacted by range, never marked).
+// What retention may remove: the updates a snapshot older than the cutoff covers, and those of the
+// generations a reset ended before it, counted up to a ceiling (migration 0361: compacted by range,
+// never marked).
 func (q *Queries) CountExpiredRealtimeUpdates(ctx context.Context, arg CountExpiredRealtimeUpdatesParams) (int32, error) {
 	row := q.db.QueryRow(ctx, countExpiredRealtimeUpdates, arg.Cutoff, arg.Ceiling)
 	var column_1 int32
@@ -132,9 +151,13 @@ DELETE FROM realtime_update u
 WHERE u.tenant_id = current_tenant_id() AND (u.kind, u.document_id, u.seq) IN (
   SELECT e.kind, e.document_id, e.seq FROM realtime_update e
   JOIN (
-    SELECT s.kind, s.document_id, max(s.up_to_seq) AS up_to_seq FROM realtime_snapshot s
-    WHERE s.tenant_id = current_tenant_id() AND s.created_at < $1
-    GROUP BY s.kind, s.document_id
+    SELECT c.kind, c.document_id, max(c.up_to)::bigint AS up_to_seq FROM (
+      SELECT s.kind, s.document_id, s.up_to_seq AS up_to FROM realtime_snapshot s
+      WHERE s.tenant_id = current_tenant_id() AND s.created_at < $1
+      UNION ALL
+      SELECT d.kind, d.document_id, d.base_seq FROM realtime_document d
+      WHERE d.tenant_id = current_tenant_id() AND d.based_at < $1
+    ) c GROUP BY c.kind, c.document_id
   ) covered ON e.kind = covered.kind AND e.document_id = covered.document_id AND e.seq <= covered.up_to_seq
   WHERE e.tenant_id = current_tenant_id()
   LIMIT $2)
@@ -166,6 +189,41 @@ type EraseRealtimeDocumentParams struct {
 // The log and the snapshots go with the head (ON DELETE CASCADE).
 func (q *Queries) EraseRealtimeDocument(ctx context.Context, arg EraseRealtimeDocumentParams) error {
 	_, err := q.db.Exec(ctx, eraseRealtimeDocument, arg.Kind, arg.DocumentID)
+	return err
+}
+
+const eraseRealtimeSnapshots = `-- name: EraseRealtimeSnapshots :exec
+DELETE FROM realtime_snapshot
+WHERE tenant_id = current_tenant_id() AND kind = $1 AND document_id = $2
+  AND up_to_seq <= $3
+`
+
+type EraseRealtimeSnapshotsParams struct {
+	Kind       string
+	DocumentID pgtype.UUID
+	Base       int64
+}
+
+func (q *Queries) EraseRealtimeSnapshots(ctx context.Context, arg EraseRealtimeSnapshotsParams) error {
+	_, err := q.db.Exec(ctx, eraseRealtimeSnapshots, arg.Kind, arg.DocumentID, arg.Base)
+	return err
+}
+
+const eraseRealtimeUpdates = `-- name: EraseRealtimeUpdates :exec
+DELETE FROM realtime_update
+WHERE tenant_id = current_tenant_id() AND kind = $1 AND document_id = $2
+  AND seq <= $3
+`
+
+type EraseRealtimeUpdatesParams struct {
+	Kind       string
+	DocumentID pgtype.UUID
+	Base       int64
+}
+
+// The log of the generations before the base, where an erasure may leave nothing for retention.
+func (q *Queries) EraseRealtimeUpdates(ctx context.Context, arg EraseRealtimeUpdatesParams) error {
+	_, err := q.db.Exec(ctx, eraseRealtimeUpdates, arg.Kind, arg.DocumentID, arg.Base)
 	return err
 }
 
@@ -224,6 +282,7 @@ func (q *Queries) InsertRealtimeUpdate(ctx context.Context, arg InsertRealtimeUp
 const latestRealtimeSnapshot = `-- name: LatestRealtimeSnapshot :one
 SELECT up_to_seq, state, created_at FROM realtime_snapshot
 WHERE tenant_id = current_tenant_id() AND kind = $1 AND document_id = $2
+  AND up_to_seq > $3
 ORDER BY up_to_seq DESC
 LIMIT 1
 `
@@ -231,6 +290,7 @@ LIMIT 1
 type LatestRealtimeSnapshotParams struct {
 	Kind       string
 	DocumentID pgtype.UUID
+	Base       int64
 }
 
 type LatestRealtimeSnapshotRow struct {
@@ -239,11 +299,39 @@ type LatestRealtimeSnapshotRow struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+// Of the generation: a snapshot at or below the base is an earlier one's.
 func (q *Queries) LatestRealtimeSnapshot(ctx context.Context, arg LatestRealtimeSnapshotParams) (LatestRealtimeSnapshotRow, error) {
-	row := q.db.QueryRow(ctx, latestRealtimeSnapshot, arg.Kind, arg.DocumentID)
+	row := q.db.QueryRow(ctx, latestRealtimeSnapshot, arg.Kind, arg.DocumentID, arg.Base)
 	var i LatestRealtimeSnapshotRow
 	err := row.Scan(&i.UpToSeq, &i.State, &i.CreatedAt)
 	return i, err
+}
+
+const materializeRealtimeDocument = `-- name: MaterializeRealtimeDocument :exec
+INSERT INTO realtime_document (tenant_id, kind, document_id, generation, seed_owed, created_at, updated_at)
+VALUES (current_tenant_id(), $1, $2, $3, $4,
+  $5, $5)
+ON CONFLICT (tenant_id, kind, document_id) DO NOTHING
+`
+
+type MaterializeRealtimeDocumentParams struct {
+	Kind       string
+	DocumentID pgtype.UUID
+	Generation int64
+	Owed       bool
+	At         pgtype.Timestamptz
+}
+
+// The head of a document at a drawn generation, before its first update (migration 0489).
+func (q *Queries) MaterializeRealtimeDocument(ctx context.Context, arg MaterializeRealtimeDocumentParams) error {
+	_, err := q.db.Exec(ctx, materializeRealtimeDocument,
+		arg.Kind,
+		arg.DocumentID,
+		arg.Generation,
+		arg.Owed,
+		arg.At,
+	)
+	return err
 }
 
 const notifyAwareness = `-- name: NotifyAwareness :exec
@@ -258,29 +346,8 @@ func (q *Queries) NotifyAwareness(ctx context.Context, payload string) error {
 	return err
 }
 
-const openRealtimeDocument = `-- name: OpenRealtimeDocument :exec
-
-INSERT INTO realtime_document (tenant_id, kind, document_id, created_at, updated_at)
-VALUES (current_tenant_id(), $1, $2, $3, $3)
-ON CONFLICT (tenant_id, kind, document_id) DO NOTHING
-`
-
-type OpenRealtimeDocumentParams struct {
-	Kind       string
-	DocumentID pgtype.UUID
-	At         pgtype.Timestamptz
-}
-
-// Live documents (migration 0237, F-8). The tenant is the transaction's in every statement
-// (ADR-0010).
-// The head of a document, created on its first update.
-func (q *Queries) OpenRealtimeDocument(ctx context.Context, arg OpenRealtimeDocumentParams) error {
-	_, err := q.db.Exec(ctx, openRealtimeDocument, arg.Kind, arg.DocumentID, arg.At)
-	return err
-}
-
 const realtimeHead = `-- name: RealtimeHead :one
-SELECT head_seq, snapshot_seq FROM realtime_document
+SELECT head_seq, snapshot_seq, generation, base_seq, seed_owed, generation_cause FROM realtime_document
 WHERE tenant_id = current_tenant_id() AND kind = $1 AND document_id = $2
 `
 
@@ -290,14 +357,25 @@ type RealtimeHeadParams struct {
 }
 
 type RealtimeHeadRow struct {
-	HeadSeq     int64
-	SnapshotSeq int64
+	HeadSeq         int64
+	SnapshotSeq     int64
+	Generation      int64
+	BaseSeq         int64
+	SeedOwed        bool
+	GenerationCause *string
 }
 
 func (q *Queries) RealtimeHead(ctx context.Context, arg RealtimeHeadParams) (RealtimeHeadRow, error) {
 	row := q.db.QueryRow(ctx, realtimeHead, arg.Kind, arg.DocumentID)
 	var i RealtimeHeadRow
-	err := row.Scan(&i.HeadSeq, &i.SnapshotSeq)
+	err := row.Scan(
+		&i.HeadSeq,
+		&i.SnapshotSeq,
+		&i.Generation,
+		&i.BaseSeq,
+		&i.SeedOwed,
+		&i.GenerationCause,
+	)
 	return i, err
 }
 
@@ -351,6 +429,74 @@ func (q *Queries) RealtimeUpdatesSince(ctx context.Context, arg RealtimeUpdatesS
 		return nil, err
 	}
 	return items, nil
+}
+
+const resetRealtimeDocument = `-- name: ResetRealtimeDocument :one
+INSERT INTO realtime_document (tenant_id, kind, document_id, generation, seed_owed, based_at, generation_cause,
+  created_at, updated_at)
+VALUES (current_tenant_id(), $1, $2, $3, $4,
+  $5, $6::text, $5, $5)
+ON CONFLICT (tenant_id, kind, document_id) DO UPDATE SET
+  generation = EXCLUDED.generation, base_seq = realtime_document.head_seq, seed_owed = EXCLUDED.seed_owed,
+  based_at = CASE WHEN realtime_document.head_seq = realtime_document.base_seq
+    THEN COALESCE(realtime_document.based_at, EXCLUDED.based_at) ELSE EXCLUDED.based_at END,
+  generation_cause = EXCLUDED.generation_cause, updated_at = EXCLUDED.updated_at
+WHERE realtime_document.generation <> EXCLUDED.generation
+RETURNING base_seq
+`
+
+type ResetRealtimeDocumentParams struct {
+	Kind       string
+	DocumentID pgtype.UUID
+	Generation int64
+	Owed       bool
+	At         pgtype.Timestamptz
+	Cause      string
+}
+
+// Starts a new generation after everything the log holds; no row is the generation drawn being the
+// one held. A generation nothing was written in ends without history of its own, and the rows before
+// it keep the date retention counts from.
+func (q *Queries) ResetRealtimeDocument(ctx context.Context, arg ResetRealtimeDocumentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, resetRealtimeDocument,
+		arg.Kind,
+		arg.DocumentID,
+		arg.Generation,
+		arg.Owed,
+		arg.At,
+		arg.Cause,
+	)
+	var base_seq int64
+	err := row.Scan(&base_seq)
+	return base_seq, err
+}
+
+const seedRealtimeDocument = `-- name: SeedRealtimeDocument :one
+UPDATE realtime_document SET head_seq = head_seq + 1, snapshot_seq = head_seq + 1, seed_owed = false,
+  updated_at = $1
+WHERE tenant_id = current_tenant_id() AND kind = $2 AND document_id = $3
+  AND generation = $4 AND seed_owed AND head_seq = base_seq
+RETURNING head_seq
+`
+
+type SeedRealtimeDocumentParams struct {
+	At         pgtype.Timestamptz
+	Kind       string
+	DocumentID pgtype.UUID
+	Held       int64
+}
+
+// Takes the generation's first place for its seed, once: a second seed finds none owed.
+func (q *Queries) SeedRealtimeDocument(ctx context.Context, arg SeedRealtimeDocumentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, seedRealtimeDocument,
+		arg.At,
+		arg.Kind,
+		arg.DocumentID,
+		arg.Held,
+	)
+	var head_seq int64
+	err := row.Scan(&head_seq)
+	return head_seq, err
 }
 
 const supersedeRealtimeSnapshots = `-- name: SupersedeRealtimeSnapshots :exec

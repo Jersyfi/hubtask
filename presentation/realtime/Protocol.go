@@ -23,6 +23,22 @@ const (
 	messageCompact = 100
 	// messageCompactionDue asks a writer for a snapshot: the head the snapshot may cover.
 	messageCompactionDue = 101
+	// messageHandedOut ends the hand-out: the last place handed out.
+	messageHandedOut = 102
+	// messageGeneration comes first where generations are kept: the document's generation, flags,
+	// and the text a writer is asked to seed it from.
+	messageGeneration = 103
+	// messageSeed is a writer's seed of the generation; messageSeeded tells it that it was stored.
+	messageSeed   = 104
+	messageSeeded = 105
+	// messageSeedTooLarge is the size of a seed its writer did not send.
+	messageSeedTooLarge = 106
+)
+
+// The flags of messageGeneration.
+const (
+	flagSeedOwed = 1 << iota
+	flagSeedText
 )
 
 // The sync message's own types.
@@ -34,7 +50,8 @@ const (
 
 var errMalformed = errors.New("realtime: malformed message")
 
-// Message is one decoded message.
+// Message is one decoded message. Seq is the integer a type carries before its payload or alone: a
+// snapshot's place, the size of a seed too large.
 type Message struct {
 	Type    uint64
 	Sync    uint64
@@ -59,7 +76,10 @@ func Decode(raw []byte) (Message, error) {
 		if message.Seq, rest, err = readUvarint(rest); err != nil {
 			return Message{}, err
 		}
-	case messageAwareness:
+	case messageSeedTooLarge:
+		message.Seq, _, err = readUvarint(rest)
+		return message, err
+	case messageAwareness, messageSeed:
 	default:
 		// A type this server does not speak: answered by ignoring it.
 		return message, nil
@@ -89,6 +109,32 @@ func SyncUpdate(update []byte) []byte {
 func Awareness(payload []byte) []byte {
 	return appendBytes(appendUvarint(nil, messageAwareness), payload)
 }
+
+// HandedOut ends a connection's hand-out - the snapshot, the log and the catch-up - naming the last
+// place handed out. A reader is asked for no state vector, so this is the only end it sees.
+func HandedOut(last int64) []byte {
+	return appendUvarint(appendUvarint(nil, messageHandedOut), uint64(last)) //nolint:gosec // a place is never negative
+}
+
+// Generation is a connection's first message where generations are kept. A writer asked for the seed
+// is handed the text to make it from, which may be empty; anybody else learns only that it is owed.
+func Generation(generation int64, owed, asked bool, text string) []byte {
+	var flags uint64
+	if owed {
+		flags |= flagSeedOwed
+	}
+	if asked {
+		flags |= flagSeedText
+	}
+	out := appendUvarint(appendUvarint(appendUvarint(nil, messageGeneration), uint64(generation)), flags) //nolint:gosec // a generation is never negative
+	if asked {
+		out = appendBytes(out, []byte(text))
+	}
+	return out
+}
+
+// Seeded tells a writer that its seed was stored.
+func Seeded() []byte { return appendUvarint(nil, messageSeeded) }
 
 // CompactionDue asks a writer for a snapshot up to the head.
 func CompactionDue(head int64) []byte {

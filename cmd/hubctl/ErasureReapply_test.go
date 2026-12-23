@@ -6,9 +6,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -140,5 +142,115 @@ func TestReapplyingErasuresRefusesAnIncompleteCommand(t *testing.T) {
 				t.Errorf("exit %d, want %d", code, exitUsage)
 			}
 		})
+	}
+}
+
+// One proof per batch, as for the cases (C-48): the server spends a proof on the one request it is
+// presented to; fewer proofs than batches send nothing.
+func TestReapplyingErasuresSpendsOneProofPerBatch(t *testing.T) {
+	records := make([]string, reapplyBatch+1)
+	for i := range records {
+		records[i] = fmt.Sprintf(`{"id":"0192f000-0000-7000-8000-%012d","erasure_mode":"ANONYMIZE",`+
+			`"subject_account_id":"%s","received_at":"2026-08-17T08:00:00Z",`+
+			`"due_at":"2026-09-16T08:00:00Z","completed_at":"2026-08-18T09:00:00Z"}`, i, itemID)
+	}
+	path := filepath.Join(t.TempDir(), "erasures.json")
+	if err := os.WriteFile(path, []byte("["+strings.Join(records, ",")+"]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var proofs []string
+	stub := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		proofs = append(proofs, r.Header.Get(stepUpHeader))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"erasures":[]}`))
+	})
+	args := []string{"admin", "tenant", "reapply-erasures", replaceTenantID,
+		"--recovery-point", "2026-08-16T00:00:00Z", "--from", path}
+
+	if code, _, _ := invokeAgainst(t, stub, withProof(stub), "", args...); code == exitOK || len(proofs) != 0 {
+		t.Fatalf("one proof for two batches: exit %d after %d requests", code, len(proofs))
+	}
+	env := signedIn(stub)
+	env[envStepUp] = "hbt_" + "sup_first hbt_" + "sup_second"
+	if code, _, errOut := invokeAgainst(t, stub, env, "", args...); code != exitOK {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	if want := []string{"hbt_" + "sup_first", "hbt_" + "sup_second"}; !slices.Equal(proofs, want) {
+		t.Errorf("the batches carried %q", proofs)
+	}
+}
+
+// A batch the server refuses ends the run with the batch named and the answers before it printed.
+func TestReapplyingErasuresNamesTheBatchThatFailed(t *testing.T) {
+	records := make([]string, reapplyBatch+1)
+	for i := range records {
+		records[i] = fmt.Sprintf(`{"id":"0192f000-0000-7000-8000-%012d","erasure_mode":"ANONYMIZE",`+
+			`"subject_account_id":"%s","received_at":"2026-08-17T08:00:00Z",`+
+			`"due_at":"2026-09-16T08:00:00Z","completed_at":"2026-08-18T09:00:00Z"}`, i, itemID)
+	}
+	path := filepath.Join(t.TempDir(), "erasures.json")
+	if err := os.WriteFile(path, []byte("["+strings.Join(records, ",")+"]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sent := 0
+	stub := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		sent++
+		w.Header().Set("Content-Type", "application/json")
+		if sent > 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"code":"unavailable","status":503}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"erasures":[{"id":"0192f000-0000-7000-8000-00000000aaa1",` +
+			`"outcome":"REAPPLIED","kept":false}]}`))
+	})
+	env := signedIn(stub)
+	env[envStepUp] = "hbt_" + "sup_first hbt_" + "sup_second"
+
+	code, out, errOut := invokeAgainst(t, stub, env, "", "admin", "tenant", "reapply-erasures",
+		replaceTenantID, "--recovery-point", "2026-08-16T00:00:00Z", "--from", path)
+	if code == exitOK {
+		t.Fatalf("exit %d after a refused batch", code)
+	}
+	if !strings.Contains(errOut, "batch 2 of 2") || !strings.Contains(errOut, "1 went through") {
+		t.Errorf("the error reads %q", errOut)
+	}
+	if !strings.Contains(out, "0192f000-0000-7000-8000-00000000aaa1") {
+		t.Errorf("the first batch's answers were not printed: %q", out)
+	}
+}
+
+// A batch that fails still names the cases set aside: the operator learns of them now, not only
+// after a second run (backup-restore.md §8.5).
+func TestReapplyingErasuresNamesTheCasesSetAsideWhenABatchFails(t *testing.T) {
+	completed := time.Date(2026, 8, 18, 9, 0, 0, 0, time.UTC)
+	recoveredErasures = func(context.Context, string, shared.ID, time.Time, time.Duration) ([]postgres.RecoveredErasure, error) {
+		return []postgres.RecoveredErasure{
+			{Case: domain.Request{
+				ID: erasureCaseID, ErasureMode: domain.ModeFullDelete, SubjectAccountID: itemID,
+				ReceivedAt: completed.Add(-time.Hour), DueAt: completed.Add(720 * time.Hour), CompletedAt: completed,
+			}},
+			{Case: domain.Request{ID: unnamedCaseID, ErasureMode: domain.ModeFullDelete, CompletedAt: completed},
+				Unresolved: postgres.SubjectAmbiguous},
+		}, nil
+	}
+	t.Cleanup(func() { recoveredErasures = postgres.ReadRecoveredErasures })
+	stub := serve(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"code":"unavailable","status":503}`))
+	})
+
+	code, out, errOut := invokeAgainst(t, stub, withProof(stub), "",
+		"admin", "tenant", "reapply-erasures", replaceTenantID,
+		"--recovery-point", "2026-08-16T00:00:00Z", "--from-cluster", "postgres://recovered/hubtask")
+	if code == exitOK {
+		t.Fatalf("exit %d after a refused batch", code)
+	}
+	if !strings.Contains(out, unnamedCaseID) || !strings.Contains(out, postgres.SubjectAmbiguous) {
+		t.Errorf("the case set aside was not printed: %q", out)
+	}
+	if !strings.Contains(errOut, unnamedCaseID) {
+		t.Errorf("the case set aside was not named: %q", errOut)
 	}
 }

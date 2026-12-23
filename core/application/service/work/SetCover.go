@@ -38,6 +38,11 @@ const (
 	ItemCoverClearedAction audit.Action = "item.cover_cleared"
 )
 
+// FileReading is the media module's read question of a file a person names for a place.
+type FileReading interface {
+	Reads(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) error
+}
+
 // MediaReferences is the slice of the media record store this package needs: read one object, and
 // move its reference counter.
 //
@@ -63,8 +68,11 @@ type CoverWriter struct {
 	Profiles   metarepo.CapabilityProfiles
 	// Gate is what the entry's collection offers it: the refusal before a write of what it
 	// hides, and the mark on the answer (domain-model.md §2).
-	Gate       EntryGate
-	Media      MediaReferences
+	Gate  EntryGate
+	Media MediaReferences
+	// Reading asks the placing's read question of an image: the setter uploaded it or reads it at
+	// a place that holds it (media.Placing.Reads); nil asks none.
+	Reading    FileReading
 	Authorizer Authorizer
 	Events     outbox.Events
 	Changes    changelog.ChangeLog
@@ -202,7 +210,7 @@ func (w CoverWriter) change(
 			return err
 		}
 
-		wanted, err := w.wanted(ctx, item, cmd, want, now)
+		wanted, err := w.wanted(ctx, actor, item, cmd, want, now)
 		if err != nil {
 			return err
 		}
@@ -247,7 +255,7 @@ func (w CoverWriter) setWithin(
 	if err := item.EnsureCoverable(profile); err != nil {
 		return domain.WorkItem{}, atField(err, "/cover")
 	}
-	wanted, err := w.wanted(ctx, item, cmd, covering, now)
+	wanted, err := w.wanted(ctx, actor, item, cmd, covering, now)
 	if err != nil {
 		return domain.WorkItem{}, atField(err, "/cover")
 	}
@@ -259,7 +267,8 @@ func (w CoverWriter) setWithin(
 // wanted builds the state the caller asked for, and refuses an image the media context will not
 // stand behind.
 func (w CoverWriter) wanted(
-	ctx context.Context, item domain.WorkItem, cmd CoverCommand, want coverDirection, now time.Time,
+	ctx context.Context, actor appshared.ActorContext, item domain.WorkItem, cmd CoverCommand,
+	want coverDirection, now time.Time,
 ) (domain.WorkItem, error) {
 	if want == uncovering {
 		return item.Uncovered(now), nil
@@ -270,6 +279,13 @@ func (w CoverWriter) wanted(
 		return domain.WorkItem{}, err
 	}
 	if cover.Kind == domain.CoverImage {
+		// The read question first: an image the setter may not read is not found, whatever its
+		// state, and an entry's cover would let them read it and keep it from an erasure's sweep.
+		if w.Reading != nil {
+			if err := w.Reading.Reads(ctx, actor, cover.MediaID); err != nil {
+				return domain.WorkItem{}, mediaOrNotFound(err, cover.MediaID)
+			}
+		}
 		if err := w.ensureImageUsable(ctx, cover.MediaID); err != nil {
 			return domain.WorkItem{}, err
 		}
@@ -279,15 +295,15 @@ func (w CoverWriter) wanted(
 
 // ensureImageUsable refuses a media object that may not stand behind a cover.
 //
-// The judgement is the media domain's rather than this one's: READY, staged as a cover, and not on
-// its way out (media.Object.Attachable). What this adds is the tenant, which is not a question at
+// The judgement is the media domain's rather than this one's: staged as a cover, not on its way
+// out, and a picture (media.Object.Cover). What this adds is the tenant, which is not a question at
 // all - row level security answers it by not returning another tenant's row (ADR-0010).
 func (w CoverWriter) ensureImageUsable(ctx context.Context, mediaID shared.ID) error {
 	object, err := w.Media.Find(ctx, mediaID)
 	if err != nil {
 		return mediaOrNotFound(err, mediaID)
 	}
-	return object.Attachable(media.UsageCover)
+	return object.Cover()
 }
 
 // mediaOrNotFound turns a missing media record into the words a client can act on. One spelling for

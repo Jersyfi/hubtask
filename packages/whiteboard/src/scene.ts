@@ -215,6 +215,11 @@ type Stored = Y.Map<unknown>;
 
 /** The origin of a seed's change: not the person's, so not theirs to undo. */
 const SEEDED = Symbol('seeded');
+
+/** Whether a live change is a seed's: not the person's to keep or count (`LiveDocument`, `unkept`). */
+export function isSeed(origin: unknown): boolean {
+  return origin === SEEDED;
+}
 /** The origin of a table settled after another writer's change (`Board.settleTable`): nobody's to undo. */
 const SETTLED = Symbol('settled');
 /** The origin of a maker named after the putting (`Board.claim`): nobody's to undo. */

@@ -731,20 +731,19 @@ test('a refused reload keeps the data on screen until the answer', async () => {
 });
 
 test('a failure other than the limiter\'s reaches the screen in the same turn', async () => {
-  // A listener that throws on its data fails the read; nothing waits before that is published.
-  const transport = new FakeTransport().answer('/accounts/me', { id: 'a1' });
+  // Nothing waits before a refusal the server answered is published, as the limiter's wait does.
+  const transport = new FakeTransport().fail('/accounts/me', new TransportError('problem', { status: 404, code: 'not_found' }));
   const engine = new SyncEngine({ transport });
   const seen: string[] = [];
   let soon: string[] | undefined;
   engine.subscribe(ME, (state) => {
     seen.push(state.status);
-    if (state.status !== 'ready') return;
-    queueMicrotask(() => void (soon = [...seen]));
-    throw new Error('the screen fails on its data');
+    // The next timer: a wait of any length comes after it.
+    if (state.status === 'loading') setTimeout(() => void (soon = [...seen]), 0);
   });
   await settle();
 
-  assert.deepEqual(soon, ['idle', 'loading', 'ready', 'failed']);
+  assert.deepEqual(soon, ['idle', 'loading', 'failed']);
 });
 
 test('a refusal that lands after its screen closed fails the read and is asked by the next screen', async () => {
@@ -1369,4 +1368,256 @@ test('writes held behind one go one at a time: the third waits while the second 
   transport.release('/whiteboards/b');
   await Promise.all([first, second, third]);
   assert.equal(paths().at(-1), '/whiteboards/c');
+});
+
+test('a read answered while a covering write is on its way is not published; the read after the write is', async () => {
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).answer('/items/i-1/title', {});
+  const engine = new SyncEngine({ transport });
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+
+  // The save is on its way; a stream record asks the entry again, and the server answers it from
+  // before the save was committed.
+  transport.hold('/items/i-1/title');
+  const saved = engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] });
+  await settle();
+  transport.answer('/items/i-1', { title: 'stale' });
+  await engine.refresh({ path: '/items/i-1' });
+  assert.ok(!seen.some((state) => state.status === 'ready' && state.data.title === 'stale'), 'an answer older than the save in flight was published');
+
+  transport.answer('/items/i-1', { title: 'two' });
+  transport.release('/items/i-1/title');
+  await saved;
+  await settle();
+  const last = seen.at(-1);
+  assert.equal(last?.status === 'ready' && last.data.title, 'two', 'the read after the save was not published');
+});
+
+// A caller that awaits a first read takes `loading` for no answer: the workspace's symbol was given
+// up for the session because a write naming every read was on its way as its record came in.
+for (const [how, invalidates] of [['every read', undefined], ['the read', ['/media/m-1$']]] as const) {
+  test(`a first read awaited while a write that names ${how} is on its way answers once the write has ended`, async () => {
+    const transport = new FakeTransport().answer('/media/m-1', { id: 'old' }).answer('/checks', {});
+    const engine = new SyncEngine({ transport });
+    transport.hold('/checks');
+    const written = engine.mutate('POST', '/checks', {}, { invalidates });
+    const read = engine.refresh<{ id: string }>({ path: '/media/m-1' });
+    await settle();
+    transport.answer('/media/m-1', { id: 'new' });
+    transport.release('/checks');
+    await written;
+    const state = await read;
+    assert.equal(state.status === 'ready' && state.data.id, 'new', `the caller was answered ${state.status}`);
+  });
+}
+
+for (const kind of ['offline', 'timeout'] as const) {
+  test(`a first read awaited behind a write is answered with what it held when that write ends: ${kind}`, async () => {
+    const transport = new FakeTransport().answer('/media/m-1', { id: 'one' }).hold('/checks').fail('/checks', new TransportError(kind));
+    const engine = new SyncEngine({ transport });
+    const written = assert.rejects(engine.mutate('POST', '/checks', {}));
+    let answered: string | undefined;
+    void engine.refresh<{ id: string }>({ path: '/media/m-1' }).then((state) => {
+      answered = state.status === 'ready' ? state.data.id : state.status;
+    });
+    await settle();
+    assert.equal(answered, undefined, 'the caller was answered before the write ended');
+    transport.release('/checks');
+    await written;
+    await settle();
+    assert.equal(answered, 'one', 'the caller was left waiting');
+  });
+}
+
+test('a first read awaited behind a write is answered as ended when the session ends', async () => {
+  const transport = new FakeTransport().answer('/media/m-1', { id: 'old' }).answer('/checks', {});
+  const engine = new SyncEngine({ transport });
+  transport.hold('/checks');
+  const written = engine.mutate('POST', '/checks', {}).catch(() => {});
+  const read = engine.refresh({ path: '/media/m-1' });
+  await settle();
+  await engine.reset();
+  assert.equal((await read).status, 'failed');
+  transport.release('/checks');
+  await written;
+});
+
+test('a read begun before a covering write and answered after its start is not published', async () => {
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).answer('/items/i-1/title', {});
+  const engine = new SyncEngine({ transport });
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+
+  transport.hold('/items/i-1');
+  transport.answer('/items/i-1', { title: 'stale' });
+  const read = engine.refresh({ path: '/items/i-1' });
+  await settle();
+  transport.hold('/items/i-1/title');
+  const saved = engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] });
+  await settle();
+  transport.release('/items/i-1');
+  await settle();
+  assert.ok(!seen.some((state) => state.status === 'ready' && state.data.title === 'stale'), 'a read answered after a covering write began was published');
+
+  transport.answer('/items/i-1', { title: 'two' });
+  transport.release('/items/i-1/title');
+  await Promise.all([saved, read]);
+  await settle();
+  const last = seen.at(-1);
+  assert.equal(last?.status === 'ready' && last.data.title, 'two');
+});
+
+test('a read of a path the write in flight does not name is published at once', async () => {
+  const transport = new FakeTransport().answer('/accounts/me', { id: 'a1' }).answer('/items/i-1/title', {});
+  const engine = new SyncEngine({ transport });
+  transport.hold('/items/i-1/title');
+  const saved = engine.mutate('PATCH', '/items/i-1/title', {}, { invalidates: ['/items/i-1$'] });
+  await settle();
+  const { seen } = record<{ id: string }>(engine, ME.path);
+  await settle();
+  assert.equal(seen.at(-1)?.status, 'ready', 'a read the write does not cover waited for it');
+  transport.release('/items/i-1/title');
+  await saved;
+});
+
+test('a write the server refused still reads again what it names', async () => {
+  // As a stale `If-Match` on an entry's patch is answered (ADR-0025).
+  const refused = new TransportError('problem', { status: 409, code: 'version_conflict', detailCode: 'items.version_conflict' });
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', refused);
+  const engine = new SyncEngine({ transport });
+  record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+  const reads = () => transport.calls.filter((call) => call.path === '/items/i-1').length;
+  const before = reads();
+
+  await assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }), (error: TransportError) => error.isVersionConflict);
+  await settle();
+  assert.equal(reads(), before + 1, 'a refused write left the entry unread');
+});
+
+// A write that never reached the server changed nothing there; read again offline, the screen
+// would lose what it shows, and with it the words the person typed (offline-sync.md §1).
+test('a write that did not reach the server reads nothing again', async () => {
+  const unreachableWrite = new TransportError('offline');
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', unreachableWrite);
+  const engine = new SyncEngine({ transport });
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+  const reads = () => transport.calls.filter((call) => call.path === '/items/i-1').length;
+  const before = reads();
+
+  await assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+  await settle();
+  assert.equal(reads(), before, 'a write that never left read the entry again');
+  assert.equal(seen.at(-1)?.status, 'ready');
+});
+
+// A write that ends without the server having it changed nothing there, so the read it held back is
+// the truth as far as anyone knows; one that timed out may have been applied, so it is asked once
+// more when the server answers again.
+test('a first read held behind a write that never left is shown, and nothing is read again', async () => {
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', new TransportError('offline'));
+  const engine = new SyncEngine({ transport });
+  transport.hold('/items/i-1');
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+
+  await assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+  transport.release('/items/i-1');
+  await settle(20);
+  const last = seen.at(-1);
+  assert.equal(last?.status === 'ready' && last.data.title, 'one', 'the screen was left at loading');
+  assert.equal(transport.calls.filter((call) => call.path === '/items/i-1').length, 1, 'a write that never left read the entry again');
+});
+
+test('a first read held behind a write that timed out is shown, and asked again once the server answers', async () => {
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', new TransportError('timeout'));
+  const engine = new SyncEngine({ transport });
+  transport.hold('/items/i-1');
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+
+  await assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+  transport.release('/items/i-1');
+  await settle(20);
+  assert.ok(seen.some((state) => state.status === 'ready' && state.data.title === 'one'), 'the screen was left at loading');
+  assert.equal(transport.calls.filter((call) => call.path === '/items/i-1').length, 2, 'the entry was not asked again, once');
+  assert.equal(seen.at(-1)?.status, 'ready');
+});
+
+// The read answered while the write is still on its way, and only then the write fails: the answer
+// was held, not dropped, or the screen would wait for good.
+for (const kind of ['offline', 'timeout'] as const) {
+  test(`a first read answered while a write is on its way is shown when that write ends: ${kind}`, async () => {
+    const transport = new FakeTransport().answer('/items/i-1', { title: 'one' });
+    const engine = new SyncEngine({ transport });
+    transport.hold('/items/i-1/title').fail('/items/i-1/title', new TransportError(kind));
+    const writing = assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+    await settle();
+    const { seen } = record<{ title: string }>(engine, '/items/i-1');
+    await settle(20);
+    assert.equal(transport.calls.filter((call) => call.path === '/items/i-1').length, 1, 'the entry was not read');
+    assert.equal(seen.at(-1)?.status, 'loading', 'an answer from before the write was shown');
+
+    transport.release('/items/i-1/title');
+    await writing;
+    await settle(20);
+    const last = seen.at(-1);
+    assert.equal(last?.status === 'ready' && last.data.title, 'one', 'the screen was left at loading');
+  });
+}
+
+test('data held behind a write that timed out is replaced by the answer held back', async () => {
+  const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', new TransportError('timeout'));
+  const engine = new SyncEngine({ transport });
+  const { seen } = record<{ title: string }>(engine, '/items/i-1');
+  await settle();
+
+  transport.hold('/items/i-1');
+  transport.answer('/items/i-1', { title: 'renamed by somebody else' });
+  const read = engine.refresh({ path: '/items/i-1' });
+  await settle();
+  await assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+  transport.release('/items/i-1');
+  await read;
+  await settle(20);
+  const last = seen.at(-1);
+  assert.equal(last?.status === 'ready' && last.data.title, 'renamed by somebody else', 'the screen kept the older data');
+});
+
+test('a throwing listener leaves the others served and reaches onListenerError', async () => {
+  const transport = new FakeTransport().answer('/accounts/me', { id: 'a1' });
+  const thrown: unknown[] = [];
+  const engine = new SyncEngine({ transport, onListenerError: (error) => thrown.push(error) });
+  const broken = new Error('a screen failed');
+  // The first call is `subscribe`'s own.
+  engine.subscribe(ME, () => {
+    throw broken;
+  });
+  const { seen } = record<{ id: string }>(engine, ME.path);
+  await engine.refresh(ME);
+
+  assert.equal(seen.at(-1)?.status, 'ready', 'a listener after the throwing one was not told');
+  assert.ok(thrown.length >= 2 && thrown.every((each) => each === broken), 'the throws of subscribe\'s call and of a publication did not reach onListenerError');
+});
+
+test('a listener\'s throw is thrown again in a microtask when no handler is named', async () => {
+  const transport = new FakeTransport().answer('/accounts/me', { id: 'a1' });
+  const engine = new SyncEngine({ transport });
+  const broken = new Error('a screen failed');
+  const reported: unknown[] = [];
+  const onUncaught = (error: unknown) => void reported.push(error);
+  process.prependListener('uncaughtException', onUncaught);
+  const mocha = process.listeners('uncaughtException').filter((each) => each !== onUncaught);
+  for (const each of mocha) process.removeListener('uncaughtException', each);
+  try {
+    assert.doesNotThrow(() => engine.subscribe(ME, () => {
+      throw broken;
+    }), 'subscribe threw the listener\'s error at its caller');
+    await settle();
+  } finally {
+    process.removeListener('uncaughtException', onUncaught);
+    for (const each of mocha) process.on('uncaughtException', each);
+  }
+  assert.ok(reported.includes(broken), 'the throw was swallowed');
 });

@@ -54,19 +54,18 @@ FROM jsonb_populate_record(
   NULL::tenant,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
 ) r
+-- In place, the address, the state and the deletion marks stay the live workspace's - an archive
+-- taken before an address change or while suspended would otherwise undo either - and the version
+-- only rises, so whoever keeps the highest version keeps the restored state.
 ON CONFLICT (id) DO UPDATE SET
-  status_before_deletion = EXCLUDED.status_before_deletion,
   starter_answered_at = EXCLUDED.starter_answered_at,
-  slug = EXCLUDED.slug,
   display_name = EXCLUDED.display_name,
-  status = EXCLUDED.status,
   default_locale = EXCLUDED.default_locale,
   default_time_zone = EXCLUDED.default_time_zone,
   settings = EXCLUDED.settings,
   created_at = EXCLUDED.created_at,
   updated_at = EXCLUDED.updated_at,
-  deleted_at = EXCLUDED.deleted_at,
-  version = EXCLUDED.version
+  version = GREATEST(tenant.version, EXCLUDED.version) + 1
 WHERE sqlc.arg('overwrite')::boolean;
 
 -- name: HoldsTenant :one
@@ -422,6 +421,11 @@ SELECT EXISTS (SELECT 1 FROM container WHERE id = (sqlc.arg('payload')::jsonb->>
 
 -- name: ClearContainer :execrows
 DELETE FROM container;
+
+-- name: ClearFieldClocks :exec
+-- With the container's clear: the archive carries no clock, and a field without one loses to any
+-- reading (offline-sync.md §4.2).
+DELETE FROM field_clock;
 
 -- name: ImportBucket :execrows
 INSERT INTO bucket (
@@ -969,7 +973,9 @@ INSERT INTO media_object (
   created_at,
   deleted_at,
   status,
-  file_name
+  file_name,
+  first_holder,
+  copied_from
 )
 SELECT
   r.id,
@@ -984,7 +990,9 @@ SELECT
   r.created_at,
   r.deleted_at,
   r.status,
-  r.file_name
+  r.file_name,
+  r.first_holder,
+  r.copied_from
 FROM jsonb_populate_record(
   NULL::media_object,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -1001,7 +1009,9 @@ ON CONFLICT (id) DO UPDATE SET
   created_at = EXCLUDED.created_at,
   deleted_at = EXCLUDED.deleted_at,
   status = EXCLUDED.status,
-  file_name = EXCLUDED.file_name
+  file_name = EXCLUDED.file_name,
+  first_holder = EXCLUDED.first_holder,
+  copied_from = EXCLUDED.copied_from
 WHERE sqlc.arg('overwrite')::boolean;
 
 -- name: HoldsMediaObject :one
@@ -2636,16 +2646,32 @@ DELETE FROM page_article_rating;
 
 -- name: ImportRealtimeDocument :execrows
 -- A live document's head, log and snapshots (migration 0237): written once each, so an overwrite
--- has only the head's places to bring back.
-INSERT INTO realtime_document (tenant_id, kind, document_id, head_seq, snapshot_seq, created_at, updated_at)
-SELECT r.tenant_id, r.kind, r.document_id, r.head_seq, r.snapshot_seq, r.created_at, r.updated_at
-FROM jsonb_populate_record(
+-- has only the head's places to bring back. A row starts a generation of its own, so that nothing
+-- an open editor holds of the row before enters it, and the import is its cause, once the
+-- compatibility floor has reached migration 0489; before, every row is of generation 0. The places
+-- of the generations before keep the moment the archive dates their end. An archive written before
+-- 0489 names none of these columns.
+INSERT INTO realtime_document (tenant_id, kind, document_id, head_seq, snapshot_seq, generation, base_seq,
+                               seed_owed, based_at, generation_cause, created_at, updated_at)
+SELECT r.tenant_id, r.kind, r.document_id, r.head_seq, r.snapshot_seq,
+       CASE WHEN g.is_open THEN hubtask_realtime_generation() ELSE 0 END,
+       CASE WHEN g.is_open THEN COALESCE(r.base_seq, 0) ELSE 0 END,
+       g.is_open AND COALESCE(r.seed_owed, false),
+       CASE WHEN g.is_open THEN r.based_at END,
+       CASE WHEN g.is_open THEN 'import' END,
+       r.created_at, r.updated_at
+FROM (SELECT sqlc.arg('gate_open')::boolean AS is_open) g, jsonb_populate_record(
   NULL::realtime_document,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
 ) r
 ON CONFLICT (tenant_id, kind, document_id) DO UPDATE SET
   head_seq = EXCLUDED.head_seq,
   snapshot_seq = EXCLUDED.snapshot_seq,
+  generation = EXCLUDED.generation,
+  base_seq = EXCLUDED.base_seq,
+  seed_owed = EXCLUDED.seed_owed,
+  based_at = EXCLUDED.based_at,
+  generation_cause = EXCLUDED.generation_cause,
   updated_at = EXCLUDED.updated_at
 WHERE sqlc.arg('overwrite')::boolean;
 
@@ -2739,8 +2765,11 @@ SELECT EXISTS (SELECT 1 FROM whiteboard WHERE id = (sqlc.arg('payload')::jsonb->
 DELETE FROM whiteboard;
 
 -- name: ImportWhiteboardVersion :execrows
-INSERT INTO whiteboard_version (tenant_id, whiteboard_id, seq, title, scene, author_id, name, created_at)
-SELECT r.tenant_id, r.whiteboard_id, r.seq, r.title, r.scene, r.author_id, r.name, r.created_at
+-- An archive written before the mark of a version kept before a restore carries no key for it.
+INSERT INTO whiteboard_version (tenant_id, whiteboard_id, seq, title, scene, author_id, name,
+  created_at, before_restore_of)
+SELECT r.tenant_id, r.whiteboard_id, r.seq, r.title, r.scene, r.author_id, r.name, r.created_at,
+  coalesce(r.before_restore_of, 0)
 FROM jsonb_populate_record(
   NULL::whiteboard_version,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
@@ -2749,6 +2778,7 @@ ON CONFLICT (tenant_id, whiteboard_id, seq) DO UPDATE SET
   title = EXCLUDED.title,
   scene = EXCLUDED.scene,
   name = EXCLUDED.name,
+  before_restore_of = EXCLUDED.before_restore_of,
   created_at = EXCLUDED.created_at
 WHERE sqlc.arg('overwrite')::boolean;
 

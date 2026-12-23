@@ -142,3 +142,33 @@ func TestAReleaseIsHeldForTheCommit(t *testing.T) {
 		t.Errorf("releasing no file moved %v, %v", m.seen, err)
 	}
 }
+
+type placing struct {
+	moves
+	holders []string
+}
+
+func (p *placing) ClaimFor(_ context.Context, id shared.ID, holder string) error {
+	p.seen = append(p.seen, "+"+id.String())
+	p.holders = append(p.holders, holder)
+	return nil
+}
+
+// A placement names its holder to a claimer that records the first place (UC-MED-06); one that
+// cannot record it claims plainly, and a claim without a placement names none.
+func TestAPlacementNamesItsHolderToTheClaim(t *testing.T) {
+	p := &placing{}
+	if err := ClaimAllPlaced(context.Background(), p, []shared.ID{high, low}, "whiteboard:"+high.String(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(p.seen, []string{"+" + low.String(), "+" + high.String()}) || len(p.holders) != 2 || p.holders[0] != "whiteboard:"+high.String() {
+		t.Errorf("claimed %v at %v", p.seen, p.holders)
+	}
+	if err := ClaimInOrder(context.Background(), p, []shared.ID{low}, nil); err != nil || len(p.holders) != 2 {
+		t.Errorf("a claim without a placement named a holder: %v, %v", p.holders, err)
+	}
+	m := &moves{}
+	if err := ClaimPlaced(context.Background(), m, low, "page:"+low.String(), nil); err != nil || !slices.Equal(m.seen, []string{"+" + low.String()}) {
+		t.Errorf("a plain claimer: %v, %v", m.seen, err)
+	}
+}

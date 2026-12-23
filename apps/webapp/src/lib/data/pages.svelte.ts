@@ -12,11 +12,11 @@
  */
 
 import type {
-  Page, PageChange, PageComment, PageCommentCreate, PageCreate, PageExport, PageHitList, PageLabels, PageSearch, PageArticle, PageLanguageVariant, PageMove, PagePublicLinkMinted, PageShare, PageSpaceDrafts, PublicLinksPolicy, CoverImagesPolicy, CoverImageSearch, CoverImageFetched, PageTrashed, PageVersionNamed, WorkItem,
+  Page, PageChange, PageComment, PageCommentCreate, PageCreate, PageExport, PageHitList, PageLabels, PageSearch, PageArticle, PageLanguageVariant, PageMediaAttachment, PageMove, PagePublicLinkMinted, PageShare, PageSpaceDrafts, PublicLinksPolicy, CoverImagesPolicy, CoverImageSearch, CoverImageFetched, PageTrashed, PageVersionNamed, WorkItem,
 } from '@hubtask/sync-engine';
 
 import { engine, INTENT } from './engine.ts';
-import { livePath, trashInvalidates } from './pages.ts';
+import { changeTouches, livePath, pageTouches, reviewTouches, trashInvalidates } from './pages.ts';
 
 export * from './pages.ts';
 
@@ -38,9 +38,6 @@ export const publicLinksPolicyPath = '/pages:public-links';
 /** The workspace's image library for covers (UC-DOC-16 check 5). */
 export const coverImagesPolicyPath = '/pages:cover-images';
 
-/** What a write to one page makes stale: the page, its space, and its history. */
-const touched = (hubId: string, pageId: string) => [pagePath(pageId), `/hubs/${hubId}/pages`, versionsPath(pageId)];
-
 /** What narrows a page search besides its words. */
 export type SearchNarrowing = Pick<PageSearch, 'label' | 'author_id' | 'updated_from' | 'updated_to'>;
 
@@ -56,7 +53,7 @@ class Pages {
   change(page: Page, change: PageChange): Promise<Page> {
     return engine.mutate<Page>('PATCH', pagePath(page.id), change, {
       ifMatch: `"${page.version}"`,
-      invalidates: touched(page.hub_id, page.id),
+      invalidates: changeTouches(page, change),
     });
   }
 
@@ -77,7 +74,7 @@ class Pages {
   release(page: Page): Promise<Page> {
     return engine.mutate<Page>('POST', `${pagePath(page.id)}:publish`, undefined, {
       ifMatch: `"${page.version}"`,
-      invalidates: [...touched(page.hub_id, page.id), spaceDraftsPath(page.hub_id)],
+      invalidates: [...pageTouches(page.hub_id, page.id), spaceDraftsPath(page.hub_id)],
     });
   }
 
@@ -95,7 +92,7 @@ class Pages {
 
   move(page: Page, to: PageMove): Promise<Page> {
     return engine.mutate<Page>('POST', `${pagePath(page.id)}:move`, to, {
-      invalidates: touched(page.hub_id, page.id),
+      invalidates: reviewTouches(page),
     });
   }
 
@@ -115,7 +112,7 @@ class Pages {
     return engine.mutate<Page>('POST', `${pagePath(page.id)}:move-to-hub`, { target_hub_id: targetHubId }, {
       idempotencyKey: INTENT,
       ifMatch: `"${page.version}"`,
-      invalidates: [...touched(page.hub_id, page.id), `/hubs/${targetHubId}/pages`],
+      invalidates: [...reviewTouches(page), `/hubs/${targetHubId}/pages`],
     });
   }
 
@@ -154,7 +151,7 @@ class Pages {
 
   restore(hubId: string, pageId: string): Promise<Page> {
     return engine.mutate<Page>('POST', `${pagePath(pageId)}:restore`, {}, {
-      invalidates: touched(hubId, pageId),
+      invalidates: reviewTouches({ id: pageId, hub_id: hubId }),
     });
   }
 
@@ -163,7 +160,7 @@ class Pages {
     return engine.mutate<Page>('POST', `${pagePath(page.id)}:verify`, {
       ...(until ? { verified_until: until } : {}),
       ...(ownerId ? { owner_id: ownerId } : {}),
-    }, { invalidates: touched(page.hub_id, page.id) });
+    }, { invalidates: reviewTouches(page) });
   }
 
   nameVersion(page: Page, seq: number, name: string): Promise<PageVersionNamed> {
@@ -174,7 +171,7 @@ class Pages {
 
   restoreVersion(page: Page, seq: number): Promise<Page> {
     return engine.mutate<Page>('POST', `${versionPath(page.id, seq)}:restore`, {}, {
-      invalidates: touched(page.hub_id, page.id),
+      invalidates: pageTouches(page.hub_id, page.id),
     });
   }
 
@@ -218,7 +215,7 @@ class Pages {
    */
   restrict(page: Page, accountIds: readonly string[] | undefined): Promise<Page> {
     return engine.mutate<Page>('POST', `${pagePath(page.id)}:restrict`, accountIds ? { account_ids: [...accountIds] } : { lift: true }, {
-      invalidates: [...touched(page.hub_id, page.id), accessPath(page.id)],
+      invalidates: [...reviewTouches(page), accessPath(page.id)],
     });
   }
 
@@ -307,14 +304,18 @@ class Pages {
     return engine.mutate<Page>('POST', '/pages:today', {}, { invalidates: [personalSpacePath] });
   }
 
-  /** An upload made one of the page's pictures and files, so its readers read it (UC-DOC-14). */
-  attachMedia(pageId: string, mediaId: string): Promise<{ media_id: string }> {
+  /**
+   * An upload made one of the page's pictures and files, so its readers read it (UC-DOC-14); the
+   * answer names the file the page then holds, its own copy of an office file the person may only
+   * read (`placed_media_id`).
+   */
+  attachMedia(pageId: string, mediaId: string): Promise<PageMediaAttachment> {
     return engine.mutate('POST', `${pagePath(pageId)}/media`, { media_id: mediaId }, { invalidates: [] });
   }
 
   /** The page's live document socket; the editor asks for a new one on every reconnect. */
-  liveSocket(pageId: string): WebSocket {
-    return engine.liveSocket<WebSocket>(livePath(pageId));
+  liveSocket(pageId: string, stated: string): WebSocket {
+    return engine.liveSocket<WebSocket>(livePath(pageId), stated);
   }
 }
 

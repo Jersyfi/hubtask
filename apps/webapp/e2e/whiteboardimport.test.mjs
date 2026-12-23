@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 Jérôme Bastian Winkel
 
-// The import on the screen (specification-client.md §9.1, §15.2): UC-CNV-11 checks 1, 3, 5 and 10.
+// The import on the screen (specification-client.md §9.1, §15.2): UC-CNV-11 checks 1, 3, 5 and
+// 10, UC-CNV-08 check 2.
 // *Insert* › *Import…* opens the dialog, by the keyboard too; its first step offers the files
 // Hubtask reads and the tools without an open file, and a tile and Next say its way; a file chosen
 // is uploaded once as an import and read by the server, its objects drawn small with their number
@@ -15,7 +16,8 @@
 // said in the board's words; a file past the open board's room offers no *Bring in* and is made a
 // new board; a file past what any board holds is refused with its numbers as the reader writes
 // them; a reader is offered no *Import…*. A picture the file carried is placed before the put and
-// drawn, on this board and on a new one; values past a table's bounds are offered as notes; the
+// drawn, on this board and on a new one, an office file placed as the board's own copy put naming
+// the copy; values past a table's bounds are offered as notes; the
 // report stays until its own pane is closed, and *Take back* says when nothing of the import is
 // left. The files are the converter's own test files; what the server answers for them is stubbed,
 // as every walk's answer is (e2e/AGENTS.md), and the conversion itself is proven against the server
@@ -101,14 +103,17 @@ const PICTURED = {
  * key answers the first one, as the server's idempotency record does; `refusing` answers the first
  * confirmations with `refusal`, the limiter's for a second unless named; `keys` holds each
  * confirmation's idempotency key. Bytes sent to a confirmed object are refused as the server refuses
- * them (`media.already_confirmed`).
+ * them (`media.already_confirmed`). `working` stagings run on past the app's deadline: the first
+ * answer never arrives, and the repeat under its key meets the request still running.
  */
-function serverOf(convert = {}, { placing, refusing = 0, refusal = limiterRefusal(1) } = {}) {
+function serverOf(convert = {}, { placing, copying, refusing = 0, refusal = limiterRefusal(1), working = 0 } = {}) {
   const sent = [];
   const keys = [];
   const objects = new Map();
   /** The staging answered for each idempotency key. */
   const staged = new Map();
+  /** The keys whose first request still runs: their repeat is answered `idempotency.in_progress`. */
+  const running = new Set();
   let refused = 0;
   const confirmed = new Set();
   const served = new Map();
@@ -136,6 +141,10 @@ function serverOf(convert = {}, { placing, refusing = 0, refusal = limiterRefusa
       if (path === '/media' && method === 'POST') {
         const body = request.postDataJSON();
         const key = request.headers()['idempotency-key'];
+        if (running.delete(key)) {
+          sent.push(['still working', body.file_name]);
+          return route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ status: 409, code: 'conflict', detail_code: 'idempotency.in_progress' }) });
+        }
         if (staged.has(key)) { sent.push(['staged again', body.file_name]); return route.fulfill({ status: 201, json: staged.get(key) }); }
         next += 1;
         const id = `01a0e2e0-0000-7000-8000-${String(next).padStart(12, '0')}`;
@@ -143,6 +152,13 @@ function serverOf(convert = {}, { placing, refusing = 0, refusal = limiterRefusa
         sent.push(['stage', body.file_name, body.usage, ...(body.usage === 'IMPORT' ? [body.content_type] : [])]);
         const answer = { ...recordOf(id), status: 'PENDING', upload: { url: `${served.origin}/api/v1/media/${id}:content?token=up`, method: 'PUT', expires_at: later } };
         if (key) staged.set(key, answer);
+        // A first attempt that runs on past the app's deadline: its answer never arrives, and the
+        // repeat under the same key meets it still running; the one after, its stored answer.
+        if (working > 0 && key) {
+          working -= 1;
+          running.add(key);
+          return route.abort('timedout');
+        }
         return route.fulfill({ status: 201, json: answer });
       }
       const bytes = /^\/media\/([^/:]+):content$/.exec(path);
@@ -177,7 +193,7 @@ function serverOf(convert = {}, { placing, refusing = 0, refusal = limiterRefusa
         const { media_id: id } = request.postDataJSON();
         sent.push(['place', objects.get(id)?.name ?? id, place[1]]);
         if (placing) await placing(id);
-        return route.fulfill({ json: { media_id: id } });
+        return route.fulfill({ json: { media_id: id, ...(copying ? { placed_media_id: copying(id, place[1]) } : {}) } });
       }
       if (path === `/hubs/${HUB.id}/whiteboards` && method === 'POST') {
         const body = request.postDataJSON();
@@ -641,6 +657,26 @@ test('chromium: a busy server is said with Try again, which reads the upload aga
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a staging that runs on past the deadline fails, its repeat says the server still works on it, and Try again reads the finished staging under the same key', async (t) => {
+  const server = serverOf({ 'flow.drawio': [DRAWIO] }, { working: 1 });
+  const { page, context, failures } = await open(await sharedChromium(t), { server });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('flow.drawio', 'application/xml'));
+  const failed = dialog.locator('[data-board-import="failed"]');
+  await failed.waitFor({ timeout: 10_000 });
+  assert.doesNotMatch(await failed.innerText(), /still working/u, 'the first attempt failed on the way, not as still working');
+  await dialog.getByRole('button', { name: 'Try again' }).click();
+  await failed.getByText('The server is still working on this file.', { exact: false }).waitFor({ timeout: 10_000 });
+  assert.match(await failed.innerText(), /The server is still working on this file\. Try again in a moment to get its answer\./u);
+  assert.equal(await failed.getByRole('button', { name: 'Details for support' }).count(), 0, 'no refusal to report');
+  await dialog.getByRole('button', { name: 'Try again' }).click();
+  await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
+  assert.deepEqual(server.sent.filter(([what]) => what.startsWith('stage') || what === 'still working').map(([what]) => what), ['stage', 'still working', 'staged again']);
+  assert.equal(server.sent.filter(([what]) => what === 'bytes').length, 1, 'the bytes go once, after the finished staging');
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a confirmation the limiter refused for a second is sent again by itself under its key and read: nothing pressed, no refusal said', async (t) => {
   const server = serverOf({ 'flow.drawio': [DRAWIO] }, { refusing: 1 });
   const { page, context, failures } = await open(await sharedChromium(t), { server, clock: true });
@@ -875,6 +911,30 @@ test('chromium: a picture the file carried is placed before the objects are put,
   const made = server.sent.findIndex(([what]) => what === 'make');
   assert.ok(made >= 0 && made < server.sent.findLastIndex(([what]) => what === 'place'), 'made first, then placed');
   await page.getByRole('application').locator('image').first().waitFor({ timeout: 20_000 });
+  assert.deepEqual(failures, []);
+});
+
+test('chromium: an office file the file carried, placed as the board\'s own copy, is put naming the copy, on this board and on a new one (UC-CNV-08 check 2)', async (t) => {
+  const copyOf = (board) => `01a0e2e0-0000-7000-8000-c0${board.slice(-10)}`;
+  const server = serverOf({ 'drawing.excalidraw': [PICTURED] }, { copying: (_id, board) => copyOf(board) });
+  const { page, context, failures } = await open(await sharedChromium(t), { server, made: PICTURED.elements });
+  t.after(() => context.close());
+  const dialog = await openImport(page);
+  await choose(page, dialog, fixture('drawing.excalidraw', ''));
+  await dialog.locator('[data-board-import="preview"]').waitFor({ timeout: 10_000 });
+  const saving = saveWhere(page, (all) => all.some((e) => e.kind === 'IMAGE'));
+  await dialog.getByRole('button', { name: 'Bring in 2 objects' }).click();
+  const put = (await saving).postDataJSON().elements;
+  assert.equal(put.find((e) => e.kind === 'IMAGE').media_id, copyOf(BOARD_ID), 'the put names the board\'s copy');
+  // A new board is made of the export, its file placed, and its scene saved again naming its copy.
+  const again = await openImport(page);
+  await choose(page, again, fixture('drawing.excalidraw', ''));
+  await again.getByRole('radio', { name: 'A new whiteboard' }).click();
+  const resaved = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(`/whiteboards/${MADE_ID}`), { timeout: 20_000 });
+  await again.getByRole('button', { name: 'Make the whiteboard' }).click();
+  const scene = (await resaved).postDataJSON().elements;
+  assert.equal(scene.find((e) => e.kind === 'IMAGE').media_id, copyOf(MADE_ID));
+  await page.waitForURL(new RegExp(`/whiteboards/${MADE_ID}`), { timeout: 10_000 });
   assert.deepEqual(failures, []);
 });
 

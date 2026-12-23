@@ -256,10 +256,10 @@ func TestAPagesCoverLeavesItsPictureLimitAsItWas(t *testing.T) {
 	pictures(ctx, t, page, knowledgeservice.MaxMediaPerPage-1)
 
 	attach := knowledgeservice.AttachPageMedia{Space: coverSpace(ctx, t)}
-	if err := attach.Execute(ctx, coverActor(tenantA, authorA), page, last); err != nil {
+	if _, err := attach.Execute(ctx, coverActor(tenantA, authorA), page, last); err != nil {
 		t.Fatalf("the last picture the page may hold: %v", err)
 	}
-	err := attach.Execute(ctx, coverActor(tenantA, authorA), page, beyond)
+	_, err := attach.Execute(ctx, coverActor(tenantA, authorA), page, beyond)
 	if e := shared.AsError(err); e == nil || e.DetailCode != "pages.media_full" {
 		t.Errorf("a picture beyond the limit: %v, want pages.media_full", err)
 	}

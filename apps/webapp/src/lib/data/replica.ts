@@ -27,7 +27,7 @@
  * that without knowing the language. A board grouped by bucket is the same question in columns.
  */
 
-import { orderKeyBetween, type QueuedWrite, type ResourceRequest, type Storage, type StoredRecord, type VocabularyEntity } from '@hubtask/sync-engine';
+import { OWN_COLLECTIONS, orderKeyBetween, type QueuedWrite, type ResourceRequest, type Storage, type StoredRecord, type VocabularyEntity } from '@hubtask/sync-engine';
 import { ticketKeyOf } from './ticket.ts';
 
 type Document = Record<string, unknown>;
@@ -124,6 +124,17 @@ export function belowOf(
 }
 
 /**
+ * Whether the server applies a page's, a board's and a container's move from the queue
+ * (`features.offline_moves`), handed over with the manifest as the types are (C-86). Until it is
+ * known, a move is not queued: an older server would refuse each one as an unknown kind.
+ */
+let offlineMoves = false;
+
+export function useOfflineMoves(features: Readonly<Record<string, unknown>> | undefined): void {
+  offlineMoves = features?.offline_moves === true;
+}
+
+/**
  * The installation's types, handed over by `capabilities.svelte.ts` when the manifest arrives.
  * Until then no mark is answered: before the manifest nothing is shown as available, and a mark
  * derived from a guess would say something the client cannot know.
@@ -179,6 +190,31 @@ export async function fetchStructureAfresh(
   const containers = await storage.all<StoredRecord<Document>>('containers');
   if (!containers.some((held) => held.document?.structure === undefined)) return false;
   return sync.resynchronise('structure');
+}
+
+/**
+ * Asks for the fresh snapshot that files a copy taken before the engine filed each record by the
+ * container the server named (UC-SYN-04 check 1): where any record of the server's is
+ * held without `containerId`. Until it completes, a revocation judges such a record by its
+ * document; once it has, the engine sweeps what the snapshot no longer delivered. Once per device,
+ * waiting offline, as `fetchStructureAfresh`.
+ */
+export async function fileAfresh(
+  sync: {
+    readonly storage: Storage | undefined;
+    resynchronisations(): Promise<Readonly<Record<string, string>>>;
+    resynchronise(reason: string): Promise<boolean>;
+  },
+): Promise<boolean> {
+  const storage = sync.storage;
+  // Asked once: every later start would read the whole copy for nothing.
+  if (!storage || (await sync.resynchronisations()).filing !== undefined) return false;
+  for (const name of await storage.collections()) {
+    if (OWN_COLLECTIONS.has(name)) continue;
+    const held = await storage.all<StoredRecord<Document>>(name);
+    if (held.some((record) => !('containerId' in record))) return sync.resynchronise('filing');
+  }
+  return false;
 }
 
 /** The entries with their marks, where the installation and the container's structure are known. */
@@ -1267,6 +1303,11 @@ async function ladderAllows(fields: Record<string, unknown>, storage: Storage): 
   return !Array.isArray(above.children) || above.children.includes(level);
 }
 
+/** Whether the copy holds the entry: a deletion removes it from the copy. */
+async function holds(storage: Storage, itemId: string): Promise<boolean> {
+  return (await storage.get<StoredRecord<Document>>('items', itemId)) !== undefined;
+}
+
 export async function mutationFor(
   method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
@@ -1279,6 +1320,14 @@ export async function mutationFor(
   if (method === 'POST' && pathname === '/items') {
     if (!(await ladderAllows(fields, helpers.storage))) return undefined;
     return { kind: 'ITEM_CREATE', itemId: helpers.mintId(), payload: fields };
+  }
+
+  // A change written into an entry the copy lacks would predict a partial entry: it goes directly
+  // online and is refused offline (UC-SYN-01 check 3). A deletion and the entry's own records - a
+  // reminder, the series - file a record of their own and stay queued.
+  const into = /^\/items\/([^/:]+)(?::(?:complete|reopen|assign|unassign|move|reorder)|\/(?:due|custom-fields\/[^/]+|labels\/[^/]+|members\/[^/]+|attachments\/[^/]+|comments))?$/.exec(pathname);
+  if (into?.[1] && !(method === 'DELETE' && pathname === `/items/${into[1]}`) && !(await holds(helpers.storage, into[1]))) {
+    return undefined;
   }
 
   let match = /^\/items\/([^/:]+)$/.exec(pathname);
@@ -1389,6 +1438,9 @@ export async function mutationFor(
     return undefined;
   }
 
+  match = /^\/(pages|whiteboards|containers)\/([^/:]+):(move|reorder)$/.exec(pathname);
+  if (match?.[1] && match[2] && method === 'POST') return placeOf(match[1], match[3] ?? '', match[2], fields, helpers.storage);
+
   if (pathname === '/timer:start' || pathname === '/timer:stop' || pathname === '/timer') {
     return timerOf(method, pathname, fields, helpers);
   }
@@ -1422,7 +1474,9 @@ async function timerOf(
   }
   if (!held) return undefined;
   if (method === 'POST' && pathname === '/timer:stop') {
-    return { kind: 'ENTITY_PATCH', entity: 'time_timer', entityKey: 'own', itemId: held.id, payload: { ...fields, stopped_at: now } };
+    // *Record until…* names its moment; a plain stop takes the device's.
+    const stoppedAt = typeof fields.stopped_at === 'string' ? fields.stopped_at : now;
+    return { kind: 'ENTITY_PATCH', entity: 'time_timer', entityKey: 'own', itemId: held.id, payload: { ...fields, stopped_at: stoppedAt } };
   }
   if (method === 'DELETE' && pathname === '/timer') {
     return { kind: 'ENTITY_DELETE', entity: 'time_timer', entityKey: 'own', itemId: held.id };
@@ -1569,6 +1623,71 @@ async function moveOf(
     return undefined;
   }
   return { kind: 'MOVE', itemId, payload: { parent_id: parentId, collection_id: collectionId, order_key: orderKey } };
+}
+
+/** A held record that is not deleted, trashed or deleted on the server. */
+async function heldPlace(storage: Storage, collection: string, id: string): Promise<Document | undefined> {
+  const record = await storage.get<StoredRecord<Document>>(collection, id);
+  if (!record || record.document.trashed_at || record.document.deleted_at) return undefined;
+  return record.document;
+}
+
+/** A key between two neighbours, or `undefined` where the held keys name no place between them. */
+function keyBetween(previous: string, next: string): string | undefined {
+  try {
+    return orderKeyBetween(previous, next);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A page's or a board's move, or a hub's or collection's reorder, as `PAGE_MOVE`,
+ * `WHITEBOARD_MOVE` or `CONTAINER_REORDER` (offline-sync.md §4.2): the online body travels as it
+ * is, and the prediction is the place the server would give it - the parent and a key minted
+ * between the neighbours the copy holds, as `placeAfter` and `ReorderContainer` mint it. Only
+ * where the server applies these kinds; a subject, a parent or a neighbour the copy lacks names no
+ * place, and the move goes online (C-88). A collection's `:move` to another hub stays online.
+ */
+async function placeOf(
+  route: string, verb: string, id: string, body: Record<string, unknown>, storage: Storage,
+): Promise<QueuedWrite | undefined> {
+  if (!offlineMoves) return undefined;
+  const keyOf = (row: Document) => String((route === 'containers' ? row.order_key : row.position ?? row.order_key) ?? '');
+  if (route === 'containers') {
+    if (verb !== 'reorder') return undefined;
+    const moving = await heldPlace(storage, 'containers', id);
+    if (!moving) return undefined;
+    const siblings = (await documents(storage, 'containers'))
+      .filter((row) => row.id !== id && !row.deleted_at && (row.parent_id ?? null) === (moving.parent_id ?? null) && (moving.parent_id || row.type === moving.type))
+      .sort(byOrderKey);
+    const before = typeof body.before_container_id === 'string' ? body.before_container_id : null;
+    const at = before ? siblings.findIndex((row) => row.id === before) : siblings.length;
+    if (at < 0) return undefined;
+    const key = keyBetween(at > 0 ? keyOf(siblings[at - 1] as Document) : '', at < siblings.length ? keyOf(siblings[at] as Document) : '');
+    return key === undefined ? undefined : { kind: 'CONTAINER_REORDER', itemId: '', entityId: id, payload: body, fields: { order_key: key } };
+  }
+  if (verb !== 'move') return undefined;
+  const isPage = route === 'pages';
+  const moving = await heldPlace(storage, route, id);
+  if (!moving) return undefined;
+  const parentField = isPage ? 'parent_id' : 'parent_page_id';
+  const parentId = typeof body[parentField] === 'string' ? (body[parentField] as string) : null;
+  if (parentId && !(await heldPlace(storage, 'pages', parentId))) return undefined;
+  // Pages and boards share one order under a parent, as `mergedByKey` lists them.
+  const pages = (await documents(storage, 'pages')).filter((row) => (row.parent_id ?? null) === parentId);
+  const boards = (await documents(storage, 'whiteboards')).filter((row) => (row.parent_page_id ?? null) === parentId);
+  const siblings = [...pages, ...boards]
+    .filter((row) => row.id !== id && row.hub_id === moving.hub_id && !row.trashed_at)
+    .sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : keyOf(a) > keyOf(b) ? 1 : 0));
+  const after = typeof body.after_id === 'string' ? body.after_id : null;
+  const at = after ? siblings.findIndex((row) => row.id === after) : -1;
+  if (after && at < 0) return undefined;
+  const key = keyBetween(at >= 0 ? keyOf(siblings[at] as Document) : '', at + 1 < siblings.length ? keyOf(siblings[at + 1] as Document) : '');
+  if (key === undefined) return undefined;
+  return isPage
+    ? { kind: 'PAGE_MOVE', itemId: '', entityId: id, payload: body, fields: { parent_id: parentId, position: key } }
+    : { kind: 'WHITEBOARD_MOVE', itemId: '', entityId: id, payload: body, fields: { parent_page_id: parentId, order_key: key } };
 }
 
 /** The Monday of a day's week, as the server counts weeks (ISO, Monday first). */

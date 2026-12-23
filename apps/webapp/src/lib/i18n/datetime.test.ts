@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatClock, formatDateTime, formatDay, formatDue, formatDueShort, formatMonth, formatPlainDay, formatRelative, formatToday } from './datetime.ts';
+import { formatClock, formatDateTime, formatDateTimeAmong, formatDay, formatDue, formatDueShort, formatMonth, formatPlainDay, formatRelative, formatToday } from './datetime.ts';
 
 test('a moment is written the way the locale writes moments', () => {
   // Not the exact string — that is the platform's and it moves between ICU versions. What is
@@ -15,6 +15,17 @@ test('a moment is written the way the locale writes moments', () => {
   assert.notEqual(english, german);
   assert.match(english, /2026/);
   assert.match(german, /2026/);
+});
+
+test('two moments of one minute are told apart by their seconds, any other keeps the minute (UC-CNV-06 check 2)', () => {
+  const [latest, later, earlier] = ['2026-12-17T14:33:00Z', '2026-12-17T14:32:51Z', '2026-12-17T14:32:08Z'];
+  const among = [latest, later, earlier];
+  for (const locale of ['en-GB', 'de-DE']) {
+    assert.match(formatDateTimeAmong(later, among, locale), /32:51/);
+    assert.match(formatDateTimeAmong(earlier, among, locale), /32:08/);
+    assert.equal(formatDateTimeAmong(latest, among, locale), formatDateTime(latest, locale));
+  }
+  assert.equal(formatDateTimeAmong('not a moment', among, 'en'), 'not a moment');
 });
 
 test('a day is written without its minute', () => {

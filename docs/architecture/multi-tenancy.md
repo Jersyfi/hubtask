@@ -47,9 +47,24 @@ CREATE POLICY tenant_isolation ON work_item
   integration suite and a developer's database connect as the superuser.
 * Migrations run as `hubtask_migrator`, which **owns** the objects; `0001`'s default privileges
   name that role, so migrations under another owner would grant the application nothing.
-* Exactly one place sets the context: the transaction wrapper in `infrastructure/postgres/Tenant.go`
-  runs `SET LOCAL app.tenant_id = $1` and `SET LOCAL app.actor_id = $2` before every transaction —
-  bound to the transaction, so safe under `pgbouncer` transaction pooling.
+* Exactly one place in the application sets the context: the transaction wrapper in
+  `infrastructure/postgres/Tenant.go` runs `SET LOCAL app.tenant_id = $1` and
+  `SET LOCAL app.actor_id = $2` before every transaction — bound to the transaction, so safe under
+  `pgbouncer` transaction pooling.
+* One exception sits inside the database: the trail's and the streams' drop functions
+  (`drop_audit_partition`, `drop_stream_partition`, migration 0484) and the move of a stray month
+  out of the trail's default partition (`move_audit_default_month`, 0485) set `app.tenant_id`
+  themselves, so that a partition's own policy admits each workspace's rows on a database whose
+  owner is neither superuser nor `BYPASSRLS` (§2.1.1). Its bound: owner's functions the leader calls in its
+  system scope; one workspace at a time; every read also names the workspace in its predicate, which
+  is what bounds it where the owner is a superuser; the caller's value restored before the function
+  returns. No standing read across workspaces is added.
+  One part of it reads across workspaces, and only where the owner bypasses row level security
+  (superuser or `BYPASSRLS`): 0484's count of the default partition's aged entries and 0485's
+  search for the oldest month each read the rows of the workspaces no longer in `tenant` together,
+  as an aggregate only - a count and an earliest moment; no row is returned and no other workspace
+  is read. On a database whose owner is bound by `FORCE` these reads see nothing, and such rows
+  raise no alert there (RB-A34).
 * A nested unit of work may not switch tenant (`postgres.tenant_switch_in_transaction`); a helper
   that may run inside somebody else's transaction reads in the ambient scope.
 * Without a context, every query returns zero rows — "nothing found", never another tenant's data.
@@ -619,7 +634,10 @@ purchase or billing platform can drive Hubtask: it pushes state in and reads use
   but are never switched off for being unreachable: the operator is told and the dead letters stay
   re-deliverable. Every event carries the workspace's id, reference, status, plan, version and
   moment, never content; "a limit reached" is sent once per crossing - again only after a create of
-  that kind was admitted, or at a changed limit - and "the AI budget spent" once a day. The same events are read
+  that kind was admitted, or at a changed limit - and "the AI budget spent" once a day. A restore
+  in place sends "restored" once, the workspace's address and state kept and its version raised;
+  a restore into a new workspace sends "created"; a whole-installation restore sends none. The
+  same events are read
   forward from a cursor (`GET /admin/events`), numbered in commit order (a number is drawn under an
   installation-wide lock held until the transaction ends), so a platform that was down misses
   nothing.

@@ -120,4 +120,17 @@ type References interface {
 	Containers(ctx context.Context, ids []shared.ID) ([]ContainerSummary, error)
 	// Backlinks returns the texts that point at the object, at most max.
 	Backlinks(ctx context.Context, target reference.Reference, limit int) ([]Backlink, error)
+	// Trashed returns the objects among the identifiers that are in the trash: trashed
+	// themselves, a page or a whiteboard of a trashed hub, or an entry of a trashed collection.
+	// Each names the hub and the collection the trash's rights are judged at.
+	Trashed(ctx context.Context, ids []shared.ID) ([]TrashedTarget, error)
+}
+
+// TrashedTarget is an object a reference points at that is in the trash. HubID is zero for a hub,
+// CollectionID for anything but an entry.
+type TrashedTarget struct {
+	Kind         reference.Kind
+	ID           shared.ID
+	HubID        shared.ID
+	CollectionID shared.ID
 }

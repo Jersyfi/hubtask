@@ -4,13 +4,14 @@
 -- current_tenant_id(), the same value row level security compares against (ADR-0010).
 
 -- name: InsertMediaObject :exec
+-- copied_from names the file a copy was made of, and is NULL for every other object (0501).
 INSERT INTO media_object (
   id, tenant_id, storage_key, file_name, mime_type, byte_size, usage, status,
-  ref_count, created_by, created_at
+  ref_count, created_by, created_at, copied_from
 ) VALUES (
   sqlc.arg('id'), current_tenant_id(), sqlc.arg('storage_key'), sqlc.narg('file_name'),
   sqlc.arg('mime_type'), sqlc.arg('byte_size'), sqlc.arg('usage'), sqlc.arg('status'),
-  0, sqlc.arg('created_by'), sqlc.arg('created_at')
+  0, sqlc.arg('created_by'), sqlc.arg('created_at'), sqlc.narg('copied_from')
 );
 
 -- name: FindMediaObject :one
@@ -56,8 +57,10 @@ WHERE id = sqlc.arg('id')::uuid AND status = 'PENDING_SCAN' AND deleted_at IS NU
 -- name: ClaimMediaObject :execrows
 -- A placement claims the object in its own transaction: zero rows is an object marked for
 -- deletion, which the caller answers media.not_found (UC-MED-03). Clearing the stamp is what keeps
--- a recount that waited on this row from marking it in the same pass.
-UPDATE media_object SET ref_count = ref_count + 1, unreferenced_since = NULL
+-- a recount that waited on this row from marking it in the same pass. A placement names its holder,
+-- which becomes the object's first place where it has none (migration 0494); other claims pass NULL.
+UPDATE media_object SET ref_count = ref_count + 1, unreferenced_since = NULL,
+  first_holder = COALESCE(first_holder, sqlc.narg('holder')::text)
 WHERE id = sqlc.arg('id')::uuid AND deleted_at IS NULL;
 
 -- name: AdjustMediaRefCount :execrows
@@ -356,6 +359,13 @@ SELECT EXISTS (SELECT 1 FROM whiteboard_template_media t
                WHERE t.tenant_id = current_tenant_id() AND t.media_id = sqlc.arg('media_id')::uuid
                  AND w.deleted_at IS NULL);
 
+-- name: MediaHeldByJumble :one
+-- Whether a jumble entry of the workspace lists an object: it is then read at the workspace, as the
+-- jumble is (Placing).
+SELECT EXISTS (SELECT 1 FROM jumble_entry j
+               WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+                 AND sqlc.arg('media_id')::uuid = ANY (j.attachments));
+
 -- name: ListMediaReferencingPages :many
 -- The pages that hold an object, for GetMedia's authorisation: whoever may read one of those pages
 -- may read the object, which the Knowledge context decides. A trashed page serves nothing until it
@@ -372,6 +382,34 @@ SELECT DISTINCT c.hub_id
 FROM cmdb_ci_media m JOIN cmdb_ci c ON c.tenant_id = m.tenant_id AND c.id = m.ci_id
 WHERE m.media_id = sqlc.arg('media_id')::uuid
 LIMIT 50;
+
+-- name: ListMediaHolders :many
+-- Every place that holds an object, each with the scope its right to change it is asked at - an
+-- entry's collection, the hub of a board, a page or an inventory object - for the editing door's
+-- question at one named place or at the first place (UC-MED-06). Bounded as the other sources are.
+SELECT 'item'::text AS kind, w.id, w.collection_id AS scope_id
+FROM work_item w WHERE w.cover_media_id = sqlc.arg('media_id')::uuid
+UNION
+SELECT 'item'::text, w.id, w.collection_id
+FROM item_attachment a JOIN work_item w ON w.id = a.item_id
+WHERE a.media_id = sqlc.arg('media_id')::uuid
+UNION
+SELECT 'whiteboard'::text, w.id, w.hub_id
+FROM whiteboard_media b JOIN whiteboard w ON w.tenant_id = b.tenant_id AND w.id = b.whiteboard_id
+WHERE b.media_id = sqlc.arg('media_id')::uuid AND w.deleted_at IS NULL
+UNION
+SELECT 'page'::text, p.id, p.hub_id
+FROM page_media g JOIN page p ON p.tenant_id = g.tenant_id AND p.id = g.page_id
+WHERE g.media_id = sqlc.arg('media_id')::uuid AND p.deleted_at IS NULL
+UNION
+SELECT 'ci'::text, c.id, c.hub_id
+FROM cmdb_ci_media m JOIN cmdb_ci c ON c.tenant_id = m.tenant_id AND c.id = m.ci_id
+WHERE m.media_id = sqlc.arg('media_id')::uuid
+LIMIT 200;
+
+-- name: MediaFirstHolder :one
+-- The place an object was first put, NULL where no placement after migration 0494 claimed it.
+SELECT first_holder FROM media_object WHERE id = sqlc.arg('media_id')::uuid;
 
 -- name: MediaServesAvatar :one
 -- Whether somebody shows the object as their picture, for GetMedia's authorisation: a picture is
@@ -406,6 +444,17 @@ ON CONFLICT DO NOTHING;
 -- name: DeleteItemAttachment :execrows
 DELETE FROM item_attachment
 WHERE item_id = sqlc.arg('item_id')::uuid AND media_id = sqlc.arg('media_id')::uuid;
+
+-- name: ItemCopyOf :one
+-- The copy of a file an entry already holds, so that an attach of the file again copies nothing
+-- (migration 0501). Read through the entry's own attachments; a marked copy is none.
+SELECT m.id FROM item_attachment a
+JOIN media_object m ON m.id = a.media_id
+WHERE a.item_id = sqlc.arg('item_id')::uuid
+  AND m.copied_from = sqlc.arg('source_id')::uuid
+  AND m.deleted_at IS NULL
+ORDER BY m.id
+LIMIT 1;
 
 -- name: ListItemAttachmentIDs :many
 -- The identifiers alone, ordered stably: what the attach and detach answers carry.

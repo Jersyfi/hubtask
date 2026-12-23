@@ -112,8 +112,18 @@ func TestAReplaceIsRefusedUnderAHoldAndKeepsTheWorkspacesHoldsWithout(t *testing
 		WHERE id = $1`, hold.String(), author); err != nil {
 		t.Fatalf("releasing the hold: %v", err)
 	}
+	// A clock the workspace wrote after the archive: the replace leaves no entity of the old
+	// workspace, so no clock either (data-catalog.md, `field_clock`, "with the entity").
+	if _, err := admin.Exec(ctx, `INSERT INTO field_clock (tenant_id, entity, entity_id, field, hlc)
+		SELECT tenant_id, 'work_item', id, 'title', '1797806278803:00000:device-1'
+		FROM work_item WHERE tenant_id = $1`, workspace.String()); err != nil {
+		t.Fatalf("writing a clock: %v", err)
+	}
 	if _, err := replace(); err != nil {
 		t.Fatalf("the replace with no hold in force: %v", err)
+	}
+	if clocks := rowsOfTenant(ctx, t, "field_clock", workspace); clocks != 0 {
+		t.Errorf("%d field clocks of the replaced workspace stayed", clocks)
 	}
 	var reason string
 	if err := admin.QueryRow(ctx,

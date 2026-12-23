@@ -5,7 +5,9 @@
 // hold the browser store to the same promises as the memory store where the tests run - Node has
 // no IndexedDB. What it fakes is the request-and-event shape: open with an upgrade, a transaction
 // over one object store with a compound key path, get/put/delete/getAll, an index with a unique
-// key cursor, and deleteDatabase. What a real engine does with the same calls is the browser
+// key cursor, and deleteDatabase. As the real store, read-write transactions run one after
+// another in the order they were made: one made while another is unfinished holds its requests
+// until that one completes. What a real engine does with the same calls is the browser
 // job's question (apps/webapp/e2e), which opens the real store in three engines.
 
 type Listener = (() => void) | null;
@@ -26,6 +28,23 @@ class FakeRequest<T> {
   succeed(result: T): void {
     this.result = result;
     this.#transaction?.issued();
+    this.#deliver();
+  }
+
+  /** Issued now; read or written once its transaction runs, which a writer before it holds back. */
+  issue(apply: () => T): void {
+    if (!this.#transaction) {
+      this.succeed(apply());
+      return;
+    }
+    this.#transaction.issued();
+    this.#transaction.run(() => {
+      this.result = apply();
+      this.#deliver();
+    });
+  }
+
+  #deliver(): void {
     queueMicrotask(() => {
       this.#transaction?.delivering();
       this.onsuccess?.();
@@ -50,18 +69,37 @@ class FakeTransaction {
   onabort: Listener = null;
   onerror: Listener = null;
   readonly #database: FakeDatabase;
+  /** What waits for the writer before this one to complete; undefined once this one runs. */
+  #held: (() => void)[] | undefined;
 
-  constructor(database: FakeDatabase) {
+  constructor(database: FakeDatabase, held: boolean) {
     this.#database = database;
+    this.#held = held ? [] : undefined;
     this.#deactivateLater();
+  }
+
+  run(apply: () => void): void {
+    if (this.#held) this.#held.push(apply);
+    else apply();
+  }
+
+  /** The writer before this one completed: what this one was asked runs now, in order. */
+  start(): void {
+    const held = this.#held ?? [];
+    this.#held = undefined;
+    for (const apply of held) apply();
+    if (held.length === 0) this.#deactivateLater();
   }
 
   #deactivateLater(): void {
     setTimeout(() => {
       this.#active = false;
-      if (this.#outstanding === 0 && !this.#finished) {
+      if (this.#outstanding === 0 && !this.#finished && !this.#held) {
         this.#finished = true;
-        setTimeout(() => this.oncomplete?.(), 0);
+        setTimeout(() => {
+          this.oncomplete?.();
+          this.#database.completed(this);
+        }, 0);
       }
     }, 0);
   }
@@ -105,7 +143,7 @@ class FakeIndex {
 
   getAll(value: unknown): FakeRequest<unknown[]> {
     const request = new FakeRequest<unknown[]>(this.#transaction);
-    request.succeed([...this.#rows.values()].filter((row) => row[this.#field] === value).map((row) => structuredClone(row)));
+    request.issue(() => [...this.#rows.values()].filter((row) => row[this.#field] === value).map((row) => structuredClone(row)));
     return request;
   }
 
@@ -158,26 +196,33 @@ class FakeObjectStore {
   get(key: unknown): FakeRequest<unknown> {
     const request = new FakeRequest<unknown>(this.#transaction);
     // A fresh object per read, as the real store deserialises one.
-    const held = this.#rows.get(keyOf(key));
-    request.succeed(held === undefined ? undefined : structuredClone(held));
+    request.issue(() => {
+      const held = this.#rows.get(keyOf(key));
+      return held === undefined ? undefined : structuredClone(held);
+    });
     return request;
   }
 
   put(row: Record<string, unknown>): FakeRequest<unknown> {
     const key = this.#keyPath.map((part) => row[part]);
-    // Structured clone, as the real store serialises: a caller mutating what it put must not
-    // mutate what is held.
+    // Structured clone at the call, as the real store serialises: a caller mutating what it put
+    // must not mutate what is held.
+    const copy = structuredClone(row);
     const request = new FakeRequest<unknown>(this.#transaction);
     // Issued first: on an inactive transaction the request throws, and nothing is written.
-    request.succeed(key);
-    this.#rows.set(keyOf(key), structuredClone(row));
+    request.issue(() => {
+      this.#rows.set(keyOf(key), copy);
+      return key;
+    });
     return request;
   }
 
   delete(key: unknown): FakeRequest<undefined> {
     const request = new FakeRequest<undefined>(this.#transaction);
-    request.succeed(undefined);
-    this.#rows.delete(keyOf(key));
+    request.issue(() => {
+      this.#rows.delete(keyOf(key));
+      return undefined;
+    });
     return request;
   }
 }
@@ -185,6 +230,7 @@ class FakeObjectStore {
 class FakeDatabase {
   readonly objectStoreNames: { contains(name: string): boolean };
   onversionchange: Listener = null;
+  onclose: Listener = null;
   closed = false;
   readonly stores = new Map<string, { rows: Map<string, Record<string, unknown>>; keyPath: string[]; indexes: Map<string, string> }>();
 
@@ -198,9 +244,22 @@ class FakeDatabase {
     return new FakeObjectStore(store.rows, store.keyPath, store.indexes, undefined);
   }
 
-  transaction(_name: string, _mode: string): FakeTransaction {
+  /** The read-write transactions not yet completed, in the order they were made. */
+  readonly #writers: FakeTransaction[] = [];
+
+  transaction(_name: string, mode: string): FakeTransaction {
     if (this.closed) throw new DOMException('the database is closed', 'InvalidStateError');
-    return new FakeTransaction(this);
+    if (mode !== 'readwrite') return new FakeTransaction(this, false);
+    const transaction = new FakeTransaction(this, this.#writers.length > 0);
+    this.#writers.push(transaction);
+    return transaction;
+  }
+
+  completed(transaction: FakeTransaction): void {
+    const at = this.#writers.indexOf(transaction);
+    if (at < 0) return;
+    this.#writers.splice(at, 1);
+    if (at === 0) this.#writers[0]?.start();
   }
 
   close(): void {
@@ -226,6 +285,24 @@ export class FakeIndexedDb {
       request.onsuccess?.();
     });
     return request;
+  }
+
+  /** The browser clears the site's data: the database is gone, its open connection ended by force. */
+  clearSiteData(name: string): void {
+    const database = this.databases.get(name);
+    this.databases.delete(name);
+    database?.close();
+    database?.onclose?.();
+  }
+
+  /**
+   * Another tab deletes the database: this one's connection is asked to close first, and the
+   * deletion is blocked, the database standing, while it does not.
+   */
+  deleteElsewhere(name: string): void {
+    const database = this.databases.get(name);
+    database?.onversionchange?.();
+    if (database?.closed) this.databases.delete(name);
   }
 
   deleteDatabase(name: string): FakeRequest<undefined> {

@@ -62,7 +62,8 @@ type RESTDoor struct {
 	// QueryAs renames a query parameter to the input the use case reads (`x-hubtask-rest-query`).
 	QueryAs map[string]string
 	// Request names what the request itself carries that the use case reads - the host, the
-	// workspace header, the user agent, the remote address (`x-hubtask-rest-request`).
+	// workspace header, the user agent, the remote address, a first-party client's build
+	// (`x-hubtask-rest-request`).
 	Request []string
 	// Empty says the successful answer has no body, whatever its status.
 	Empty bool
@@ -123,7 +124,9 @@ type RESTDoor struct {
 }
 
 // requestInputs are the inputs a door can draw from the request rather than from its members.
-var requestInputs = map[string]bool{"host": true, "tenant_header": true, "user_agent": true, "remote_addr": true}
+var requestInputs = map[string]bool{
+	"host": true, "tenant_header": true, "user_agent": true, "remote_addr": true, "client_build": true,
+}
 
 type pathArg struct{ Input, Value string }
 

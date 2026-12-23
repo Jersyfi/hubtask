@@ -264,6 +264,55 @@ test('chromium: 1280 px — You: a picture of one’s own is uploaded, shown and
   assert.deepEqual(failures, []);
 });
 
+// A picture the server refuses is said at its field: the reason is the upload's description, said
+// once, and the focus stays on the upload so the person can choose again (scene pictures-refused).
+test('chromium: 1280 px — You: a refused picture is said at its field', async (t) => {
+  const browser = await sharedChromium(t);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  t.after(() => context.close());
+  await context.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
+    if (path === '/media' && request.method() === 'POST') {
+      return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({ status: 422, code: 'media.avatar_not_an_image' }) });
+    }
+    if (path === '/accounts/me') return route.fulfill({ json: ACCOUNT });
+    return answer(route);
+  });
+  await context.addInitScript(() => {
+    sessionStorage.setItem('hubtask.bearer', 'e2e-bearer');
+    sessionStorage.setItem('hubtask.refresh', 'e2e-refresh');
+  });
+  const page = await context.newPage();
+  const failures = [];
+  page.on('pageerror', (error) => failures.push(String(error)));
+  await page.goto(`${served.origin}/profile`);
+  await page.locator('main').getByRole('img', { name: ACCOUNT.display_name }).waitFor({ timeout: 15_000 });
+
+  await page.locator('input[type="file"]').setInputFiles({ name: 'clip.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
+  const upload = page.getByRole('button', { name: 'Upload a picture' });
+  await page.getByText('A picture of yourself has to be').first().waitFor({ timeout: 10_000 });
+  const described = await upload.evaluate((button) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? '');
+  assert.match(described, /A picture of yourself has to be/, 'the reason is not the upload\'s description');
+  assert.equal(await page.locator('[role="alert"]', { hasText: 'A picture of yourself has to be' }).count(), 0, 'the reason is said twice');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Upload a picture');
+
+  // A second refusal with the keyboard's focus already on the upload: the focus stays and the
+  // reason is still its description. Whether it is said again is not asserted: that needs a
+  // polite live region on `UploadField`'s error (stage 6, build-state.md §5).
+  await upload.focus();
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Upload a picture');
+  await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/media') && response.status() === 422),
+    page.locator('input[type="file"]').setInputFiles({ name: 'clip-2.png', mimeType: 'image/png', buffer: Buffer.from('still not a picture') }),
+  ]);
+  await page.getByText('A picture of yourself has to be').first().waitFor({ timeout: 10_000 });
+  const again = await upload.evaluate((button) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? '');
+  assert.match(again, /A picture of yourself has to be/, 'the second reason is not the upload\'s description');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Upload a picture', 'the focus left the upload');
+  assert.deepEqual(failures, []);
+});
+
 // "Mark the moments" is the account's (ADR-0043), so it moved from *On this device* to *You*
 // (ux-inventory.md §E7): the device screen keeps the theme and motion alone, and the switch on
 // *You* writes the account's preference.

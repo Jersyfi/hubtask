@@ -2029,6 +2029,10 @@ class Client:
         """Carry out again the erasures of a rewound period"""
         return self._call("POST", "/admin/tenants/{tenantId}:reapply-erasures", {"tenantId": tenant_id}, None, {"X-Hubtask-Step-Up": step_up}, body, "json", "application/json", "json")
 
+    def replace_cases(self, tenant_id: str, body: "CaseReplaceRequest", *, step_up: str | None = None) -> "CaseReplaceResult":
+        """Write again the data subject cases of a rewound period"""
+        return self._call("POST", "/admin/tenants/{tenantId}:replace-cases", {"tenantId": tenant_id}, None, {"X-Hubtask-Step-Up": step_up}, body, "json", "application/json", "json")
+
     def export_tenant(self, tenant_id: str, body: "TenantExportRequest") -> "JobRef":
         """Export a workspace whole"""
         return self._call("POST", "/admin/tenants/{tenantId}:export", {"tenantId": tenant_id}, None, {}, body, "json", "application/json", "json")
@@ -3437,9 +3441,9 @@ class Client:
         """POST /media/{mediaId}:pdf"""
         return self._call("POST", "/media/{mediaId}:pdf", {"mediaId": media_id}, None, {}, body, "json", "application/json", "raw")
 
-    def start_media_editing(self, media_id: str) -> "MediaEditingSession":
+    def start_media_editing(self, media_id: str, *, query: dict[str, Any] | None = None) -> "MediaEditingSession":
         """POST /media/{mediaId}:edit"""
-        return self._call("POST", "/media/{mediaId}:edit", {"mediaId": media_id}, None, {}, None, "none", None, "json")
+        return self._call("POST", "/media/{mediaId}:edit", {"mediaId": media_id}, query, {}, None, "none", None, "json")
 
     def read_document_server(self) -> "DocumentServer":
         """The workspace's document server"""
@@ -3913,7 +3917,7 @@ class Client:
         """Read one version of a whiteboard"""
         return self._call("GET", "/whiteboards/{whiteboardId}/versions/{seq}", {"whiteboardId": whiteboard_id, "seq": seq}, None, {}, None, "none", None, "json")
 
-    def name_whiteboard_version(self, whiteboard_id: str, seq: str, body: "PageVersionName") -> "PageVersionNamed":
+    def name_whiteboard_version(self, whiteboard_id: str, seq: str, body: "WhiteboardVersionName") -> "PageVersionNamed":
         """Name a version of a whiteboard"""
         return self._call("PATCH", "/whiteboards/{whiteboardId}/versions/{seq}", {"whiteboardId": whiteboard_id, "seq": seq}, None, {}, body, "json", "application/merge-patch+json", "json")
 

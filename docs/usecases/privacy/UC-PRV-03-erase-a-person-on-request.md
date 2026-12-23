@@ -7,7 +7,7 @@ deployments: [D2, D3, D4, D5, D6, D7]
 serves: [P-03, P-04, P-08, P-11]
 state: verified
 tasks: [E-10, E-11, H-13, F4-20, PH-01, PH-09, CP-17]
-checked_by: [core/application/service/privacy/Erasure_test.go, core/application/service/privacy/Perform_test.go, test/integration/privacy_test.go, test/privacy/PG2_deletion_test.go, core/domain/model/privacy/Request_test.go, core/domain/model/privacy/Plan_test.go, core/application/service/privacy/Preview_test.go, core/application/service/privacy/Remainder_test.go, test/integration/privacy_hold_test.go, test/integration/privacy_remainder_test.go, test/retention/account_hold_test.go, test/contract/privacy_kept_test.go, apps/webapp/e2e/privacy.test.mjs, test/integration/privacy_hold_restricted_test.go, test/integration/privacy_restricted_test.go, test/integration/ai_restricted_test.go, test/integration/automation_restricted_test.go, test/integration/privacy_trail_test.go, docs/evidence/PH-08-D4-2026-10-13.md, core/application/service/privacy/LastOwner_test.go]
+checked_by: [core/application/service/privacy/Erasure_test.go, core/application/service/privacy/Perform_test.go, test/integration/privacy_test.go, test/privacy/PG2_deletion_test.go, core/domain/model/privacy/Request_test.go, core/domain/model/privacy/Plan_test.go, core/application/service/privacy/Preview_test.go, core/application/service/privacy/Remainder_test.go, test/integration/privacy_hold_test.go, test/integration/privacy_remainder_test.go, test/retention/account_hold_test.go, test/contract/privacy_kept_test.go, apps/webapp/e2e/privacy.test.mjs, test/integration/privacy_hold_restricted_test.go, test/integration/privacy_restricted_test.go, test/integration/privacy_signin_test.go, test/integration/ai_restricted_test.go, test/integration/automation_restricted_test.go, test/integration/privacy_trail_test.go, docs/evidence/PH-08-D4-2026-10-13.md, core/application/service/privacy/LastOwner_test.go, presentation/worker/PrivacyRequest_test.go, core/application/service/privacy/Requests_test.go]
 ---
 
 # Erase a person on request
@@ -34,12 +34,14 @@ trail the person's old entries stay, and every read of them now shows a pseudony
    `access.not_permitted`.
 2. A case with no mode chosen is carried out as *anonymise*.
 3. After *anonymise*: the account shows as *former user* with no address and no password; the
-   tasks and comments the person wrote are still there; their sessions and tokens are ended and
-   their assignments released.
+   tasks and comments the person wrote are still there; their sessions and tokens are ended;
+   nothing they signed in with is left — no earlier password, second factor, recovery code,
+   passkey, single-sign-on link or app they allowed; and their assignments released.
 4. After *delete in full*: additionally, every comment the person wrote is gone, and a restore of
    an older archive does not bring it back.
 5. *Delete in full* for a person who still runs automation rules is refused with
-   `privacy.erasure_blocked_by_rule`, naming what to do first.
+   `privacy.erasure_blocked_by_rule`, naming what to do first; the case waits with that reason,
+   nothing is erased, and the owner starts it again on the same case.
 6. The person's trail entries remain, every read and export of them shows the same pseudonym, and
    the chain still verifies.
 7. The erasure writes one `dsr.erased` entry with counts per place data was removed from, and no
@@ -58,9 +60,13 @@ trail the person's old entries stay, and every read of them now shows a pseudony
     what a hold will keep.
 12. Releasing the hold carries out the rest of the erasure by itself, and the case records it.
 13. A hold on an account covers the entries that person created, their comments, their attachments
-    and the account itself, and stops the account's erasure and deletion — not its sign-in.
+    and the account itself, and stops the account's erasure and deletion — not its sign-in: the
+    account keeps its password and passkeys.
 14. The erasure of the workspace's only owner is refused with `memberships.last_owner`, naming what
-    to do first — make somebody else Owner; the case's deadline keeps running.
+    to do first — make somebody else Owner; the case's deadline keeps running; the case waits with
+   that reason.
+15. An erasure that failed until the system stopped trying waits with that reason; it is not shown
+    as being answered and cannot be marked answered.
 
 ## Where it ends
 

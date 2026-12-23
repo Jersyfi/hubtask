@@ -5,8 +5,8 @@
   // *Try again* (`specification-client.md` §3.5); a save held by an object of a newer Hubtask, in the
   // information tone, with *Show the object* and, once a newer release is out, *Reload* (D-29); a
   // writer's board still waiting for its live document, at the first refused act or after 2 s
-  // (D-30, §3.3); and how full the board is, from four fifths of its
-  // nearest limit on (W-14), its first sentence bold and the numbers after it on one line. On a
+  // (D-30, §3.3); on a phone, a change too large to send, with *Try again* (scene
+  // live-too-large-board); and how full the board is, from four fifths of its nearest limit on (W-14), its first sentence bold and the numbers after it on one line. On a
   // phone the fullness note is its title alone, across the top, the numbers standing in the bar's
   // line. The refusal at the limit is the toast of the act that would pass it.
   import { Banner, Button } from '@hubtask/design-system/components';
@@ -26,6 +26,9 @@
     : t(`app.whiteboards.full_${full.of}`, { used: count(full.used), maximum: count(full.maximum) }),
   );
   const isFailed = $derived(store.saveFailed && store.writable && store.mode === 'surface');
+  // A change too large to send: on a phone the island's detail and *Try again* stand here, its
+  // word in the bar's line.
+  const isTooLarge = $derived(viewport.isCompact && store.status === 'refused' && store.refusedFor === 'too_large');
   const held = $derived(store.writable ? store.heldByNewer : undefined);
   // Read again at each refusal: the builds heard are not reactive, and a board's saves are answers.
   const isDue = $derived(held ? isReleaseDue() : false);
@@ -34,7 +37,7 @@
   const waits = $derived(store.waitSaid && store.connectingReason ? t(WAITS[store.connectingReason] ?? store.connectingReason) : undefined);
 </script>
 
-{#if (full || isFailed || store.writable) && store.mode === 'surface'}
+{#if (full || isFailed || isTooLarge || store.writable) && store.mode === 'surface'}
   <div class="notes" class:compact={viewport.isCompact}>
     {#if store.writable}
       <!-- Both statuses stand mounted, empty and unseen, and take their sentence when it comes: a status
@@ -48,6 +51,14 @@
             {#if held?.id !== undefined}<Button size="sm" tone="secondary" onclick={() => store.showHeld()}>{t('app.whiteboards.show_object')}</Button>{/if}
             {#if isDue}<Button size="sm" tone="secondary" onclick={() => location.reload()}>{t('app.whiteboards.reload')}</Button>{/if}
           {/snippet}
+        </Banner>
+      </div>
+    {/if}
+    {#if isTooLarge}
+      <div class="note" data-board-too-large>
+        <Banner tone="danger">
+          {t('app.live.too_large')}
+          {#snippet action()}<Button size="sm" tone="secondary" icon="rotate-cw" onclick={() => store.retryLive()}>{t('app.retry')}</Button>{/snippet}
         </Banner>
       </div>
     {/if}

@@ -10,6 +10,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/port/audit"
@@ -205,7 +206,8 @@ func (h NamePageVersion) Descriptor() usecase.Descriptor {
 
 // RestorePageVersion brings an older version back as the page's newest: nothing in between is
 // lost, the restore is a version of its own (P-03, UC-DOC-06). In a space with drafts a published
-// page's restore waits in its draft, as any change to its title and body does (UC-DOC-15).
+// page's restore waits in its draft, as any change to its title and body does (UC-DOC-15). Either
+// way the page's live document starts anew, and every open editor continues from the version.
 type RestorePageVersion struct{ Space Space }
 
 // Execute restores the version.
@@ -253,6 +255,9 @@ func (h RestorePageVersion) restore(
 				domain.Change{Title: &version.Title, Body: &version.Body}); err != nil {
 				return err
 			}
+			if err := h.Space.resetLive(ctx, current.ID, realtime.CauseRestore); err != nil {
+				return err
+			}
 			return h.Space.record(ctx, actor, PageVersionBackAction, pageTarget, current.ID, audited, now)
 		}
 		last, found, err := h.Space.Pages.LastVersion(ctx, current.ID)
@@ -276,6 +281,9 @@ func (h RestorePageVersion) restore(
 		if err := h.Space.Pages.InsertVersion(ctx, restored); err != nil {
 			return err
 		}
+		if err := h.Space.resetLive(ctx, current.ID, realtime.CauseRestore); err != nil {
+			return err
+		}
 		if err := h.Space.announce(ctx, actor, next); err != nil {
 			return err
 		}
@@ -291,7 +299,7 @@ func (h RestorePageVersion) Descriptor() usecase.Descriptor {
 		Summary: "Brings an older version of a page back: its title and body become the page's, written " +
 			"as a new version that names the one it restored, so nothing in between is lost. In a " +
 			"space with drafts a published page's restore waits in its draft until it is published.",
-		SideEffects: "Writes the page and a new version - or the page's draft in a space with drafts - and an audit entry.",
+		SideEffects: "Writes the page and a new version - or the page's draft in a space with drafts - and an audit entry, and starts the page's live document anew.",
 		TokenScope:  pagesWrite,
 		Input: []usecase.Field{
 			{Name: "page_id", Kind: usecase.KindID, Required: true, Description: "The page."},

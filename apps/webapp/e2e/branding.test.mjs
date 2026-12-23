@@ -390,9 +390,10 @@ test('chromium: 1280 px — once the bytes are sent, Cancel gives way to what is
 });
 
 // UC-INS-22 checks 10 and 11: a lock from above leaves no control and names who set it - once, by
-// the chip, as *Private hubs allowed* says it.
-for (const [lock, words, level] of [['INSTANCE', 'Locked by the installation', 'installation'], ['PLAN', 'Locked by your plan', 'plan']]) {
-  test(`chromium: 1280 px — switched off by the ${level}, the group names it once and offers nothing`, async (t) => {
+// the chip, as *Private hubs allowed* says it. The fixture's installation is a single one, whose
+// lock applies to every workspace (UC-INS-09 check 5).
+for (const [lock, words, level, who] of [['INSTANCE', 'Locked for every workspace', 'every workspace', 'installation'], ['PLAN', 'Locked by your plan', 'plan', 'plan']]) {
+  test(`chromium: 1280 px — switched off by the ${who}, the group names it once and offers nothing`, async (t) => {
     const browser = await sharedChromium(t);
     const { page, failures, close } = await open(browser, {
       held: { ...NONE, allowed: false },

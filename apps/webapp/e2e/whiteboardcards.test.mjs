@@ -188,6 +188,39 @@ test('chromium: a page\'s card shows its title and a board\'s its title and how 
   assert.deepEqual(failures, []);
 });
 
+test('chromium: a card of an entry in the trash says *In the trash*, with no title, to a reader of its place; one out of reach says it is not available (scene live-trashed-card)', async (t) => {
+  const browser = await sharedChromium(t);
+  const trashed = '01a0e2e0-0000-7000-8000-00000000c0f1';
+  const hidden = '01a0e2e0-0000-7000-8000-00000000c0f2';
+  const elements = [
+    { id: 't1', kind: 'CARD', x: 0, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: trashed } },
+    { id: 'h1', kind: 'CARD', x: 320, y: 0, width: 260, height: 112, target: { kind: 'ENTRY', id: hidden } },
+  ];
+  // As the server answers: the trashed entry its address and the reason alone, the other its address.
+  const targets = [{ kind: 'ENTRY', id: trashed, anchor: null, available: false, unavailable_reason: 'TRASHED' }];
+  const { page, context, failures, canvas } = await open(browser, { elements, targets });
+  t.after(() => context.close());
+  const trashedCard = canvas.locator('g.card[data-id=t1]');
+  const hiddenCard = canvas.locator('g.card[data-id=h1]');
+  // The words drawn on the card; its title element says them too, as its name.
+  await trashedCard.locator('text.words', { hasText: 'In the trash' }).waitFor({ timeout: 10_000 });
+  assert.equal(await trashedCard.getAttribute('data-card-reach'), 'trashed');
+  assert.equal((await trashedCard.locator('title').textContent()).trim(), 'In the trash', 'the card\'s name does not say it is in the trash');
+  assert.equal(await trashedCard.getByText('Not available to you').count(), 0);
+  assert.equal(await trashedCard.locator('.open-key').count(), 0, 'a trashed card opens its entry');
+  assert.equal(await hiddenCard.getByText('Not available to you').count(), 1);
+  assert.equal(await hiddenCard.getByText('In the trash').count(), 0, 'a card out of reach says it is in the trash');
+  // The list a keyboard and a screen reader use says the same of each card (clients.md).
+  await page.locator('[data-board-menu]').click();
+  await page.getByRole('menu', { name: 'More on this whiteboard' }).getByRole('menuitem', { name: 'Show as a list' }).click();
+  const list = page.locator('[data-board-list]');
+  await list.waitFor({ timeout: 5_000 });
+  const rows = (await list.locator('.words').allTextContents()).map((each) => each.trim());
+  assert.ok(rows.includes('In the trash'), `the list says ${JSON.stringify(rows)} of the trashed card`);
+  assert.ok(rows.includes('Not available to you'), `the list says ${JSON.stringify(rows)} of the card out of reach`);
+  assert.deepEqual(failures, []);
+});
+
 test('chromium: a card\'s open mark opens in a new tab with Ctrl or ⌘ (D-39), and a web link\'s ↗ opens on a plain click as a card\'s mark does', async (t) => {
   const browser = await sharedChromium(t);
   const elements = [...CARDS, { id: 'l1', kind: 'LINK', x: 0, y: 200, width: 260, height: 64, url: 'https://example.org/plan' }];
@@ -1467,11 +1500,19 @@ test('chromium: a version brought back over another closes the first one\'s mess
   await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n3"]'), null, { timeout: 5_000 });
   assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since']);
 
-  // The other version over it: every object the first one changed holds a later value.
+  // The other version over it: every object the first one changed holds a later value. Its saves
+  // are held, as on a slow network: the board shows the version before they are answered.
+  const held = { routes: [], isOpen: false };
+  await page.route(`**/api/v1/whiteboards/${BOARD_ID}`, (route) => (held.isOpen || route.request().method() !== 'PATCH' ? route.fallback() : held.routes.push(route)));
   await bringBack(0);
   await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n2"]'), null, { timeout: 5_000 });
-  await said.nth(1).waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {});
-  assert.equal(await said.count(), 1, 'the first version\'s message still offers an *Undo* that changes nothing');
+  // Once the board shows the version, its message stands, and the first one's is gone. The walk
+  // proves that only while a save is held: one answered already would let the message wait on it.
+  assert.ok(held.routes.length >= 1, 'no save was held, so the walk proved nothing about the version before its save');
+  assert.equal(await said.count(), 1, 'the board shows the version with no message, or the first version\'s message still offers an *Undo* that changes nothing');
+  assert.match(await said.textContent(), /The version of .+ is back on the whiteboard/u, 'the message standing is not the brought-back version\'s');
+  held.isOpen = true;
+  await Promise.all(held.routes.map((route) => route.fallback()));
   await said.getByRole('button', { name: 'Undo' }).click();
   await page.waitForFunction(() => document.querySelector('[role="application"] g.object[data-id="n3"]'), null, { timeout: 5_000 });
   assert.deepEqual((await drawnWords(page)).sort(), ['n1:Words of then', 'n3:Gone since'], 'the second version\'s *Undo* did not take it back');

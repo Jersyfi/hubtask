@@ -460,6 +460,45 @@ func (r EntryLinkRepository) Containers(ctx context.Context, ids []shared.ID) ([
 	return out, nil
 }
 
+// Trashed returns the objects among the identifiers that are in the trash, with the hub and the
+// collection the trash's rights are judged at.
+func (r EntryLinkRepository) Trashed(ctx context.Context, ids []shared.ID) ([]repository.TrashedTarget, error) {
+	if len(ids) == 0 {
+		return []repository.TrashedTarget{}, nil
+	}
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := uuidsOf(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := queries.TrashedReferenceTargets(ctx, keys)
+	if err != nil {
+		return nil, linkReadError(err, "reading the trashed objects a reference points at")
+	}
+	out := make([]repository.TrashedTarget, 0, len(rows))
+	for _, row := range rows {
+		id, err := idFrom(row.ID)
+		if err != nil {
+			return nil, err
+		}
+		hub, err := optionalID(row.HubID)
+		if err != nil {
+			return nil, err
+		}
+		collection, err := optionalID(row.CollectionID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, repository.TrashedTarget{
+			Kind: reference.Kind(row.Kind), ID: id, HubID: hub, CollectionID: collection,
+		})
+	}
+	return out, nil
+}
+
 // Backlinks returns the texts that point at the object.
 func (r EntryLinkRepository) Backlinks(ctx context.Context, target reference.Reference, limit int) ([]repository.Backlink, error) {
 	queries, err := queriesFrom(ctx)

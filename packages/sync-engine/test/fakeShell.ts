@@ -25,10 +25,26 @@ export class FakeShell {
   /** Every command, in order. */
   readonly commands: string[] = [];
 
+  /**
+   * Commands answered a timer later than they were called. The shell runs each command off the
+   * main thread, in no fixed order, so a command called later may land first.
+   */
+  readonly #late: ReadonlySet<string>;
+
+  constructor(late: readonly string[] = []) {
+    this.#late = new Set(late);
+  }
+
   readonly call: ShellCall = async (command, raw) => {
     await Promise.resolve();
+    if (this.#late.has(command)) await new Promise((resolve) => setTimeout(resolve, 5));
     this.commands.push(command);
     const { name, collection = '', id = '', value } = raw as unknown as Args;
+    // The shell's commands take the identifier as a `String` (`lib.rs`): a call without one is
+    // refused before it reaches the copy, as the real shell refuses it.
+    if (['copy_get', 'copy_put', 'copy_delete', 'copy_delete_if'].includes(command) && typeof (raw as unknown as Args).id !== 'string') {
+      throw new Error(`invalid args \`id\` for command \`${command}\``);
+    }
     const rows = () => {
       this.keys.add(name);
       let file = this.files.get(name);
@@ -51,6 +67,14 @@ export class FakeShell {
       case 'copy_delete':
         rows().delete(`${collection}\u0000${id}`);
         return null;
+      case 'copy_delete_if': {
+        if (typeof value !== 'string') throw new TypeError('the shell compares text');
+        // One statement in the shell: the record goes only where it still holds the text given.
+        const key = `${collection}\u0000${id}`;
+        if (rows().get(key) !== value) return false;
+        rows().delete(key);
+        return true;
+      }
       case 'copy_all':
         return ofCollection().map(([, text]) => text);
       case 'copy_collections':

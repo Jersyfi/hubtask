@@ -6,6 +6,7 @@ package privacy
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -114,8 +115,18 @@ type LastMember interface {
 // what an operator reads afterwards: "the person is gone" is not a statement anybody can check,
 // and a count per location is.
 type Erased struct {
-	Mode          domain.ErasureMode
-	Credentials   int
+	Mode domain.ErasureMode
+	// Credentials are the tokens, feeds, devices and passkeys, and an invitation ended.
+	Credentials int
+	// SecondFactors to AppGrants are the ways in the sign-in step ended where the account ends;
+	// Connections are the file stores and pending authorisations it ends in every erasure.
+	SecondFactors int
+	RecoveryCodes int
+	Passwords     int
+	ProviderLinks int
+	Sessions      int
+	AppGrants     int
+	Connections   int
 	Notifications int
 	// AiDrafts are what AI drafted for the person alone and the words they asked with.
 	AiDrafts int
@@ -135,7 +146,9 @@ type Erased struct {
 	// deletion, and stripped of the address and the account in the mode that keeps the workspace's
 	// content.
 	Intake int
-	Media  int
+	// Media are the files marked for removal; their bytes go after the transaction, and one the
+	// store will not release is left to the media reconciliation.
+	Media int
 	// AccountRemoved, AccountAnonymised and AccountKept are the three ends, and at most one of them
 	// is true - none for a case about an address nobody here holds.
 	AccountRemoved    bool
@@ -158,7 +171,10 @@ func integrationsBlock(acting repository.IntegrationsAs) error {
 		})
 }
 
-// Erase carries out the case's erasure, as far as no legal hold keeps it.
+// errCaseMovedOn is an erasure whose case was no longer in progress once its lock was granted.
+var errCaseMovedOn = errors.New("privacy: the case moved on before the erasure held it")
+
+// EraseAndSettle carries out the case's erasure, as far as no legal hold keeps it.
 //
 // The order is the one the data catalogue's deletion paths imply, and it is deliberate: the case is
 // locked and the holds are read first, so that what is kept is decided once and under the lock a
@@ -167,19 +183,25 @@ func integrationsBlock(acting repository.IntegrationsAs) error {
 // entries and tombstones; the bytes outside the transaction, because a bucket is an external
 // dependency (observability-reliability.md §8); and the account row last, because everything above
 // names it. What each hold kept is recorded in the same transaction that decided it.
-func (e Eraser) Erase(
+//
+// settle, where given, runs at the end of the erasure's own transaction, still under the case's
+// lock: the job completes the case there, so a second job that waited at the lock finds it
+// completed and erases nothing.
+func (e Eraser) EraseAndSettle(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request,
+	settle func(context.Context, Erased) error,
 ) (Erased, error) {
-	return e.erase(ctx, actor, request, ErasedAction)
+	return e.erase(ctx, actor, request, ErasedAction, settle)
 }
 
+// erase is the erasure; settle, where given, runs last inside its transaction.
 func (e Eraser) erase(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request, action audit.Action,
-	extra ...audit.Change,
+	settle func(context.Context, Erased) error, extra ...audit.Change,
 ) (Erased, error) {
 	if request.SubjectAccountID.IsZero() {
 		if address := strings.ToLower(strings.TrimSpace(request.SubjectEmail)); address != "" && e.Addresses != nil {
-			return e.eraseAddress(ctx, actor, request, address, action, extra...)
+			return e.eraseAddress(ctx, actor, request, address, action, settle, extra...)
 		}
 		// A case about an address nobody here holds. There is nothing in this workspace to erase,
 		// and saying so is the honest answer rather than an error: the person asked, and the
@@ -196,7 +218,7 @@ func (e Eraser) erase(
 	var orphaned []repository.Medium
 
 	err := e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		plan, err := e.plan(ctx, request)
+		plan, err := e.plan(ctx, request, action == ErasedAction)
 		if err != nil {
 			return err
 		}
@@ -267,13 +289,22 @@ func (e Eraser) erase(
 		}
 
 		// Credentials and notifications go whatever is kept: they are no evidence, and no hold in
-		// this system reaches them (data-protection.md §4.1). A kept account keeps its password,
-		// so the person still signs in; an invitation nobody accepted ends.
+		// this system reaches them (data-protection.md §4.1). An invitation nobody accepted ends.
 		credentials, err := e.Erasure.RevokeCredentials(ctx, subject, now)
 		if err != nil {
 			return err
 		}
-		erased.Credentials = credentials
+		// The connections to other servers go in every erasure, for the same reason. A kept
+		// account keeps its other ways in, its password and passkeys, so the person still signs
+		// in (UC-PRV-03 check 13); an account that ends loses them all.
+		ended, err := e.Erasure.EndSignIn(ctx, subject, plan.Account != domain.AccountKept, now)
+		if err != nil {
+			return err
+		}
+		erased.Credentials = credentials + ended.Passkeys
+		erased.SecondFactors, erased.RecoveryCodes, erased.Passwords = ended.SecondFactors, ended.RecoveryCodes, ended.Passwords
+		erased.ProviderLinks, erased.Sessions, erased.AppGrants = ended.ProviderLinks, ended.Sessions, ended.AppGrants
+		erased.Connections = ended.Connections
 
 		// The person's own rules are their configuration, like an AI draft for them alone: they go
 		// whatever is kept. The count above is of the workspace's rules only.
@@ -373,7 +404,20 @@ func (e Eraser) erase(
 				return err
 			}
 		}
-		return e.Kept.RecordKept(ctx, request.ID, plan.Kept, now)
+		if err := e.Kept.RecordKept(ctx, request.ID, plan.Kept, now); err != nil {
+			return err
+		}
+		// The entry before the case is settled, in the same transaction: a case completed without
+		// its entry would never get it (UC-PRV-03 check 7). The files are counted as marked; their
+		// bytes go after the commit.
+		erased.Media = len(orphaned)
+		if err := e.record(ctx, actor, request, erased, action, now, extra...); err != nil {
+			return err
+		}
+		if settle == nil {
+			return nil
+		}
+		return settle(ctx, erased)
 	})
 	if err != nil {
 		return Erased{}, err
@@ -382,24 +426,40 @@ func (e Eraser) erase(
 	// The bytes, outside every transaction. A medium whose row is gone and whose bytes are not is
 	// a file nothing in this system knows about; the other order would be a row pointing at
 	// nothing, which the reconciliation would then hunt for ever.
-	erased.Media = e.discardBytes(ctx, actor, orphaned, now)
-
-	if err := e.record(ctx, actor, request, erased, action, now, extra...); err != nil {
-		return Erased{}, err
-	}
+	e.discardBytes(ctx, actor, orphaned, now)
 	return erased, nil
 }
 
 // plan locks the case, reads the holds and the person's rows on entries, and decides what goes.
-func (e Eraser) plan(ctx context.Context, request domain.Request) (domain.Plan, error) {
-	found, err := e.Requests.Lock(ctx, request.ID)
-	if err != nil {
+// The job's erasure (inProgress) then reads the case under the lock: a second job of the case
+// waits there for the first, and finds it completed or moved by an owner meanwhile.
+func (e Eraser) plan(ctx context.Context, request domain.Request, inProgress bool) (domain.Plan, error) {
+	if err := e.lock(ctx, request, inProgress); err != nil {
 		return domain.Plan{}, err
 	}
-	if !found {
-		return domain.Plan{}, shared.ErrNotFound.WithDetail(domain.CodeRequestNotFound)
-	}
 	return e.decide(ctx, request.SubjectAccountID, request.ErasureMode)
+}
+
+// lock takes the case's lock and, for the job's erasure (inProgress), reads the case under it.
+func (e Eraser) lock(ctx context.Context, request domain.Request, inProgress bool) error {
+	found, err := e.Requests.Lock(ctx, request.ID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return shared.ErrNotFound.WithDetail(domain.CodeRequestNotFound)
+	}
+	if !inProgress {
+		return nil
+	}
+	held, err := e.Requests.Find(ctx, request.ID)
+	if err != nil && !errors.Is(err, shared.ErrNotFound) {
+		return err
+	}
+	if err == nil && held.Status != domain.StatusInProgress {
+		return errCaseMovedOn
+	}
+	return nil
 }
 
 // decide is the reading half of the plan, which the preview shares.
@@ -584,8 +644,7 @@ func (e Eraser) finishAccount(
 // erasure half done and the case still open.
 func (e Eraser) discardBytes(
 	ctx context.Context, actor appshared.ActorContext, media []repository.Medium, now time.Time,
-) int {
-	discarded := 0
+) {
 	for _, medium := range media {
 		var unnamed bool
 		err := e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
@@ -613,10 +672,9 @@ func (e Eraser) discardBytes(
 
 		// A crash here leaves a marked row without bytes. No claim reaches a marked row, and the
 		// pass takes it once its grace ends; a key that is gone deletes successfully at the store.
-		removed := false
 		err = e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-			var err error
-			if removed, err = e.Erasure.DiscardMedium(ctx, medium.ID); err != nil || !removed {
+			removed, err := e.Erasure.DiscardMedium(ctx, medium.ID)
+			if err != nil || !removed {
 				return err
 			}
 			return e.Removals.Record(ctx, []lifecycle.Removal{{
@@ -627,16 +685,11 @@ func (e Eraser) discardBytes(
 			slog.WarnContext(ctx, "an erased medium's row could not be removed",
 				slog.String("media_id", medium.ID.String()),
 				slog.String("error", shared.AsError(err).Code))
-			continue
-		}
-		if removed {
-			discarded++
 		}
 	}
-	return discarded
 }
 
-// record writes the entry the erasure owes, into the trail the erasure does not touch.
+// record writes the entry the erasure owes, inside the erasure's transaction.
 func (e Eraser) record(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request,
 	erased Erased, action audit.Action, now time.Time, extra ...audit.Change,
@@ -644,6 +697,13 @@ func (e Eraser) record(
 	changes := []audit.Change{
 		{Field: "mode", Classification: audit.Open, To: string(erased.Mode)},
 		{Field: "credentials", Classification: audit.Open, To: erased.Credentials},
+		{Field: "second_factors", Classification: audit.Open, To: erased.SecondFactors},
+		{Field: "recovery_codes", Classification: audit.Open, To: erased.RecoveryCodes},
+		{Field: "passwords", Classification: audit.Open, To: erased.Passwords},
+		{Field: "provider_links", Classification: audit.Open, To: erased.ProviderLinks},
+		{Field: "sessions", Classification: audit.Open, To: erased.Sessions},
+		{Field: "app_grants", Classification: audit.Open, To: erased.AppGrants},
+		{Field: "connections", Classification: audit.Open, To: erased.Connections},
 		{Field: "notifications", Classification: audit.Open, To: erased.Notifications},
 		{Field: "ai_drafts", Classification: audit.Open, To: erased.AiDrafts},
 		{Field: "kudos", Classification: audit.Open, To: erased.Kudos},
@@ -687,19 +747,17 @@ func (e Eraser) record(
 		)
 	}
 
-	return e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		return e.Audit.Append(ctx, audit.Entry{
-			TenantID: actor.TenantID, OccurredAt: now,
-			Action: action, Outcome: audit.OutcomeSuccess, Severity: audit.SeverityCritical,
-			ActorKind: actor.Kind, ActorID: actor.AccountID, ActorLabel: actor.AccountName,
-			TargetType: requestTarget, TargetID: request.ID,
-			Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
-			// Counts rather than identifiers, and no name anywhere: what an auditor needs is that
-			// every location was served and how much went from each, which is checkable - "the
-			// person is gone" is not.
-			Changes:    audit.Changes(changes...),
-			LegalBasis: LegalBasisOf(domain.KindErasure),
-		})
+	return e.Audit.Append(ctx, audit.Entry{
+		TenantID: actor.TenantID, OccurredAt: now,
+		Action: action, Outcome: audit.OutcomeSuccess, Severity: audit.SeverityCritical,
+		ActorKind: actor.Kind, ActorID: actor.AccountID, ActorLabel: actor.AccountName,
+		TargetType: requestTarget, TargetID: request.ID,
+		Context: audit.Context{RequestID: correlation.RequestIDFrom(ctx)},
+		// Counts rather than identifiers, and no name anywhere: what an auditor needs is that
+		// every location was served and how much went from each, which is checkable - "the
+		// person is gone" is not.
+		Changes:    audit.Changes(changes...),
+		LegalBasis: LegalBasisOf(domain.KindErasure),
 	})
 }
 
@@ -854,26 +912,30 @@ func (e Eraser) addressKept(ctx context.Context, request domain.Request) ([]doma
 // narrower hold reaches what an address sent (data-protection.md §4.1).
 func (e Eraser) eraseAddress(
 	ctx context.Context, actor appshared.ActorContext, request domain.Request, address string,
-	action audit.Action, extra ...audit.Change,
+	action audit.Action, settle func(context.Context, Erased) error, extra ...audit.Change,
 ) (Erased, error) {
 	if !request.ErasureMode.Valid() {
 		return Erased{}, shared.ErrConflict.WithDetail(domain.CodeErasureModeRequired)
 	}
 	now := e.Clock.Now()
 	erased := Erased{Mode: request.ErasureMode}
-	// The lines first, each through its own edit: a refusal leaves the case open rather than
+	inProgress := action == ErasedAction
+	// The case first, under its lock, as the account's erasure reads it: a case completed or moved
+	// meanwhile is left as it is.
+	if err := e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		return e.lock(ctx, request, inProgress)
+	}); err != nil {
+		return Erased{}, err
+	}
+	// Then the lines, each through its own edit: a refusal leaves the case open rather than
 	// reported erased while the name is still on an entry. A workspace hold keeps them.
 	stripped, err := e.stripIntakeLines(ctx, actor, address)
 	if err != nil {
 		return Erased{}, err
 	}
 	err = e.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		found, err := e.Requests.Lock(ctx, request.ID)
-		if err != nil {
+		if err := e.lock(ctx, request, inProgress); err != nil {
 			return err
-		}
-		if !found {
-			return shared.ErrNotFound.WithDetail(domain.CodeRequestNotFound)
 		}
 		held, kept, err := e.keptOfAddress(ctx, address, now)
 		if err != nil {
@@ -881,19 +943,25 @@ func (e Eraser) eraseAddress(
 		}
 		if held {
 			erased.Kept = kept
-			return e.Kept.RecordKept(ctx, request.ID, erased.Kept, now)
+		} else {
+			if erased.Intake, err = e.Addresses.EraseAddress(ctx, address, request.ErasureMode == domain.ModeFullDelete); err != nil {
+				return err
+			}
+			erased.Intake += stripped
 		}
-		if erased.Intake, err = e.Addresses.EraseAddress(ctx, address, request.ErasureMode == domain.ModeFullDelete); err != nil {
+		// What a hold kept, or nothing: a remainder that runs this marks the earlier record erased.
+		if err := e.Kept.RecordKept(ctx, request.ID, erased.Kept, now); err != nil {
 			return err
 		}
-		erased.Intake += stripped
-		// Nothing kept: a remainder that runs this marks the earlier record erased.
-		return e.Kept.RecordKept(ctx, request.ID, nil, now)
+		if err := e.record(ctx, actor, request, erased, action, now, extra...); err != nil {
+			return err
+		}
+		if settle == nil {
+			return nil
+		}
+		return settle(ctx, erased)
 	})
 	if err != nil {
-		return Erased{}, err
-	}
-	if err := e.record(ctx, actor, request, erased, action, now, extra...); err != nil {
 		return Erased{}, err
 	}
 	return erased, nil

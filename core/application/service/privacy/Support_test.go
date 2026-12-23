@@ -53,7 +53,11 @@ type requestStore struct {
 	deadlines repository.Deadlines
 	missing   bool
 	err       error
-	locked    int
+	// onLock is another writer that moved the case before the lock was granted.
+	onLock func(*requestStore)
+	locked int
+	// moveBeforeBlock is a state another writer moves the case to just before the job blocks it.
+	moveBeforeBlock domain.Status
 }
 
 func newRequestStore() *requestStore {
@@ -121,8 +125,25 @@ func (s *requestStore) Deadlines(context.Context, time.Time) (repository.Deadlin
 	return s.deadlines, nil
 }
 
+// Block holds the statement's guard: only a case still in progress is set waiting.
+func (s *requestStore) Block(_ context.Context, request domain.Request) (bool, error) {
+	stored, found := s.stored[request.ID]
+	if s.moveBeforeBlock != "" {
+		stored.Status = s.moveBeforeBlock
+		s.stored[request.ID] = stored
+	}
+	if !found || stored.Status != domain.StatusInProgress {
+		return false, nil
+	}
+	s.stored[request.ID] = request
+	return true, nil
+}
+
 func (s *requestStore) Lock(context.Context, shared.ID) (bool, error) {
 	s.locked++
+	if s.onLock != nil {
+		s.onLock(s)
+	}
 	return true, nil
 }
 
@@ -167,9 +188,15 @@ func (q *queueDouble) Enqueue(_ context.Context, request queue.Request) (shared.
 	return shared.MustParseID("0192f000-0000-7000-8000-0000000000c1"), nil
 }
 
-type auditSink struct{ entries []audit.Entry }
+type auditSink struct {
+	entries []audit.Entry
+	fail    error
+}
 
 func (s *auditSink) Append(_ context.Context, entry audit.Entry) error {
+	if s.fail != nil {
+		return s.fail
+	}
 	if err := entry.Validate(); err != nil {
 		return err
 	}

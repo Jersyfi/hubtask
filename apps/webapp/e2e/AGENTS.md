@@ -77,7 +77,8 @@ With `RECORD=1` each suite writes its answers to one file, in a directory of thi
 `apps/webapp/.walk-record/`, and `make gate-walks` runs afterwards. The gate judges the suites of
 the newest run only, so it works for one suite and for one of CI's three shards. The directories
 of earlier runs stay until somebody removes them. `ENGINES=firefox,webkit` walks the other
-engines.
+engines. A worker who changes a walk, or what a walk's stand-in server answers, walks its suites
+with `RECORD=1`, so that the gate judges the answers before CI does.
 
 ## How to check a change
 
@@ -90,3 +91,8 @@ When a fixed wait is removed or a suite cites its check, the first command says 
 `bounds.json` to lower or remove. When an answer is corrected, walk every suite with
 `make e2e RECORD=1`; `WALK_BASELINE=prune make gate-walks` then removes the baseline's lines that
 no suite met. It refuses where a suite has no record in that run.
+
+`test:engines` bounds each test at ten minutes and ends a shard with its last test
+(`docs/architecture/ci-cd.md`, the `engines` job). A walk that needs longer says so in its own
+`{ timeout }`. Each test and each hook is bound; a `describe`'s own body and the file's top
+level are not.

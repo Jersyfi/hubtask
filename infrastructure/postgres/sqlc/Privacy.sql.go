@@ -11,6 +11,68 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const advanceRecoveredCase = `-- name: AdvanceRecoveredCase :execrows
+UPDATE data_subject_request SET
+  status             = $1,
+  erasure_mode       = $2,
+  due_at             = $3,
+  completed_at       = $4,
+  handled_by         = $5,
+  rejection_reason   = $6,
+  notes              = $7,
+  original_due_at    = $8,
+  extension_reason   = $9,
+  informed_on        = $10,
+  refusal_code       = $11,
+  refusal_params     = $12,
+  refused_at         = $13
+WHERE id = $14 AND tenant_id = current_tenant_id() AND status = $15
+`
+
+type AdvanceRecoveredCaseParams struct {
+	Status          string
+	ErasureMode     *string
+	DueAt           pgtype.Timestamptz
+	CompletedAt     pgtype.Timestamptz
+	HandledBy       pgtype.UUID
+	RejectionReason *string
+	Notes           *string
+	OriginalDueAt   pgtype.Timestamptz
+	ExtensionReason *string
+	InformedOn      pgtype.Date
+	RefusalCode     *string
+	RefusalParams   []byte
+	RefusedAt       pgtype.Timestamptz
+	ID              pgtype.UUID
+	HeldStatus      string
+}
+
+// Moves a case the recovered workspace holds to the later state it had at the end of the archive,
+// only while it still stands in the state the caller compared: a writer in between wins.
+func (q *Queries) AdvanceRecoveredCase(ctx context.Context, arg AdvanceRecoveredCaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, advanceRecoveredCase,
+		arg.Status,
+		arg.ErasureMode,
+		arg.DueAt,
+		arg.CompletedAt,
+		arg.HandledBy,
+		arg.RejectionReason,
+		arg.Notes,
+		arg.OriginalDueAt,
+		arg.ExtensionReason,
+		arg.InformedOn,
+		arg.RefusalCode,
+		arg.RefusalParams,
+		arg.RefusedAt,
+		arg.ID,
+		arg.HeldStatus,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const aiNoticedAt = `-- name: AiNoticedAt :one
 SELECT noticed_at FROM ai_objection_notice
 WHERE tenant_id = current_tenant_id() AND account_id = $1
@@ -197,6 +259,39 @@ func (q *Queries) BlankWhiteboardCommentsOf(ctx context.Context, arg BlankWhiteb
 	return result.RowsAffected(), nil
 }
 
+const blockDataSubjectRequest = `-- name: BlockDataSubjectRequest :execrows
+UPDATE data_subject_request SET
+  status         = 'BLOCKED',
+  refusal_code   = $1,
+  refusal_params = $2,
+  refused_at     = $3
+WHERE id = $4 AND tenant_id = current_tenant_id() AND status = 'IN_PROGRESS'
+`
+
+type BlockDataSubjectRequestParams struct {
+	RefusalCode   *string
+	RefusalParams []byte
+	RefusedAt     pgtype.Timestamptz
+	ID            pgtype.UUID
+}
+
+// The job could not carry the case on: it waits with the refusal's code, counts and moment.
+//
+// Only from IN_PROGRESS, checked where the write happens: a case an owner rejected or the job
+// completed meanwhile is not set waiting again, and its zero rows say that another writer moved it.
+func (q *Queries) BlockDataSubjectRequest(ctx context.Context, arg BlockDataSubjectRequestParams) (int64, error) {
+	result, err := q.db.Exec(ctx, blockDataSubjectRequest,
+		arg.RefusalCode,
+		arg.RefusalParams,
+		arg.RefusedAt,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const blockErasureKept = `-- name: BlockErasureKept :execrows
 UPDATE erasure_kept SET blocked_code = $1, blocked_params = $2
 WHERE tenant_id = current_tenant_id() AND request_id = $3 AND erased_at IS NULL
@@ -269,9 +364,12 @@ UPDATE data_subject_request SET
   status             = 'COMPLETED',
   erasure_mode       = $1,
   completed_at       = $2,
-  subject_account_id = $3
+  subject_account_id = $3,
+  refusal_code       = NULL,
+  refusal_params     = NULL,
+  refused_at         = NULL
 WHERE id = $4 AND tenant_id = current_tenant_id()
-  AND status IN ('RECEIVED', 'IN_PROGRESS')
+  AND status IN ('RECEIVED', 'IN_PROGRESS', 'BLOCKED')
 `
 
 type CompleteReappliedErasureParams struct {
@@ -283,7 +381,8 @@ type CompleteReappliedErasureParams struct {
 
 // Completes a case whose erasure ran again, at the moment it was first completed - but only while it
 // is open: the rewound job of the same case may run beside the operator's re-run, and the one that
-// completes second must find it completed rather than complete it twice.
+// completes second must find it completed rather than complete it twice. A case that waited is open
+// too: its erasure ran before the rewind, and the completion clears why it waited.
 func (q *Queries) CompleteReappliedErasure(ctx context.Context, arg CompleteReappliedErasureParams) (int64, error) {
 	result, err := q.db.Exec(ctx, completeReappliedErasure,
 		arg.ErasureMode,
@@ -351,6 +450,21 @@ DELETE FROM ai_request WHERE tenant_id = current_tenant_id() AND asked_by = $1
 // The words a person asked with that a job still holds.
 func (q *Queries) DeleteAiRequestsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteAiRequestsOfAccount, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteCalendarPushAuthorizationsOfAccount = `-- name: DeleteCalendarPushAuthorizationsOfAccount :execrows
+DELETE FROM calendar_push_authorization
+WHERE tenant_id = current_tenant_id() AND account_id = $1
+`
+
+// A calendar authorisation the person began and did not finish, for the reason above. Its feed has
+// no key to it, so removing the feed does not remove it.
+func (q *Queries) DeleteCalendarPushAuthorizationsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCalendarPushAuthorizationsOfAccount, accountID)
 	if err != nil {
 		return 0, err
 	}
@@ -484,6 +598,35 @@ DELETE FROM calendar_feed WHERE account_id = $1
 
 func (q *Queries) DeleteFeedsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteFeedsOfAccount, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteFileStoreAuthorizationsOfAccount = `-- name: DeleteFileStoreAuthorizationsOfAccount :execrows
+DELETE FROM file_store_authorization
+WHERE tenant_id = current_tenant_id() AND account_id = $1
+`
+
+// A file store authorisation the person began and did not finish, for the reason above.
+func (q *Queries) DeleteFileStoreAuthorizationsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFileStoreAuthorizationsOfAccount, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteFileStoreConnectionsOfAccount = `-- name: DeleteFileStoreConnectionsOfAccount :execrows
+DELETE FROM file_store_connection
+WHERE tenant_id = current_tenant_id() AND account_id = $1
+`
+
+// The person's logins on their file servers act for them elsewhere and go in every erasure, a kept
+// account's included: no hold reaches them (data-protection.md §4.1).
+func (q *Queries) DeleteFileStoreConnectionsOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFileStoreConnectionsOfAccount, accountID)
 	if err != nil {
 		return 0, err
 	}
@@ -640,9 +783,23 @@ DELETE FROM webauthn_credential WHERE account_id = $1
 `
 
 // A passkey is a way in like a token: an anonymised account keeps its row and none of its
-// credentials (identity.md §23.5).
+// credentials (identity.md §23.5). An account a hold keeps keeps its passkeys (§4.1).
 func (q *Queries) DeletePasskeysOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deletePasskeysOfAccount, accountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deletePasswordHistoryOfAccount = `-- name: DeletePasswordHistoryOfAccount :execrows
+DELETE FROM account_password_history
+WHERE tenant_id = current_tenant_id() AND account_id = $1
+`
+
+// Every earlier password of an account that ends; TrimPasswordHistory keeps the newest ten.
+func (q *Queries) DeletePasswordHistoryOfAccount(ctx context.Context, accountID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePasswordHistoryOfAccount, accountID)
 	if err != nil {
 		return 0, err
 	}
@@ -1159,7 +1316,7 @@ UPDATE data_subject_request SET
   informed_on      = $3
 WHERE id = $4 AND tenant_id = current_tenant_id()
   AND original_due_at IS NULL
-  AND status IN ('RECEIVED','IN_PROGRESS')
+  AND status IN ('RECEIVED','IN_PROGRESS','BLOCKED')
   AND due_at > $5::timestamptz
 `
 
@@ -1196,7 +1353,8 @@ func (q *Queries) ExtendDataSubjectRequest(ctx context.Context, arg ExtendDataSu
 const findDataSubjectRequest = `-- name: FindDataSubjectRequest :one
 SELECT id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
        received_at, due_at, completed_at, handled_by, rejection_reason,
-       target_id, result_archive, notes, original_due_at, extension_reason, informed_on
+       target_id, result_archive, notes, original_due_at, extension_reason, informed_on,
+       refusal_code, refusal_params, refused_at
 FROM data_subject_request
 WHERE id = $1 AND tenant_id = current_tenant_id()
 `
@@ -1220,6 +1378,9 @@ type FindDataSubjectRequestRow struct {
 	OriginalDueAt    pgtype.Timestamptz
 	ExtensionReason  *string
 	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
 }
 
 func (q *Queries) FindDataSubjectRequest(ctx context.Context, id pgtype.UUID) (FindDataSubjectRequestRow, error) {
@@ -1244,6 +1405,9 @@ func (q *Queries) FindDataSubjectRequest(ctx context.Context, id pgtype.UUID) (F
 		&i.OriginalDueAt,
 		&i.ExtensionReason,
 		&i.InformedOn,
+		&i.RefusalCode,
+		&i.RefusalParams,
+		&i.RefusedAt,
 	)
 	return i, err
 }
@@ -1358,6 +1522,75 @@ func (q *Queries) InsertDataSubjectRequest(ctx context.Context, arg InsertDataSu
 		arg.Notes,
 	)
 	return err
+}
+
+const insertRecoveredCase = `-- name: InsertRecoveredCase :execrows
+INSERT INTO data_subject_request (
+  id, tenant_id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
+  received_at, due_at, completed_at, handled_by, rejection_reason, notes, original_due_at,
+  extension_reason, informed_on, refusal_code, refusal_params, refused_at
+) VALUES (
+  $1, current_tenant_id(), $2, $3,
+  $4, $5, $6, $7,
+  $8, $9, $10, $11,
+  $12, $13, $14,
+  $15, $16, $17,
+  $18, $19
+)
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertRecoveredCaseParams struct {
+	ID               pgtype.UUID
+	SubjectAccountID pgtype.UUID
+	SubjectEmail     *string
+	Kind             string
+	Status           string
+	Scope            string
+	ErasureMode      *string
+	ReceivedAt       pgtype.Timestamptz
+	DueAt            pgtype.Timestamptz
+	CompletedAt      pgtype.Timestamptz
+	HandledBy        pgtype.UUID
+	RejectionReason  *string
+	Notes            *string
+	OriginalDueAt    pgtype.Timestamptz
+	ExtensionReason  *string
+	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
+}
+
+// A data subject case of any kind a point-in-time recovery rewound away, written again as it stood
+// at the end of the archive (backup-restore.md §8.5): its own identifier, state, moments, deadline,
+// extension and refusal. Nothing when the identifier is taken - the caller then compares.
+func (q *Queries) InsertRecoveredCase(ctx context.Context, arg InsertRecoveredCaseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertRecoveredCase,
+		arg.ID,
+		arg.SubjectAccountID,
+		arg.SubjectEmail,
+		arg.Kind,
+		arg.Status,
+		arg.Scope,
+		arg.ErasureMode,
+		arg.ReceivedAt,
+		arg.DueAt,
+		arg.CompletedAt,
+		arg.HandledBy,
+		arg.RejectionReason,
+		arg.Notes,
+		arg.OriginalDueAt,
+		arg.ExtensionReason,
+		arg.InformedOn,
+		arg.RefusalCode,
+		arg.RefusalParams,
+		arg.RefusedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertRecoveredErasureCase = `-- name: InsertRecoveredErasureCase :execrows
@@ -1565,10 +1798,11 @@ func (q *Queries) LatestConsent(ctx context.Context, arg LatestConsentParams) (L
 const listDataSubjectRequests = `-- name: ListDataSubjectRequests :many
 SELECT id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
        received_at, due_at, completed_at, handled_by, rejection_reason,
-       target_id, result_archive, notes, original_due_at, extension_reason, informed_on
+       target_id, result_archive, notes, original_due_at, extension_reason, informed_on,
+       refusal_code, refusal_params, refused_at
 FROM data_subject_request
 WHERE tenant_id = current_tenant_id()
-  AND ($1::boolean OR status IN ('RECEIVED','IN_PROGRESS'))
+  AND ($1::boolean OR status IN ('RECEIVED','IN_PROGRESS','BLOCKED'))
   AND ($2::text IS NULL OR status = $2::text)
   AND ($3::text IS NULL OR kind = $3::text)
   AND ($4::timestamptz IS NULL OR due_at < $4::timestamptz)
@@ -1609,6 +1843,9 @@ type ListDataSubjectRequestsRow struct {
 	OriginalDueAt    pgtype.Timestamptz
 	ExtensionReason  *string
 	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
 }
 
 // One page of the cases, the soonest deadline first.
@@ -1618,7 +1855,7 @@ type ListDataSubjectRequestsRow struct {
 // The open ones alone unless the caller asks for the closed ones too - "what do we owe" is what
 // this list answers.
 //
-// Served by dsr_open_idx (tenant_id, status, due_at) for the open half, which is the half that is
+// Served by dsr_open_v2_idx (tenant_id, status, due_at) for the open half, which is the half that is
 // read.
 func (q *Queries) ListDataSubjectRequests(ctx context.Context, arg ListDataSubjectRequestsParams) ([]ListDataSubjectRequestsRow, error) {
 	rows, err := q.db.Query(ctx, listDataSubjectRequests,
@@ -1656,6 +1893,9 @@ func (q *Queries) ListDataSubjectRequests(ctx context.Context, arg ListDataSubje
 			&i.OriginalDueAt,
 			&i.ExtensionReason,
 			&i.InformedOn,
+			&i.RefusalCode,
+			&i.RefusalParams,
+			&i.RefusedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1889,7 +2129,7 @@ SELECT
   min(due_at) AS next_due_at
 FROM data_subject_request
 WHERE tenant_id = current_tenant_id()
-  AND status IN ('RECEIVED','IN_PROGRESS')
+  AND status IN ('RECEIVED','IN_PROGRESS','BLOCKED')
 `
 
 type OverdueRequestCountRow struct {
@@ -1961,6 +2201,97 @@ type RecordAiNoticeParams struct {
 func (q *Queries) RecordAiNotice(ctx context.Context, arg RecordAiNoticeParams) error {
 	_, err := q.db.Exec(ctx, recordAiNotice, arg.AccountID, arg.NoticedAt)
 	return err
+}
+
+const recoveredDataSubjectRequests = `-- name: RecoveredDataSubjectRequests :many
+SELECT r.id, r.subject_account_id, r.subject_email, r.kind, r.status, r.scope, r.erasure_mode,
+       r.received_at, r.due_at, r.completed_at, r.handled_by, r.rejection_reason, r.target_id,
+       r.result_archive, r.notes, r.original_due_at, r.extension_reason, r.informed_on,
+       r.refusal_code, r.refusal_params, r.refused_at
+FROM data_subject_request r
+WHERE r.tenant_id = current_tenant_id()
+  AND NOT (r.kind = 'ERASURE' AND r.status = 'COMPLETED' AND r.completed_at > $1)
+  AND (r.received_at > $1
+    OR r.completed_at > $1
+    OR r.refused_at > $1
+    OR EXISTS (
+      SELECT 1 FROM audit_log a
+      WHERE a.tenant_id = r.tenant_id AND a.action LIKE 'dsr.%'
+        AND a.target_type = 'data_subject_request' AND a.target_id = r.id
+        AND a.occurred_at > $1))
+ORDER BY r.received_at, r.id
+`
+
+type RecoveredDataSubjectRequestsRow struct {
+	ID               pgtype.UUID
+	SubjectAccountID pgtype.UUID
+	SubjectEmail     *string
+	Kind             string
+	Status           string
+	Scope            string
+	ErasureMode      *string
+	ReceivedAt       pgtype.Timestamptz
+	DueAt            pgtype.Timestamptz
+	CompletedAt      pgtype.Timestamptz
+	HandledBy        pgtype.UUID
+	RejectionReason  *string
+	TargetID         pgtype.UUID
+	ResultArchive    *string
+	Notes            *string
+	OriginalDueAt    pgtype.Timestamptz
+	ExtensionReason  *string
+	InformedOn       pgtype.Date
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
+}
+
+// The cases of the transaction's workspace that a rewind to the recovery point took or set back, as
+// the temporary cluster recovered to the end of the WAL archive holds them (backup-restore.md
+// §8.5): received, completed or set waiting after the point, or named by a case's trail entry after
+// it. An erasure completed after the point is left out: carrying out the erasures again writes and
+// completes it (RecoveredErasureCases). The workspace is named in the statement as well as by row
+// level security (RecoveredLegalHolds' reason).
+func (q *Queries) RecoveredDataSubjectRequests(ctx context.Context, recoveryPoint pgtype.Timestamptz) ([]RecoveredDataSubjectRequestsRow, error) {
+	rows, err := q.db.Query(ctx, recoveredDataSubjectRequests, recoveryPoint)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RecoveredDataSubjectRequestsRow{}
+	for rows.Next() {
+		var i RecoveredDataSubjectRequestsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SubjectAccountID,
+			&i.SubjectEmail,
+			&i.Kind,
+			&i.Status,
+			&i.Scope,
+			&i.ErasureMode,
+			&i.ReceivedAt,
+			&i.DueAt,
+			&i.CompletedAt,
+			&i.HandledBy,
+			&i.RejectionReason,
+			&i.TargetID,
+			&i.ResultArchive,
+			&i.Notes,
+			&i.OriginalDueAt,
+			&i.ExtensionReason,
+			&i.InformedOn,
+			&i.RefusalCode,
+			&i.RefusalParams,
+			&i.RefusedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const recoveredErasureCases = `-- name: RecoveredErasureCases :many
@@ -2038,6 +2369,27 @@ func (q *Queries) RecoveredErasureCases(ctx context.Context, recoveryPoint pgtyp
 		return nil, err
 	}
 	return items, nil
+}
+
+const recoveredWorkspaceDeletion = `-- name: RecoveredWorkspaceDeletion :one
+SELECT status::text AS status, purge_after, deleted_at
+FROM tenant WHERE id = current_tenant_id()
+`
+
+type RecoveredWorkspaceDeletionRow struct {
+	Status     string
+	PurgeAfter pgtype.Timestamptz
+	DeletedAt  pgtype.Timestamptz
+}
+
+// Where the workspace's deletion stood at the end of the archive, read from the temporary cluster:
+// a rewind brings back a workspace whose deletion was requested or carried out after the point,
+// and the operator decides about it (backup-restore.md §8.5).
+func (q *Queries) RecoveredWorkspaceDeletion(ctx context.Context) (RecoveredWorkspaceDeletionRow, error) {
+	row := q.db.QueryRow(ctx, recoveredWorkspaceDeletion)
+	var i RecoveredWorkspaceDeletionRow
+	err := row.Scan(&i.Status, &i.PurgeAfter, &i.DeletedAt)
+	return i, err
 }
 
 const releaseIntakeOf = `-- name: ReleaseIntakeOf :execrows
@@ -2183,6 +2535,25 @@ func (q *Queries) RevokeConsent(ctx context.Context, arg RevokeConsentParams) (i
 	return result.RowsAffected(), nil
 }
 
+const revokeOauthGrantsOfAccount = `-- name: RevokeOauthGrantsOfAccount :execrows
+UPDATE oauth_grant SET revoked_at = $1
+WHERE tenant_id = current_tenant_id() AND account_id = $2 AND revoked_at IS NULL
+`
+
+type RevokeOauthGrantsOfAccountParams struct {
+	RevokedAt pgtype.Timestamptz
+	AccountID pgtype.UUID
+}
+
+// Every app grant of an account that ends, revoked as a withdrawal by the person would be.
+func (q *Queries) RevokeOauthGrantsOfAccount(ctx context.Context, arg RevokeOauthGrantsOfAccountParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeOauthGrantsOfAccount, arg.RevokedAt, arg.AccountID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setAccountStatus = `-- name: SetAccountStatus :execrows
 UPDATE account SET status = $1, updated_at = $2, version = version + 1
 WHERE id = $3 AND tenant_id = current_tenant_id() AND deleted_at IS NULL
@@ -2317,8 +2688,11 @@ UPDATE data_subject_request SET
   target_id        = $6,
   result_archive   = $7,
   subject_account_id = $8,
-  notes            = $9
-WHERE id = $10 AND tenant_id = current_tenant_id()
+  notes            = $9,
+  refusal_code     = $10,
+  refusal_params   = $11,
+  refused_at       = $12
+WHERE id = $13 AND tenant_id = current_tenant_id()
 `
 
 type UpdateDataSubjectRequestParams struct {
@@ -2331,6 +2705,9 @@ type UpdateDataSubjectRequestParams struct {
 	ResultArchive    *string
 	SubjectAccountID pgtype.UUID
 	Notes            *string
+	RefusalCode      *string
+	RefusalParams    []byte
+	RefusedAt        pgtype.Timestamptz
 	ID               pgtype.UUID
 }
 
@@ -2350,6 +2727,9 @@ func (q *Queries) UpdateDataSubjectRequest(ctx context.Context, arg UpdateDataSu
 		arg.ResultArchive,
 		arg.SubjectAccountID,
 		arg.Notes,
+		arg.RefusalCode,
+		arg.RefusalParams,
+		arg.RefusedAt,
 		arg.ID,
 	)
 	if err != nil {

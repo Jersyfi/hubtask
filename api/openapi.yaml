@@ -6276,10 +6276,11 @@ paths:
       summary: Put a file on an object
       description: >
         Idempotent: an object that already holds it succeeds. The media object has to be READY, of
-        usage ATTACHMENT and of this workspace; it is one the caller uploaded or one an object of a
-        hub they read already holds. Attaching raises the object's reference count; the bytes are
-        shared, never copied. At most 500 files an object (`cmdb.files_full`, 409). Needs
-        WRITE_ITEMS on the hub.
+        usage ATTACHMENT and of this workspace; it is one the caller uploaded or one a place they
+        read already holds; any other is not found. An office file the caller may change at no
+        place that holds it is put on as the caller's own copy, which `media_ids` names; every
+        other file is shared, and attaching raises its reference count. At most 500 files an
+        object (`cmdb.files_full`, 409). Needs WRITE_ITEMS on the hub.
       responses:
         "200":
           description: The files the object now holds
@@ -13888,6 +13889,44 @@ paths:
         "4XX":
           $ref: "#/components/responses/Problem"
 
+  /admin/tenants/{tenantId}:replace-cases:
+    parameters:
+      - $ref: "#/components/parameters/AdminTenantId"
+      - $ref: "#/components/parameters/StepUpToken"
+    post:
+      tags: [admin]
+      operationId: replaceCases
+      x-hubtask-rest: generated
+      summary: Write again the data subject cases of a rewound period
+      description: >
+        After a point-in-time recovery of the installation, once the legal holds of the rewound
+        period are placed again and before the erasures are carried out again, the operator writes
+        again the data subject cases this workspace received or moved after the recovery point,
+        each as it stood at the end of the archive. A case the recovered workspace lacks is written
+        with its own identifier, state, deadline and extension; a case it holds in an earlier state
+        is moved to the later one; a completed restriction restricts its account again; an
+        access, portability or erasure case in progress is queued again. A case the workspace
+        contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an
+        erasure completed after the recovery point, which carrying out the erasures again writes
+        and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A
+        second run changes nothing. Demands `admin:tenants` and a fresh step-up in the
+        `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaseReplaceRequest"
+      responses:
+        "200":
+          description: What happened to each case
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaseReplaceResult"
+        "4XX":
+          $ref: "#/components/responses/Problem"
+
   /admin/tenants/{tenantId}:export:
     parameters:
       - $ref: "#/components/parameters/AdminTenantId"
@@ -17528,9 +17567,10 @@ paths:
       x-hubtask-rest-answer: dataSubjectRequestResponse
       summary: The data subject requests this workspace is handling
       description: |
-        Soonest deadline first, the open ones by default. A right somebody exercised is a case
-        with a statutory deadline, and this is the list whoever answers for it reads - which is why
-        the overdue ones can be asked for on their own.
+        Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open
+        and listed. A right somebody exercised is a case with a statutory deadline, and this is the
+        list whoever answers for it reads - which is why the overdue ones can be asked for on their
+        own.
       parameters:
         - { name: status, in: query, schema: { $ref: "#/components/schemas/DataSubjectRequestStatus" } }
         - { name: kind, in: query, schema: { $ref: "#/components/schemas/DataSubjectRequestKind" } }
@@ -17602,10 +17642,13 @@ paths:
       x-hubtask-rest-answer: dataSubjectRequestResponse
       summary: Move a case along
       description: |
-        The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-        transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
-        `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-        a job, and the case is completed by that job rather than by a second call.
+        The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+        erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+        from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+        transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+        with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+        `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+        case is completed by that job rather than by a second call.
 
         An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
         former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -20204,8 +20247,10 @@ paths:
         Resolves up to 100 references to what a mention, a card or a live view shows of each: the
         title, key and state the caller may see. One the caller may not see, one that is not there,
         and one of a module that does not exist yet all answer only their address and
-        `available: false` - never a title. Text writes a reference as a Markdown link to
-        `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+        `available: false` - never a title. One in the trash that the caller may read the place
+        it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a
+        reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws
+        a card or a live view.
       requestBody:
         required: true
         content:
@@ -21218,13 +21263,20 @@ paths:
       x-hubtask-cli: "container ls"
       x-hubtask-cli-columns: [id, type, name, parent_id, archived_at]
       x-hubtask-rest: generated
+      x-hubtask-rest-expand: { viewer: expand_viewer }
       x-hubtask-rest-answer: containerResponse
+      description: >
+        One level of the workspace tree in its manual order: the hubs the caller may read when no
+        parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub
+        row, the caller's view of that hub: their role there, the modules they see on and how many
+        pages there they own whose verification ran out. Rows of collections carry none.
       parameters:
         - $ref: "#/components/parameters/ContainerTypeFilter"
         - $ref: "#/components/parameters/ParentId"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/PageSize"
         - $ref: "#/components/parameters/IncludeArchived"
+        - $ref: "#/components/parameters/Expand"
       responses:
         "200":
           description: A page of containers
@@ -23972,7 +24024,8 @@ paths:
         Puts a cover on the entry: a colour token, or an image by its media identifier. Only a
         type whose profile carries the COVER capability has one - by default a task, and neither
         a work package nor an activity. An image has to be a READY media object of usage COVER in
-        this workspace. Replacing a cover is this call again; the displaced image loses a
+        this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise).
+        Replacing a cover is this call again; the displaced image loses a
         reference and is cleaned up by the reconciliation job once nothing points at it.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
@@ -24335,8 +24388,11 @@ paths:
       description: >
         Attaches a media object to the entry. Idempotent: an entry that already carries it
         succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the
-        entry's type has to carry the ATTACHMENTS capability - an activity does not. Attaching
-        raises the object's reference count; the bytes are shared, never copied.
+        entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the
+        caller uploaded or one a place they read already holds; any other is not found. An office
+        file the caller may change at no place that holds it is attached as the caller's own copy,
+        which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference
+        count.
       responses:
         "200":
           description: The attachments the entry now carries
@@ -24446,7 +24502,10 @@ paths:
         object READY with the judged content type - never the claim. Where the installation
         scans uploads, the bytes are scanned too: a malicious file is refused with
         `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and
-        scanned again until it answers. A refusal removes the staged bytes. Idempotent:
+        scanned again until it answers. A picture staged as AVATAR, DESK_LOGO or WORKSPACE_LOGO
+        has its size read here, once, and never on a download: one wider or higher than the bound,
+        or larger in pixels, is refused with `media.picture_too_large`; one whose size cannot be
+        read is refused as not a picture. A refusal removes the staged bytes. Idempotent:
         confirming a READY or held object succeeds and changes nothing, which is what makes an
         upload confirmed twice one media object.
       parameters:
@@ -24558,9 +24617,22 @@ paths:
       description: >
         Opens an office file for editing in the workspace's document server: a
         short-lived access token for this person and this file, and the WOPI source the server
-        reads and saves it through. Needs a right to change an entry, a board or a page holding the file;
-        refused with `media.document_server_none` where the workspace has chosen none. Saving in
-        the server makes a new version of the file.
+        reads and saves it through. Needs a right to change the place the file was opened from,
+        `holder`, or without it the place the file was first put; refused with
+        `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace
+        has chosen none. Saving in the server makes a new version of the file and asks the right
+        at the same place again.
+      parameters:
+        - name: holder
+          in: query
+          required: false
+          description: >
+            Where the person opened the file: `item:<id>`, `whiteboard:<id>`, `page:<id>` or
+            `ci:<id>`. Given,
+            the right to change the file is asked at that holder alone, which must hold the file;
+            absent, only at the place the file was first put, or at its one holder where no first
+            place is recorded; a file with several holders and no first place opens read only.
+          schema: { type: string, pattern: "^(item|whiteboard|page|ci):[0-9a-f-]{36}$" }
       responses:
         "200":
           description: The editing session
@@ -24838,6 +24910,45 @@ paths:
         the server gave them, each at most 1 MiB. When the log has grown 500 updates past its
         snapshot the server asks a writer for a new one, and the history behind a snapshot is
         removed after the workspace's `DOCUMENT_HISTORY` period.
+
+        Beyond the editors' protocol the server speaks a message of its own, `102`, a
+        variable-length unsigned integer naming it, then the last place handed out: it goes to
+        every connection after the snapshot, the log and the catch-up, and marks the end of the
+        hand-out. The server owns each connection's awareness client identifiers, at most 32 a
+        connection: it stamps `account` on every awareness state, and keeps `writes` only from a
+        connection that may write, capped at the scene version it saves.
+
+        A document has generations. A page brought back to an earlier version, its draft thrown
+        away, restored from a backup or stripped of personal data starts a new one, and so does a
+        whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+        and nothing written under it is stored. A client says what its document holds with one more
+        offered subprotocol: `hubtask.generation.none` for an empty document,
+        `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+        `hubtask.generation.legacy` for one filled while no generation was told. A client that
+        offers none of them reads every document and writes only documents of generation 0.
+
+        Four more messages of the server's own, each beginning with the variable-length unsigned
+        integer that names it:
+
+        - `103`, server to client, the first message of a connection to a server that keeps
+          generations: the generation (0 to 9007199254740991), then flags, both variable-length
+          unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+          length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+          follow; a client ignores what it does not know. A server that sends no `103` keeps no
+          generations and takes no `live_generation`.
+        - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+          from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+          one stored is the generation's snapshot.
+        - `105`, server to client: this client's seed was stored.
+        - `106`, client to server: the size in bytes of a seed the client did not send because it
+          is larger than that.
+
+        A connection whose generation is not the document's, at its opening or later, is closed
+        with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+        `restore`, `discard`, `import` or `erasure`, or nothing for a document's first
+        generation; the client opens again with an empty
+        document. A connection that offered no generation is closed with code 4403 and the same
+        reason when the document's generation moves under it.
 
         Who may read and write a document is decided by what it belongs to, at the moment the
         connection opens and again before every update is handed out: access ended while
@@ -25276,6 +25387,7 @@ paths:
       tags: [pages]
       operationId: updatePage
       x-hubtask-rest: generated
+      x-hubtask-rest-request: [client_build]
       x-hubtask-cli: "page set"
       summary: Change a page
       description: >
@@ -25284,7 +25396,12 @@ paths:
         page's history: one person's writes within ten minutes are one version. Without `If-Match`
         the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub.
         The template mark and the cover are the Wiki's, refused `module.off` at their path where
-        the Wiki is off at the page's hub.
+        the Wiki is off at the page's hub. A page brought back to an earlier version, its draft
+        thrown away, restored from a backup or stripped of personal data starts a new generation of
+        its live document: a write of the body that names an earlier `live_generation` is refused
+        with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or
+        `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none
+        where the page has one. Any other caller's write without it lands on what stands.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -25300,6 +25417,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Page"
+        "409":
+          $ref: "#/components/responses/Problem"
         "4XX":
           $ref: "#/components/responses/Problem"
     delete:
@@ -26504,7 +26623,10 @@ paths:
         Makes a confirmed upload one of the page's pictures and files, so that its body can draw it
         (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can
         read it. The file is one the caller uploaded, or one another page they may read already
-        holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+        holds. An office file the caller may only read, because they may change none of the places
+        that hold it, is not attached itself: the page gets a copy of its own, stored and counted
+        against the workspace's storage like an upload, and `placed_media_id` names it. Kept as
+        long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
       requestBody:
         required: true
         content:
@@ -27321,6 +27443,7 @@ paths:
       tags: [whiteboards]
       operationId: updateWhiteboard
       x-hubtask-rest: generated
+      x-hubtask-rest-request: [client_build]
       x-hubtask-cli: "whiteboard set"
       summary: Rename a whiteboard or save its objects
       description: >
@@ -27336,7 +27459,11 @@ paths:
         (409, param `version`) while the board's saved objects hold anything of version 2, and
         nothing is stored; a rename is not refused. The caller's own uploads staged as attachments
         that the objects name are placed on the board; any other file they name is answered in
-        `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+        `unplaced_media`, not refused. A board restored from a backup starts a new generation of its
+        live document: a save of objects that names an earlier `live_generation` is refused with
+        `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client
+        (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save
+        without it lands on what stands. Needs WRITE_ITEMS on the hub.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -27352,6 +27479,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WhiteboardRead"
+        "409":
+          $ref: "#/components/responses/Problem"
         "4XX":
           $ref: "#/components/responses/Problem"
     delete:
@@ -27732,7 +27861,8 @@ paths:
         Makes a confirmed upload one of the board's files, so that its pictures and file objects can
         draw it and every reader of the board can read it. The file is one the caller uploaded, or
         one another board they may read or a template of the workspace already holds. An office file
-        a template keeps is not placed itself: the board gets a copy of its own, stored and counted
+        a template keeps, or one the caller may only read because they may change none of the
+        places that hold it, is not placed itself: the board gets a copy of its own, stored and counted
         against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long
         as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
       requestBody:
@@ -27814,14 +27944,16 @@ paths:
       x-hubtask-cli: "whiteboard version-name"
       summary: Name a version of a whiteboard
       description: >
-        Names the version, or takes its name away with an empty name. A named version stays as it
-        is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+        Names the version, or takes its name away with an empty, null or absent name; or marks it
+        as the version kept right before a restore, by the version brought back. A body with the
+        mark and no name leaves the name as it is. A named or marked version stays as it is: the
+        next save starts a new one. Needs WRITE_ITEMS on the hub.
       requestBody:
         required: true
         content:
           application/merge-patch+json:
             schema:
-              $ref: "#/components/schemas/PageVersionName"
+              $ref: "#/components/schemas/WhiteboardVersionName"
       responses:
         "200":
           description: Named
@@ -32981,6 +33113,80 @@ components:
                 type: boolean
                 description: Whether a legal hold kept part of what the erasure would have removed.
 
+    CaseReplaceRequest:
+      type: object
+      description: >
+        The data subject cases of this workspace that the rewind took or set back, as the cluster
+        recovered to the end of the WAL archive holds them.
+      required: [recovery_point, cases]
+      properties:
+        recovery_point:
+          type: string
+          format: date-time
+          description: The moment the installation was recovered to.
+        cases:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items:
+            type: object
+            description: One case as it stood at the end of the archive.
+            required: [id, kind, status, scope, received_at, due_at]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { $ref: "#/components/schemas/DataSubjectRequestKind" }
+              status: { $ref: "#/components/schemas/DataSubjectRequestStatus" }
+              scope: { $ref: "#/components/schemas/DataSubjectRequestScope" }
+              erasure_mode: { $ref: "#/components/schemas/ErasureMode" }
+              subject_account_id: { type: [string, "null"], format: uuid }
+              subject_email: { type: [string, "null"] }
+              received_at: { type: string, format: date-time }
+              due_at: { type: string, format: date-time }
+              completed_at: { type: [string, "null"], format: date-time }
+              handled_by: { type: [string, "null"], format: uuid }
+              rejection_reason: { type: [string, "null"] }
+              notes: { type: [string, "null"] }
+              original_due_at: { type: [string, "null"], format: date-time }
+              extension_reason: { $ref: "#/components/schemas/DataSubjectRequestExtensionReason" }
+              informed_on: { type: [string, "null"], format: date }
+              refusal:
+                type: [object, "null"]
+                description: As `DataSubjectRequest.refusal`, for a case that waited.
+                required: [code, params, at]
+                properties:
+                  code: { type: string }
+                  params:
+                    type: object
+                    additionalProperties: { type: string, pattern: "^[0-9]+$" }
+                  at: { type: string, format: date-time }
+
+    CaseReplaceResult:
+      type: object
+      required: [cases]
+      properties:
+        cases:
+          type: array
+          items:
+            type: object
+            required: [id, outcome]
+            properties:
+              id: { type: string, format: uuid }
+              outcome:
+                type: string
+                enum: [REPLACED, ALREADY_PRESENT, ADVANCED, RESTRICTION_REAPPLIED, SUBJECT_ABSENT,
+                  CASE_MISMATCH]
+                description: >
+                  REPLACED when the recovered workspace lacked the case and it was written;
+                  ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held
+                  it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed
+                  restriction restricted its account again; SUBJECT_ABSENT when the case names an
+                  account the recovered workspace does not have - the case is written, nothing is
+                  restricted or queued; CASE_MISMATCH when the case contradicts what the workspace
+                  holds or could not have been lost, `code` saying why.
+              code:
+                type: [string, "null"]
+                description: The message code behind CASE_MISMATCH.
+
     PasswordOpeningRequest:
       type: object
       required: [requester, reason]
@@ -35667,13 +35873,21 @@ components:
       type: object
       description: >
         What a reference shows the reader. Where the reader may not see the object, or it is not
-        there, only `kind`, `id`, `anchor` and `available: false` are present.
+        there, only `kind`, `id`, `anchor` and `available: false` are present, and
+        `unavailable_reason` where it is in the trash.
       required: [kind, id, anchor, available]
       properties:
         kind: { $ref: "#/components/schemas/ReferenceKind" }
         id: { type: string, format: uuid }
         anchor: { type: [string, "null"] }
         available: { type: boolean }
+        unavailable_reason:
+          type: string
+          enum: [TRASHED]
+          description: >
+            Present where `available` is false and the reader may read the place the object was
+            trashed from: it is in the trash. Absent for an object the reader may not see or that is
+            not there.
         title: { type: string, description: "The entry's, page's or goal's title, the container's, view's, dashboard's or object's name." }
         key: { type: [string, "null"], description: "The entry's key (`INC-128`, as every screen draws it) or the container's handle, where it has one." }
         number: { type: [integer, "null"], format: int64 }
@@ -38850,6 +39064,26 @@ components:
             finished. Recorded by the completion that left nothing open and kept when entries are
             added afterwards, which `open_since` counts; a later finish moves it. Absent until the
             first.
+        viewer:
+          type: object
+          description: >
+            Only with `expand=viewer`, and only on a hub: the caller's view of the hub.
+          required: [role, modules_on, pages_to_review]
+          properties:
+            role:
+              anyOf: [{ $ref: "#/components/schemas/MembershipRole" }, { type: "null" }]
+              description: >
+                The caller's role at the hub as the access service decides it; null where the
+                caller reads it without a role of their own there.
+            modules_on:
+              type: array
+              items: { $ref: "#/components/schemas/Module" }
+            pages_to_review:
+              type: integer
+              minimum: 0
+              description: >
+                Pages of the hub the caller owns and may read whose verification ran out; 0 without
+                the Wiki, and 0 for a token without `items:read`.
 
     ContainerMilestone:
       type: object
@@ -42327,6 +42561,13 @@ components:
         media_ids:
           type: array
           items: { type: string, format: uuid }
+        placed_media_id:
+          type: [string, "null"]
+          format: uuid
+          readOnly: true
+          description: >
+            On an attach, the file the entry now holds where it differs from the one named: the
+            caller's own copy of an office file they may only read. Null otherwise.
 
     WorkItem:
       type: object
@@ -42825,13 +43066,13 @@ components:
           description: >
             The entry that lost it. A move carries a whole subtree, so one operation can drop
             references from several entries at once.
-        kind: { type: string, enum: [LABEL, BUCKET, MEMBER, ASSIGNEE, ATTACHMENT, CUSTOM_FIELD, NOTES, DUE_DATE] }
+        kind: { type: string, enum: [LABEL, BUCKET, MEMBER, ASSIGNEE, ATTACHMENT, COVER, CUSTOM_FIELD, NOTES, DUE_DATE] }
         id:
           type: string
           description: >
-            The reference that could not be carried over: an identifier for a label, a column or an
-            account, and the key itself for a custom field, which has no identifier in a collection
-            that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as
+            The reference that could not be carried over: an identifier for a label, a column, an
+            account or a file - a cover that is no picture is not copied - and the key itself for a
+            custom field, which has no identifier in a collection that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as
             values rather than references, the identifier of the entry created without them - never
             the value itself.
         code: { type: string, description: A stable message code saying why. }
@@ -44016,7 +44257,10 @@ components:
 
     DataSubjectRequestStatus:
       type: string
-      enum: [RECEIVED, IN_PROGRESS, COMPLETED, REJECTED]
+      description: >
+        `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner
+        starts it again or it is rejected. It counts as open. Only the server moves a case into it.
+      enum: [RECEIVED, IN_PROGRESS, BLOCKED, COMPLETED, REJECTED]
 
     DataSubjectRequestScope:
       type: string
@@ -44096,6 +44340,30 @@ components:
         completed_at: { type: [string, "null"], format: date-time }
         handled_by: { type: [string, "null"], format: uuid }
         rejection_reason: { type: [string, "null"] }
+        refusal:
+          type: [object, "null"]
+          description: >
+            Why the case waits: present while the case is BLOCKED, and kept on a case rejected
+            while it waited; absent otherwise. Starting the case again clears it. A message code
+            and its parameters, which a client words; never a name or content.
+          required: [code, params, at]
+          properties:
+            code:
+              type: string
+              description: >
+                `privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`,
+                `memberships.last_owner`, `privacy.erasure_gave_up` or `privacy.export_gave_up`. A
+                client words a code it does not know by the generic problem wording.
+            params:
+              type: object
+              additionalProperties: { type: string, pattern: "^[0-9]+$" }
+              description: >
+                The code's parameters, as a problem carries them: each a count written as a
+                string.
+            at:
+              type: string
+              format: date-time
+              description: When the case began to wait.
         result_archive:
           type: [string, "null"]
           description: >
@@ -45557,7 +45825,8 @@ components:
             CONTAINER_CREATE, CONTAINER_PATCH, CONTAINER_DELETE,
             LABEL_CREATE, LABEL_PATCH, LABEL_DELETE,
             BUCKET_CREATE, BUCKET_PATCH, BUCKET_DELETE,
-            ENTITY_UPSERT, ENTITY_PATCH, ENTITY_DELETE]
+            ENTITY_UPSERT, ENTITY_PATCH, ENTITY_DELETE,
+            PAGE_MOVE, WHITEBOARD_MOVE, CONTAINER_REORDER]
           description: |
             What the device did. The entry's kinds name it by `item_id`. A reminder, a recurrence
             rule, a container, a label and a bucket travel whole on creation (`*_CREATE`, the
@@ -45571,6 +45840,14 @@ components:
             ordinary creations. `ENTITY_UPSERT`, `ENTITY_PATCH` and `ENTITY_DELETE` are about an
             entity of the workspace's vocabulary, named by `entity` and `entity_key`. A kind this
             build does not know is `sync.kind_unknown`.
+            `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` name their subject by
+            `entity_id` and carry the online move's body as `payload`: a page's `parent_id` and
+            `after_id`, a board's `parent_page_id` and `after_id`, a hub's or collection's
+            `before_container_id`. The latest move wins on the place's own clock; a move older
+            than the place's is answered MERGED with the subject as it stands. A move the online
+            use case refuses is REJECTED with its code. Moving a collection to another hub has no
+            kind: it stays online. A server answers these kinds where
+            `Capabilities.features.offline_moves` is true.
         item_id: { type: string, format: uuid, description: "Assigned by the client (UUIDv7), including on CREATE" }
         entity:
           type: [string, "null"]
@@ -45602,7 +45879,8 @@ components:
           format: uuid
           description: |
             The reminder, recurrence rule, container, label or bucket the mutation is about,
-            assigned by the client (UUIDv7) on its creation. Absent on the entry's kinds.
+            assigned by the client (UUIDv7) on its creation; the page, board, hub or collection a
+            move names. Absent on the entry's kinds.
         container_id:
           type: [string, "null"]
           format: uuid
@@ -45649,7 +45927,20 @@ components:
         op_id: { type: string, format: uuid }
         result: { type: string, enum: [APPLIED, MERGED, REJECTED, CONFLICT] }
         entity_id: { type: [string, "null"], format: uuid }
-        server_state: { type: [object, "null"], additionalProperties: true }
+        server_state:
+          type: [object, "null"]
+          additionalProperties: true
+          description: >
+            The subject as the server holds it, on APPLIED and MERGED, and on a move's REJECTED
+            where the caller still reads the subject, so the device's copy returns to where it
+            stands.
+        placed_element:
+          type: [string, "null"]
+          format: uuid
+          description: >
+            On APPLIED of a SET_ADD, the element the server put where it differs from the one sent:
+            an office file the person may only read is attached as their own copy. The set holds
+            this element, and not the one sent. Null where the two are the same.
         conflict:
           type: [object, "null"]
           description: Both versions on CONFLICT; the displaced one is preserved as a system comment.
@@ -46207,6 +46498,7 @@ components:
             answered today are `mail`, `storage`, `tracing`, `web_ui`, `backup_encryption`,
             `backup_targets`, `ai_suggestions`, `query_from_words`, `semantic_search`, `natural_ordering`,
             `sign_in_rules`, `search_filter`, `structure`, `structure_enforced`, `setup_open`,
+            `offline_moves`, `whiteboard_restore_marker`,
             `mail_domain` (the operator's receiving domain is set, so a workspace's mail intake has
             an address there) and `encryption` (the installation holds an encryption key, so a
             secret a workspace keeps - a webhook's signing secret, a backup target's or a
@@ -46228,6 +46520,14 @@ components:
             both can be written (`PATCH /containers/{containerId}/structure`,
             `PATCH /tenant/structure`). It does not say that entries already obey `levels` and
             `fields`; a client offers only what they allow either way.
+
+            `offline_moves`, a property of this version as well, says that `POST /sync:push` applies
+            `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER`; a client queues an offline move
+            only where it is true.
+
+            `whiteboard_restore_marker`, a property of this version as well, says that
+            `PATCH /whiteboards/{whiteboardId}/versions/{seq}` takes `before_restore_of`; a client
+            marks the version kept before a restore only where it is true, and names it elsewhere.
 
             `query_from_words` says that `POST /query:ask` can answer the caller: it follows
             `ai_suggestions`, and a client without it draws no question field beside the query.
@@ -46681,6 +46981,17 @@ components:
           oneOf:
             - $ref: "#/components/schemas/PageCover"
             - type: "null"
+        live_generation:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          writeOnly: true
+          description: >
+            The generation of the page's live document this save was written under, as the live
+            document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`).
+            A write of the body is refused with `realtime.generation_moved` (409) where the
+            document no longer has that generation. Sent only by a client that received one.
 
     PageCover:
       type: object
@@ -47275,6 +47586,13 @@ components:
       required: [media_id]
       properties:
         media_id: { type: string, format: uuid, description: "A confirmed upload." }
+        placed_media_id:
+          type: string
+          format: uuid
+          readOnly: true
+          description: >
+            The file the page now holds: the upload named, or the page's own copy of an office file
+            the caller may only read. The page's body names this one.
 
     WhiteboardComment:
       type: object
@@ -47331,8 +47649,9 @@ components:
           format: uuid
           readOnly: true
           description: >
-            The file the board now holds: the upload named, or for an office file a template of the
-            workspace keeps, the board's own copy of it. Objects put on the board name this one.
+            The file the board now holds: the upload named, or the board's own copy of an office
+            file that a template of the workspace keeps or that the caller may only read. Objects
+            put on the board name this one.
 
     WhiteboardBacklinkList:
       type: object
@@ -49096,6 +49415,17 @@ components:
           description: The board's objects, sent whole in drawing order, the last on top.
           items: { $ref: "#/components/schemas/WhiteboardElement" }
         scene_version: { type: integer, enum: [1, 2], description: "The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know." }
+        live_generation:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          writeOnly: true
+          description: >
+            The generation of the board's live document this save was written under, as the live
+            document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`).
+            A save of the objects is refused with `realtime.generation_moved` (409) where the
+            document no longer has that generation. Sent only by a client that received one.
 
     WhiteboardVersion:
       type: object
@@ -49105,8 +49435,27 @@ components:
         title: { type: string }
         author_id: { type: [string, "null"], format: uuid, description: "Who saved the version last." }
         name: { type: [string, "null"], maxLength: 120 }
+        before_restore_of:
+          type: [integer, "null"]
+          minimum: 1
+          readOnly: true
+          description: >
+            The version brought back right after this one was kept; null for every other version. A
+            marked version is never folded into and never thinned.
         element_count: { type: integer }
         created_at: { type: string, format: date-time }
+
+    WhiteboardVersionName:
+      type: object
+      description: >
+        A version's name, and the mark of a version kept before a restore. Without the mark, an
+        absent name takes the name away, as before the mark existed.
+      properties:
+        name: { type: string, maxLength: 120, description: "Empty takes the name away." }
+        before_restore_of:
+          type: integer
+          minimum: 1
+          description: The version of the same board brought back right after this one was kept.
 
     WhiteboardVersionRead:
       allOf:

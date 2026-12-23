@@ -8,6 +8,7 @@ package integration
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -173,8 +174,8 @@ func TestAFullErasureServesEveryStorageLocation(t *testing.T) {
 	ctx := context.Background()
 	subject := seedSubject(ctx, t, "anna-"+freshID(t).String()+"@example.org")
 
-	erased, err := eraserFor(t).Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeFullDelete))
+	erased, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
@@ -242,8 +243,8 @@ func TestAnAnonymisationKeepsTheWorkspacesContent(t *testing.T) {
 	ctx := context.Background()
 	subject := seedSubject(ctx, t, "bea-"+freshID(t).String()+"@example.org")
 
-	if _, err := eraserFor(t).Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+	if _, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -306,8 +307,8 @@ func TestAnAnonymisationKeepsTheFilesAKeptEntryAndAColleaguesVersionHold(t *test
 		}
 	}
 
-	if _, err := eraserFor(t).Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+	if _, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -362,8 +363,8 @@ func TestAFilePlacedAfterTheErasureDecidedKeepsItsBytes(t *testing.T) {
 			t.Errorf("placing the file: %v", err)
 		}
 	}}
-	if _, err := eraser.Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -450,8 +451,8 @@ func TestAFileRevivedAfterTheErasureMarkedItKeepsItsBytes(t *testing.T) {
 			t.Errorf("reviving the file: %v", err)
 		}
 	}}
-	if _, err := eraser.Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeAnonymize)); err != nil {
+	if _, err := eraser.EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeAnonymize), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -534,8 +535,8 @@ func TestAnErasureDoesNotReachAnotherWorkspace(t *testing.T) {
 	here := seedSubject(ctx, t, email)
 	elsewhere := seedSubject(ctx, t, email)
 
-	if _, err := eraserFor(t).Erase(ctx, subjectActor(here),
-		erasureRequest(ctx, t, here, domain.ModeFullDelete)); err != nil {
+	if _, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(here),
+		erasureRequest(ctx, t, here, domain.ModeFullDelete), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 
@@ -642,5 +643,84 @@ func TestARestrictionReadsTheStatusItStartsFrom(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Fatalf("reading the status: %v", err)
+	}
+}
+
+// A case set waiting keeps its reason through the database, is listed and counted as open, and
+// cannot be set waiting from another workspace (data-protection.md §4, rule 3).
+func TestACaseWaitsWithItsReasonInItsOwnWorkspaceOnly(t *testing.T) {
+	ctx := context.Background()
+	here := seedSubject(ctx, t, "wait-"+freshID(t).String()+"@example.org")
+	elsewhere := seedSubject(ctx, t, "wait-"+freshID(t).String()+"@example.org")
+	request := erasureRequest(ctx, t, here, domain.ModeFullDelete)
+
+	refusal, err := domain.RefusalOf(domain.CodeErasureBlockedByIntegration,
+		map[string]string{"connectors": "1", "hooks": "0", "agents": "2"}, created)
+	if err != nil {
+		t.Fatalf("refusal: %v", err)
+	}
+	blocked, err := request.Block(refusal)
+	if err != nil {
+		t.Fatalf("blocking: %v", err)
+	}
+
+	var moved bool
+	if err := write(ctx, t, elsewhere.tenant, func(ctx context.Context) error {
+		moved, err = privacyRepo().Block(ctx, blocked)
+		return err
+	}); err != nil || moved {
+		t.Fatalf("another workspace set the case waiting: %v, %v", moved, err)
+	}
+	if err := write(ctx, t, here.tenant, func(ctx context.Context) error {
+		moved, err = privacyRepo().Block(ctx, blocked)
+		return err
+	}); err != nil || !moved {
+		t.Fatalf("the workspace could not set its case waiting: %v, %v", moved, err)
+	}
+	if err := write(ctx, t, here.tenant, func(ctx context.Context) error {
+		moved, err = privacyRepo().Block(ctx, blocked)
+		return err
+	}); err != nil || moved {
+		t.Errorf("a waiting case was set waiting again: %v, %v", moved, err)
+	}
+
+	var read domain.Request
+	var listed privacyrepo.Page
+	var deadlines privacyrepo.Deadlines
+	if err := write(ctx, t, here.tenant, func(ctx context.Context) error {
+		if read, err = privacyRepo().Find(ctx, request.ID); err != nil {
+			return err
+		}
+		if listed, err = privacyRepo().List(ctx, privacyrepo.Filter{Size: 10}); err != nil {
+			return err
+		}
+		deadlines, err = privacyRepo().Deadlines(ctx, created)
+		return err
+	}); err != nil {
+		t.Fatalf("reading: %v", err)
+	}
+	if read.Status != domain.StatusBlocked || !reflect.DeepEqual(read.Refusal.Params, refusal.Params) ||
+		read.Refusal.Code != refusal.Code || !read.Refusal.At.Equal(created) {
+		t.Errorf("the case reads back as %s with %+v", read.Status, read.Refusal)
+	}
+	if len(listed.Requests) != 1 || deadlines.Open != 1 {
+		t.Errorf("listed %d, counted %d open, want the waiting case", len(listed.Requests), deadlines.Open)
+	}
+
+	again, err := read.Start("", "", "")
+	if err != nil {
+		t.Fatalf("starting again: %v", err)
+	}
+	if err := write(ctx, t, here.tenant, func(ctx context.Context) error {
+		if _, err := privacyRepo().Save(ctx, again); err != nil {
+			return err
+		}
+		read, err = privacyRepo().Find(ctx, request.ID)
+		return err
+	}); err != nil {
+		t.Fatalf("saving the start: %v", err)
+	}
+	if read.Status != domain.StatusInProgress || !read.Refusal.IsZero() {
+		t.Errorf("started again as %s with %+v", read.Status, read.Refusal)
 	}
 }

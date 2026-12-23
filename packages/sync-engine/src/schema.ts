@@ -40,14 +40,19 @@ export interface StoredRecord<T> {
   /** The clock of the last record that touched this copy, for a device comparing its own. */
   readonly hlc?: string;
   /**
+   * Where the server filed the record: the container its envelope named, `null` for a record of
+   * the whole workspace (entry types, workflows, roles), and no key at all for a record held from
+   * before the filing. A revocation removes by it; the device's own writes keep it.
+   */
+  readonly containerId?: string | null;
+  /**
    * A copy the device wrote itself and the server has not yet confirmed: the prediction
    * a queued mutation made. A screen marks it; the server's answer clears it.
    */
   readonly pending?: true;
   /**
-   * A record the server has told us is gone. Kept rather than removed until the next full pull
-   * confirms it, because a deletion that arrives before the write that caused it would otherwise
-   * resurrect the row (`offline-sync.md` §5).
+   * Written by nothing: a deletion removes the record. Older reads of the web app still skip a
+   * record that carries it.
    */
   readonly tombstone?: true;
 }
@@ -65,7 +70,8 @@ export type MutationKind =
   | 'CONTAINER_CREATE' | 'CONTAINER_PATCH' | 'CONTAINER_DELETE'
   | 'LABEL_CREATE' | 'LABEL_PATCH' | 'LABEL_DELETE'
   | 'BUCKET_CREATE' | 'BUCKET_PATCH' | 'BUCKET_DELETE'
-  | 'ENTITY_UPSERT' | 'ENTITY_PATCH' | 'ENTITY_DELETE';
+  | 'ENTITY_UPSERT' | 'ENTITY_PATCH' | 'ENTITY_DELETE'
+  | 'PAGE_MOVE' | 'WHITEBOARD_MOVE' | 'CONTAINER_REORDER';
 
 /**
  * What an `ENTITY_*` mutation writes, named as the change log names it (§4.4): the vocabulary, and
@@ -98,7 +104,10 @@ export interface QueuedWrite {
    * predicts: the held one's, or one minted for a creation, which the server's answer replaces.
    */
   readonly itemId: string;
-  /** The reminder, series, container, label or bucket, minted here on its creation. */
+  /**
+   * The reminder, series, container, label or bucket, minted here on its creation; the page, board
+   * or container a place move moves.
+   */
   readonly entityId?: string;
   /** The collection a label or a bucket belongs to, on its patch and deletion. */
   readonly containerId?: string;
@@ -106,14 +115,18 @@ export interface QueuedWrite {
   readonly entity?: VocabularyEntity;
   readonly entityKey?: string;
   readonly baseVersion?: number | null;
-  /** ITEM_PATCH and every `*_PATCH`: the fields that moved, each stamped with its own clock. */
+  /**
+   * ITEM_PATCH and every `*_PATCH`: the fields that moved, each stamped with its own clock. A place
+   * move: the place the prediction writes - a parent and a key minted between the held neighbours -,
+   * which never travels: the server places by the payload.
+   */
   readonly fields?: Readonly<Record<string, unknown>>;
   /** SET_ADD and SET_REMOVE: which set, and which element. */
   readonly set?: SetName;
   readonly element?: string;
   /**
-   * ITEM_CREATE, MOVE, COMMENT_ADD, every `*_CREATE`, TEMPLATE_APPLY and `ENTITY_UPSERT` /
-   * `ENTITY_PATCH`: what the applier takes - for an entity, the use case's input; a comment's `id`
+   * ITEM_CREATE, MOVE, COMMENT_ADD, every `*_CREATE`, TEMPLATE_APPLY, `ENTITY_UPSERT` /
+   * `ENTITY_PATCH` and a place move (the online move's body): what the applier takes - for an entity, the use case's input; a comment's `id`
    * is minted here too.
    */
   readonly payload?: Readonly<Record<string, unknown>>;
@@ -166,6 +179,10 @@ export interface CapturedFileRecord {
   readonly fileName: string | null;
   readonly contentType: string | null;
   readonly size: number;
+  /** The key the file is staged under once staged anew; the step's own identifier before. */
+  readonly stagedKey?: string;
+  /** How many pushes a quota refusal of the new staging was taken as "not now". */
+  readonly quotaWaits?: number;
 }
 
 /**
@@ -192,6 +209,12 @@ export interface RejectedMutation {
    */
   readonly mutation?: SyncMutation;
   readonly invalidates?: readonly string[];
+  /**
+   * A captured file refused for a reason the person can lift (the workspace's storage full): what
+   * it declares, its bytes kept in `FILES` under the record's id until it is sent again
+   * (`SyncEngine.sendFileAgain`) or dismissed. Absent where the bytes were deleted.
+   */
+  readonly file?: Pick<CapturedFileRecord, 'fileName' | 'contentType' | 'size'>;
 }
 
 /**
@@ -332,6 +355,7 @@ export type PageList = components['schemas']['PageList'];
 export type PageCreate = components['schemas']['PageCreate'];
 export type PageSubpage = components['schemas']['PageSubpage'];
 export type PageSpaceDrafts = components['schemas']['PageSpaceDrafts'];
+export type PageMediaAttachment = components['schemas']['PageMediaAttachment'];
 export type PageDraft = components['schemas']['PageDraft'];
 export type PageChange = components['schemas']['PageChange'];
 export type PageMove = components['schemas']['PageMove'];
@@ -439,6 +463,7 @@ export type WhiteboardTemplateCreate = components['schemas']['WhiteboardTemplate
 export type WhiteboardTemplateChange = components['schemas']['WhiteboardTemplateChange'];
 export type WhiteboardVersion = components['schemas']['WhiteboardVersion'];
 export type WhiteboardVersionRead = components['schemas']['WhiteboardVersionRead'];
+export type WhiteboardVersionName = components['schemas']['WhiteboardVersionName'];
 export type WhiteboardVersionList = components['schemas']['WhiteboardVersionList'];
 /** A person's stars and a hub's queues with their counts (the navigation concept). */
 export type Star = components['schemas']['Star'];

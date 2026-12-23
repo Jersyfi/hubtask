@@ -429,6 +429,8 @@ test('chromium: a live document holding only the first part of a seed is not sav
   t.after(() => context.close());
   const canvas = page.getByRole('application');
   await canvas.locator('g.object.sticky').first().waitFor({ timeout: 20_000 });
+  // The saved scene is drawn before the socket syncs; the waits below count from the sync.
+  await whenLive(page);
   // Past the longest wait, and short of the time after which every client present has been heard from.
   await page.clock.runFor(15_000);
   assert.equal(saved.length, 0, 'the half-seeded board was saved over the saved scene');

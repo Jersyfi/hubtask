@@ -137,7 +137,7 @@ func (h MoveWhiteboard) Execute(ctx context.Context, actor appshared.ActorContex
 		}
 		next.Version = current.Version + 1
 		board = next
-		if err := h.Studio.announce(ctx, actor, next); err != nil {
+		if err := h.Studio.announceField(ctx, actor, domain.FieldPlace, next); err != nil {
 			return err
 		}
 		return h.Studio.record(ctx, actor, BoardMovedAction, next, []string{domain.FieldPlace})

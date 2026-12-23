@@ -58,6 +58,8 @@ export interface SnapshotSession {
   readonly refuse?: TransportError;
   readonly records?: readonly unknown[];
   readonly cursor?: string;
+  /** Thrown by the body after its records, before any cursor: the connection lost mid-answer. */
+  readonly breaks?: TransportError;
 }
 
 export class FakeTransport implements Transport {
@@ -80,11 +82,13 @@ export class FakeTransport implements Transport {
     if (session.refuse) throw session.refuse;
     const records = session.records ?? [];
     const cursor = session.cursor;
+    const breaks = session.breaks;
     return (async function* () {
       for (const record of records) {
         await Promise.resolve();
         yield { kind: 'record', record } as SnapshotLine;
       }
+      if (breaks) throw breaks;
       if (cursor !== undefined) yield { kind: 'cursor', cursor } as SnapshotLine;
     })();
   }

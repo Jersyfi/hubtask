@@ -26,6 +26,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -129,15 +130,32 @@ type Space struct {
 	Options OptionsInUse
 	// Media reads the uploads a page holds as its pictures and files (UC-DOC-14); nil attaches none.
 	Media MediaObjects
+	// Writers answers whether a person may change a place that holds a file (UC-DOC-14 check 5);
+	// nil answers no, so an office file somebody else uploaded is attached as the page's own copy.
+	Writers HolderWriters
+	// Copier gives a page its own copy of an office file; nil copies none and attaches the file.
+	Copier FileCopier
 	// Drafting keeps a space's changes in drafts until they are published (UC-DOC-15); its zero
 	// value keeps every space a live document.
 	Drafting Drafting
 	// Boards are the whiteboards standing among the pages (UC-CNV-10); nil is a space without.
 	Boards BoardPlaces
+	// Live are the pages' live documents, which a replaced text starts anew; nil is a space whose
+	// pages have none.
+	Live LiveDocuments
 	// Covers offers an image library as a cover's fourth source where the workspace chooses one
 	// (UC-DOC-16 check 5); its zero value offers none.
 	Covers  CoverLibrary // Posting keeps a hub's posts (UC-DOC-17, UC-DOC-18); its zero value offers none.
 	Posting Posting
+}
+
+// LiveDocuments is what the pages' own writes ask of their live documents, each in the write's unit
+// of work, after it was authorised and holds the page (offline-sync.md §13).
+type LiveDocuments interface {
+	// Reset starts a new generation of a document whose page's text was replaced.
+	Reset(ctx context.Context, ref realtime.Ref, cause realtime.Cause) error
+	// Generation answers the head a save is held to.
+	Generation(ctx context.Context, ref realtime.Ref) (realtime.Head, error)
 }
 
 // Drafting is what a space with drafts needs beside the pages.
@@ -148,6 +166,13 @@ type Drafting struct {
 
 // announce records each page as it now stands, body included, filed under its hub.
 func (s Space) announce(ctx context.Context, actor appshared.ActorContext, pages ...domain.Page) error {
+	return s.announceField(ctx, actor, "", pages...)
+}
+
+// announceField is announce naming the one field the write is about, so that the change log
+// stamps its clock (offline-sync.md §4.2). Only a move names one, never this shared path's other
+// writers: a field's clock is what an offline write of that field is merged against.
+func (s Space) announceField(ctx context.Context, actor appshared.ActorContext, field string, pages ...domain.Page) error {
 	if s.Changes == nil {
 		return nil
 	}
@@ -169,7 +194,7 @@ func (s Space) announce(ctx context.Context, actor appshared.ActorContext, pages
 	for _, page := range pages {
 		change := changelog.Change{
 			TenantID: actor.TenantID, Entity: domain.DocumentKind, EntityID: page.ID, Op: changelog.Upsert,
-			ContainerID: page.HubID, ActorID: actor.AccountID, HLC: s.HLC.Next(),
+			ContainerID: page.HubID, ActorID: actor.AccountID, HLC: s.HLC.Next(), Field: field,
 			Payload: PageOutput(page, true, now),
 		}
 		// A change is told to every reader of the hub; a page behind a restriction is not theirs
@@ -255,6 +280,15 @@ func (s Space) find(ctx context.Context, id shared.ID, lock bool) (domain.Page, 
 		return domain.Page{}, shared.ErrNotFound.WithDetail("pages.not_found")
 	}
 	return page, nil
+}
+
+// resetLive starts the page's live document anew once its text is replaced, so that nothing an open
+// editor still holds is joined with the new one.
+func (s Space) resetLive(ctx context.Context, pageID shared.ID, cause realtime.Cause) error {
+	if s.Live == nil {
+		return nil
+	}
+	return s.Live.Reset(ctx, realtime.Ref{Kind: domain.DocumentKind, ID: pageID}, cause)
 }
 
 // readable reads a page and asks READ at its hub.

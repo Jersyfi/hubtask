@@ -205,7 +205,8 @@ data:
   between the archive and now, and keeps out with them every record whose identity rests on what
   they kept out (a join row, an attachment), so no restored row references an object deliberately
   not created. A reference the record merely uses and may lose — an entry's cover image — is
-  cleared instead: the entry comes back without its cover.
+  cleared instead: the entry comes back without its cover. A live document, which holds the text of
+  its page or board, is written last and only where that page or board stands after the restore.
 * **Backup retention bounds deletion**: 35 days for the operator's system backups and PITR window
   ([data-protection.md](./data-protection.md) §5). A tenant's own archive backups are the tenant's to
   plan, starting from §6's generation defaults.
@@ -289,6 +290,10 @@ still asked because the archive is read through the caller's own workspace's tar
   answer `backup.restore_archive_scope_mismatch`. An encrypted archive from another installation
   stays out of reach (§4, #1075): it is refused before anything is read, with
   `backup.restore_foreign_archive_encrypted`, not left to fail as a decryption error.
+* **A live document's log comes back only with a whole workspace**, by `REPLACE_TENANT` and
+  `NEW_TENANT`. Its rows are places in one order, and the archive's among those written since are
+  neither document, so `MERGE` and `SELECTIVE` write none of them; the report counts them as
+  `excluded_entity`. The text comes back with its page or board.
 * **`duplicate` applies to content, not to context.** Accounts, media and webhook subscriptions fall
   back to `skip`, and the report says so. A copy gets a **derived** identity, so a resumed restore
   produces the same identifiers and the copies point at each other. A reference is remapped only
@@ -346,6 +351,13 @@ still asked because the archive is read through the caller's own workspace's tar
    the transaction recording its success, so devices resynchronise
    ([offline-sync.md](./offline-sync.md) §3.1); a dry run and a `NEW_TENANT` restore advance nothing.
 
+**A queued offline edit wins over the restored value.** A `REPLACE_TENANT` restore takes every
+field clock with it (`field_clock`), and a device answered `sync.cursor_too_old` keeps its queue.
+A field the server never stamped loses to any reading ([offline-sync.md](./offline-sync.md) §4.2),
+so each edit a device queued before the restore and pushes after it lands over the restored value,
+however old its reading. Refusing such an edit or showing it as a conflict would be a new merge
+rule; none is built.
+
 **Every column comes back or is left out by name.** The export writes the whole row; each import
 statement names the columns it writes (`db/queries/BackupImport.sql`), and a column it does not
 name would be dropped without a word. `TestARestoreWritesBackEveryColumnTheSchemaHolds` compares
@@ -370,6 +382,11 @@ read `restore_run` for the result instead.
   approval's level counts from when it began, and a page's review runs to its verification date.
   A reminder whose moment has passed - an approval's halfway or due notice, a review date - is not
   sent late. A goal whose policy, calendar or entry is gone stays as it stands.
+* **The workspace keeps its address and state** in a restore in place: its short name, its status
+  and its deletion marks stay the live ones, and its version rises above both the live and the
+  archived one. A restore in place starts only in an active workspace, because authentication
+  refuses a suspended one or one pending deletion before any use case runs; whoever wants to
+  restore such a workspace resumes it or cancels the deletion first.
 * **No webhooks are re-delivered**; the archive's outbox is not imported.
 * **No tokens, sessions or sign-in providers are restored** — `identity_provider`, `auth_pending`
   and the session and token tables are not in the archive. Users sign in again; PATs are recreated.
@@ -476,9 +493,54 @@ with `hubctl` and a credential that holds `admin:tenants`.
 The workspaces are those the recovered installation lists (`hubctl admin tenant ls`); a workspace
 created after the recovery point is not among them, and its holds went with it.
 
+#### Step 5's cases, by hand
+
+After the holds and before the erasures, for every workspace the recovered installation lists
+(`hubctl admin tenant ls`), from the same temporary cluster and with a credential that holds
+`admin:tenants` and can prove itself afresh (an erasure case in progress is queued again and
+deletes for good, so the operation takes a step-up, [identity.md](./identity.md) §16.3):
+
+```bash
+export PGPASSWORD=…    # the temporary cluster's app role
+hubctl admin tenant replace-cases <workspace> --recovery-point <step 1's moment> \
+  --from-cluster "postgres://hubtask_app@<temporary>-rw.<namespace>.svc:5432/<database>"
+```
+
+`hubctl` sends the cases in batches of 1,000, and the server spends one proof on each batch. A
+signed-in session is asked to prove itself once per batch. A personal access token cannot prove
+itself: mint one proof per batch with `hubctl step-up` where you are signed in, and pass them in
+`HUBTASK_STEP_UP`, separated by spaces, within the minutes each lives. With fewer proofs than
+batches the command sends nothing and says how many it needs. A batch that fails ends the run:
+`hubctl` names the batch and how many went through, and prints the answers of those that did. A
+second run is safe, because the server answers a case it already holds as `ALREADY_PRESENT`
+(an erasure as `ALREADY_COMPLETED`), and it needs fresh proofs, one per batch again.
+
+`hubctl` reads the workspace's data subject cases received, completed or set waiting after the
+recovery point, or named by a case's trail entry after it, under the workspace's own scope. An
+erasure completed after the point is left out: the erasures' step below writes and completes it.
+Where the workspace's own deletion was requested or carried out after the point, or the temporary
+cluster no longer holds the workspace, `hubctl` says so; the recovery brought the workspace back as
+it was, and the operator decides about it and notes it in the incident record.
+
+The server writes each case in the workspace's transaction and `dsr.case_replaced` into its trail.
+A case it lacks must have been received after the recovery point; a case it holds must be the same
+case (kind, scope, subject) and moves only forwards. The answer lists each case:
+
+| Outcome | Meaning |
+|---|---|
+| `REPLACED` | The case was written with its own identifier, state, deadline, extension and reason for waiting. |
+| `ALREADY_PRESENT` | The workspace holds the case in the same state. A second run changes nothing. |
+| `ADVANCED` | The workspace held the case in an earlier state; it was moved on. |
+| `RESTRICTION_REAPPLIED` | A completed restriction restricted its account again. |
+| `SUBJECT_ABSENT` | The case names an account the recovered workspace does not have. It is written; nothing is restricted or queued. |
+| `CASE_MISMATCH` | The case contradicts what the workspace holds or could not have been lost (`privacy.erasure_record_mismatch`), or it is an erasure completed after the point (`privacy.erasure_left_to_reapply`). It was left alone. |
+
+An access, portability or erasure case in progress is queued again under the case's own key; an
+erasure queued so runs as an erasure does, under the holds in force.
+
 #### Step 5's erasures, by hand
 
-After the holds, per workspace, from the same temporary cluster and with a credential that holds
+After the holds and the cases, per workspace, from the same temporary cluster and with a credential that holds
 `admin:tenants` and can prove itself afresh (the operation deletes for good, so it takes a step-up,
 [identity.md](./identity.md) §16.3):
 
@@ -487,6 +549,8 @@ export PGPASSWORD=…    # the temporary cluster's app role
 hubctl admin tenant reapply-erasures <workspace> --recovery-point <step 1's moment> \
   --from-cluster "postgres://hubtask_app@<temporary>-rw.<namespace>.svc:5432/<database>"
 ```
+
+The erasures travel in batches as the cases do, each behind its own proof (see above).
 
 `hubctl` reads the workspace's erasure cases completed after the recovery point, under the
 workspace's own scope and with the workspace named in its statement. A full deletion's case no

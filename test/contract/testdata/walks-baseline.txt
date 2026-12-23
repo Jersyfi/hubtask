@@ -136,7 +136,6 @@ body-mismatch POST /config/proposals/{proposalId}:decide 200
 body-mismatch POST /config/templates/{key}:plan 200
 body-mismatch POST /config:apply 200
 body-mismatch POST /containers/{containerId}/labels/{labelId}:restore 200
-body-mismatch POST /containers/{containerId}:move 200
 body-mismatch POST /dashboards 201
 body-mismatch POST /entry-types/{key}/form:evaluate 200
 body-mismatch POST /groups 201

@@ -234,6 +234,9 @@ type ListContainers struct {
 	HubFigures HubFigureReader
 	// Milestones answers when each container of the page was last finished, in one statement.
 	Milestones repository.Milestones
+	// Viewer answers each hub row's `viewer` where `expand=viewer` asks. A build without it
+	// answers none.
+	Viewer HubViewer
 }
 
 // ListContainersQuery is the input, typed.
@@ -372,6 +375,11 @@ func (h ListContainers) Descriptor() usecase.Descriptor {
 				Name: "size", Kind: usecase.KindInt,
 				Description: "Rows per page, 1 to 200. Defaults to 50.",
 			},
+			{
+				Name: "expand_viewer", Kind: usecase.KindBool,
+				Description: "Answers on each hub row the caller's view of the hub: their role there, the " +
+					"modules on there and how many pages there they own whose verification ran out.",
+			},
 		},
 		Audit: usecase.AuditDeclaration{
 			Action: ContainerReadAction, TargetType: containerTarget,
@@ -410,9 +418,18 @@ func (h ListContainers) invoke(
 	if err != nil {
 		return nil, err
 	}
+	viewers := map[shared.ID]usecase.Output{}
+	if in.Bool("expand_viewer") && h.Viewer.wired() {
+		if viewers, err = h.Viewer.of(ctx, actor, page.Containers); err != nil {
+			return nil, err
+		}
+	}
 	data := make([]usecase.Output, 0, len(page.Containers))
 	for _, container := range page.Containers {
 		out := withFigure(withStructure(containerOutput(container), structures, container.ID), figures, container.ID)
+		if viewer, asked := viewers[container.ID]; asked {
+			out["viewer"] = viewer
+		}
 		data = append(data, withMilestone(out, milestones, container.ID))
 	}
 	return pageOutput(data, page.Info), nil

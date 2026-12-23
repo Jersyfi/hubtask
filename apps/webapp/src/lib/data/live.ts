@@ -29,7 +29,7 @@
 
 import type { ChangeRecord, ResourceRequest } from '@hubtask/sync-engine';
 
-import { ANY_ENTRY_DOCUMENT, ENTRY_LISTS, entryDocument, entryHistory, entryStatus } from './touches.ts';
+import { ANY_ENTRY_DOCUMENT, ENTRY_LISTS, GROUP_TOUCHES, HUB_LIST, MODULE_TOUCHES, entryDocument, entryHistory, entryStatus } from './touches.ts';
 
 /** The paths a change to an entry makes stale. */
 function itemPaths(record: ChangeRecord): readonly string[] {
@@ -71,7 +71,7 @@ export function pathsFor(record: ChangeRecord): readonly string[] {
       // under it is marked hidden (domain-model.md §2) - for a hub, every collection that
       // inherits. A trashed container takes its entries to the trash under records of their own.
       return [
-        '/containers$', `/containers/${id}$`, ENTRY_LISTS, ANY_ENTRY_DOCUMENT,
+        HUB_LIST, `/containers/${id}$`, ENTRY_LISTS, ANY_ENTRY_DOCUMENT,
         ...(record.op === 'DELETE' ? ['/trash'] : []),
       ];
 
@@ -104,7 +104,8 @@ export function pathsFor(record: ChangeRecord): readonly string[] {
 
     case 'membership':
     case 'group':
-      return ['/memberships', '/groups'];
+      // The reader's own role at a hub comes with the hub list.
+      return GROUP_TOUCHES;
 
     case 'custom_field':
     case 'custom_field_definition':
@@ -124,7 +125,8 @@ export function pathsFor(record: ChangeRecord): readonly string[] {
       // Filed under its hub; a trash and a restore are upserts. The open page or board is not
       // re-read on an upsert: the writer's own body save records one too, and re-reading would
       // draw the saved body over the one being typed. A DELETE is a page gone from this reader -
-      // and also what a save of a restricted page or a post records, so that one is re-read.
+      // and also what a save of a restricted page or a post records, so that one is re-read. The
+      // hub list, which counts the reader's pages to review, is `reviewcount.ts`'s.
       const kind = record.entity === 'page' ? 'pages' : 'whiteboards';
       return [
         container ? `/hubs/${container}/${kind}` : `/hubs/*/${kind}`, '/trash',
@@ -152,7 +154,7 @@ export function pathsFor(record: ChangeRecord): readonly string[] {
       // workspace's own record - under no hub - is also its name or look changing (ADR-0112), so
       // the look is read again and the header, the switcher and the tab follow, and the workspace
       // where this reader holds it.
-      return ['/tenant/modules', '/meta/capabilities', '/containers/*/modules', ...(container ? [] : ['/tenant$', '/tenant/look'])];
+      return [...MODULE_TOUCHES, ...(container ? [] : ['/tenant$', '/tenant/look'])];
 
     case 'whiteboard_comment':
       // Filed under the board's hub; the record names the comment, not its board, so every board's

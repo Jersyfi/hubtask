@@ -84,6 +84,7 @@
   import { enterSubmits } from '../lib/forms/enter.ts';
   import { leaveGuard } from '../lib/frame/leave.svelte.ts';
   import { toast } from '../lib/frame/toasts.svelte.ts';
+  import { manifest } from '../lib/data/capabilities.svelte.ts';
   import { holdsHere, includedHere, mayHere } from '../lib/data/capability.svelte.ts';
   import WorkspaceGate from '../lib/workspace/WorkspaceGate.svelte';
   import WorkspaceRefusal from '../lib/workspace/WorkspaceRefusal.svelte';
@@ -345,9 +346,12 @@
 
   const isChanged = (key: string): boolean => key in draft && draft[key] !== baseline[key];
 
+  /** The installation's lock in words; single mode names no installation (UC-INS-09 check 5). */
+  const installationLocked = $derived(t(manifest.isSingleTenant ? 'app.signin_settings.locked_single' : 'app.signin_settings.locked_installation'));
+
   /** Why a switch cannot be touched here, or nothing where it can. */
   function lockedBecause(lock: LockOrigin): string | undefined {
-    if (lock === 'INSTANCE') return t('app.signin_settings.locked_installation');
+    if (lock === 'INSTANCE') return installationLocked;
     if (lock === 'PLAN') return t('app.signin_settings.locked_plan');
     return undefined;
   }
@@ -1001,7 +1005,7 @@
                 onchange={(event) => void setProvider(one.id, (event.currentTarget as HTMLInputElement).checked)}
                 isBusy={switching === one.id}
                 busyLabel={t('app.signin_settings.switching')}
-                disabledReason={mandated ? (lockedBecause(policy.methods.lock) ?? t('app.signin_settings.locked_installation')) : lastWay(one.offered_here === true)}
+                disabledReason={mandated ? (lockedBecause(policy.methods.lock) ?? installationLocked) : lastWay(one.offered_here === true)}
               />
             {/if}
           {/snippet}

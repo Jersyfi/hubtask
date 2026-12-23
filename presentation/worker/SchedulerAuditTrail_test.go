@@ -29,6 +29,11 @@ func (r *trailRetention) DropAged(_ context.Context, defaultDays int) ([]auditre
 	return r.drops, r.err
 }
 
+// MoveDefaultMonth finds nothing to move.
+func (r *trailRetention) MoveDefaultMonth(context.Context) (auditrepo.TrailMove, error) {
+	return auditrepo.TrailMove{}, nil
+}
+
 // enqueueingQueue keeps what the leader queued.
 type enqueueingQueue struct {
 	depthQueue
@@ -41,7 +46,26 @@ func (q *enqueueingQueue) Enqueue(_ context.Context, request queue.Request) (sha
 }
 
 // droppedPartitions keeps what the instance journal was told.
-type droppedPartitions struct{ rows map[string]int64 }
+type droppedPartitions struct {
+	rows   map[string]int64
+	months map[string]int64
+}
+
+func (d *droppedPartitions) DefaultMonthMoved(_ context.Context, table string, month time.Time, rows int64) error {
+	if d.months == nil {
+		d.months = map[string]int64{}
+	}
+	d.months["moved "+table+" "+month.Format("2006-01")] = rows
+	return nil
+}
+
+func (d *droppedPartitions) DefaultMonthLeftOver(_ context.Context, table string, month time.Time) error {
+	if d.months == nil {
+		d.months = map[string]int64{}
+	}
+	d.months["left_over "+table+" "+month.Format("2006-01")] = 0
+	return nil
+}
 
 func (d *droppedPartitions) PartitionDropped(_ context.Context, table, partition string, rows int64) error {
 	if d.rows == nil {
@@ -134,5 +158,81 @@ func TestAnUnreadableTrailIsNotADrop(t *testing.T) {
 	leader.tick(t.Context(), false, now)
 	if len(jobs.requests) != 0 || len(journal.rows) != 0 {
 		t.Errorf("an unreadable trail was treated as dropped: %v %v", jobs.requests, journal.rows)
+	}
+}
+
+// movingTrail is a trail whose catch-all partition holds a month the leader moves.
+type movingTrail struct {
+	trailRetention
+	moves []auditrepo.TrailMove
+	err   error
+	order []string
+}
+
+func (r *movingTrail) MoveDefaultMonth(context.Context) (auditrepo.TrailMove, error) {
+	r.order = append(r.order, "move")
+	if r.err != nil {
+		return auditrepo.TrailMove{}, r.err
+	}
+	if len(r.moves) == 0 {
+		return auditrepo.TrailMove{}, nil
+	}
+	move := r.moves[0]
+	r.moves = r.moves[1:]
+	return move, nil
+}
+
+func (r *movingTrail) DropAged(ctx context.Context, defaultDays int) ([]auditrepo.TrailDrop, error) {
+	r.order = append(r.order, "drop")
+	return r.trailRetention.DropAged(ctx, defaultDays)
+}
+
+// Entries that landed in the catch-all partition move into their month, one month an hour, before
+// the drop, so an aged month then goes whole. The journal records each move and each month left
+// over; nothing to move records nothing.
+func TestTheLeaderMovesAStrayMonthBeforeItDrops(t *testing.T) {
+	month := time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name    string
+		move    []auditrepo.TrailMove
+		err     error
+		journal map[string]int64
+	}{
+		{name: "a month moved", move: []auditrepo.TrailMove{{Month: month, Entries: 7, Outcome: auditrepo.TrailMoved}},
+			journal: map[string]int64{"moved audit_log 2025-03": 7}},
+		{name: "a month left over", move: []auditrepo.TrailMove{{Month: month, Outcome: auditrepo.TrailLeftOver}},
+			journal: map[string]int64{"left_over audit_log 2025-03": 0}},
+		{name: "nothing to move", journal: map[string]int64{}},
+		{name: "a move that fails", err: shared.ErrUnavailable.WithDetail("postgres.query_failed"),
+			journal: map[string]int64{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			trail := &movingTrail{moves: c.move, err: c.err}
+			journal := &droppedPartitions{}
+			leader := scheduler(&leadership{lock: &lock{}, name: "a"}, &enqueueingQueue{}, newSchedulerSignals())
+			leader.AuditTrail = trail
+			leader.StreamEvidence = journal
+
+			if leading := leader.tick(t.Context(), false, now); !leading {
+				t.Fatal("the move cost the leadership")
+			}
+			if len(trail.order) != 2 || trail.order[0] != "move" || trail.order[1] != "drop" {
+				t.Errorf("the leader called %v, want the move before the drop", trail.order)
+			}
+			if len(journal.months) != len(c.journal) {
+				t.Fatalf("the journal was told %v, want %v", journal.months, c.journal)
+			}
+			for key, rows := range c.journal {
+				if got, ok := journal.months[key]; !ok || got != rows {
+					t.Errorf("the journal was told %v, want %v", journal.months, c.journal)
+				}
+			}
+
+			leader.tick(t.Context(), true, now.Add(10*time.Second)) // the same hour
+			if len(trail.order) != 2 {
+				t.Errorf("the leader moved again within one hour: %v", trail.order)
+			}
+		})
 	}
 }

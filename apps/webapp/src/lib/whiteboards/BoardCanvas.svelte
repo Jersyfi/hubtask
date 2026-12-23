@@ -179,6 +179,7 @@
         // The account lists one person once however many tabs they have (D-22); it may come later.
         awareness: { ...(actor.account ? { account: actor.account.id } : {}), name: actor.account?.display_name ?? '', view: viewCentre(store.view) },
         onPeers: presence.changed,
+        onHeard: presence.heard,
       });
       return () => {
         stopSession();
@@ -191,8 +192,21 @@
   // --- Who else is here (research §4.1: cursors, presence, follow) ---------------------------------
 
   // The act of the message that another person brought a version back: the history, opened.
-  const presence = new Presence(() => store.connection, doc.clientID, store, () => { if (store.pane !== 'history') void store.togglePane('history'); }, (at) => store.versionNamed(at), () => sessionState.othersRevealed());
-  store.onRestored = (at) => presence.restored(at);
+  const presence = new Presence(() => store.connection, doc.clientID, store, (version) => void showVersion(version), (restore) => store.restoredVersion(restore), () => sessionState.othersRevealed());
+  /** The history, opened from the message that another person brought a version back, the focus on that version. */
+  async function showVersion(version: number | undefined): Promise<void> {
+    if (store.pane !== 'history') await store.togglePane('history');
+    await store.historyRead;
+    await tick();
+    if (version !== undefined) document.querySelector<HTMLElement>(`[data-board-versions] [data-board-version="${version}"]`)?.focus();
+  }
+  store.onRestored = (at, version) => presence.restored(at, version);
+  // One's own drop holds a follow until the board is heard again (UC-CNV-05 check 3).
+  $effect(() => {
+    const status = store.status;
+    untrack(() => presence.connection(status));
+  });
+  $effect(() => () => presence.destroy());
   store.onRestoreUndone = () => presence.restoreUndone();
   // An account that arrives after the live document is told then, its name with it.
   $effect(() => {

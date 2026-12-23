@@ -17,26 +17,32 @@
   import { workflows } from '../data/workflows.svelte.ts';
   import { statusNameOf } from '../workspace/happened.ts';
   import { t } from '../i18n/i18n.svelte.ts';
+  import { embedHead } from './resolved.ts';
 
   interface Props {
     ref: ReferenceAttrs;
     drawing: ReferenceDrawing;
     /** Whether the reader may open the original. */
     canOpen: () => boolean;
+    /** Whether the read of the reference failed: the head says so, with *Try again* (scene `live-embed-failed`). */
+    isFailed?: () => boolean;
+    onretry?: () => void;
     onnavigate: (path: string) => void;
   }
 
-  const { ref, drawing, canOpen, onnavigate }: Props = $props();
+  const { ref, drawing, canOpen, isFailed = () => false, onretry, onnavigate }: Props = $props();
 
   const isBoard = $derived(ref.kind.toUpperCase() === 'WHITEBOARD');
   /** A board not found or not the reader's: nothing live is shown, so its head says no *Live*. */
   let isRefused = $state(false);
   let title = $state<string | undefined>(undefined);
   let mayOpen = $state(false);
+  let failed = $state(false);
   $effect(() => {
     const read = () => {
       title = drawing.label(ref);
       mayOpen = canOpen();
+      failed = isFailed();
     };
     read();
     return drawing.subscribe(read);
@@ -66,15 +72,19 @@
     }));
   });
   $effect(() => untrack(() => workflows.open()));
+  const head = $derived(embedHead(title, failed, { loading: t('app.pages.reference_loading'), failed: t('app.pages.reference_failed') }));
   const statusOf = (item: WorkItem) =>
     item.status ? statusNameOf({ statusKey: item.status, collectionId: item.collection_id, entryType: item.entry_type }, '', workflows.list, t) : undefined;
 </script>
 
 <LiveBlock
-  title={title ?? t('app.pages.reference_loading')}
+  title={head.title}
+  failedLabel={head.failed}
+  retryLabel={t('app.retry')}
+  {onretry}
   icon={isBoard ? 'frame' : 'square-check'}
   product={isBoard ? 'whiteboards' : undefined}
-  liveLabel={isRefused ? undefined : t('app.pages.live')}
+  liveLabel={isRefused || head.failed ? undefined : t('app.pages.live')}
   openLabel={mayOpen ? t(isBoard ? 'app.pages.live_open_board' : 'app.pages.live_open_view') : undefined}
   onopen={() => drawing.open?.(ref)}
 >

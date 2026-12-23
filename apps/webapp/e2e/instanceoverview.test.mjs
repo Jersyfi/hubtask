@@ -62,11 +62,15 @@ const OPERATOR = (n) => ({
   workspace_slug: 'house', workspace_name: 'House',
 });
 
-/** The overview's text with a register of `count` operators and the health report given. */
-async function overviewWith(browser, { operators, health }) {
+/**
+ * The overview's text and its operators tile's text, with the register and the health report
+ * given, on an installation of the given tenancy.
+ */
+async function overviewWith(browser, { operators, health, tenancy = 'single' }) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await context.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/v1/, '');
+    if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, tenancy_mode: tenancy } });
     if (path === '/admin/overview') return route.fulfill({ json: census(0) });
     if (path === '/admin/operators') return route.fulfill({ json: operators });
     if (path === '/meta/health' && health) return route.fulfill({ json: health });
@@ -82,29 +86,35 @@ async function overviewWith(browser, { operators, health }) {
   const page = await context.newPage();
   await page.goto(`${served.origin}/instance`);
   await page.getByText('Accounts in all').waitFor();
-  await page.waitForFunction(() => /run this installation/.test(document.querySelector('main')?.textContent ?? ''), null, { timeout: 10_000 });
+  await page.waitForFunction(() => /You run this|may run this installation/.test(document.querySelector('main')?.textContent ?? ''), null, { timeout: 10_000 });
   const text = await page.locator('main').textContent() ?? '';
+  const tile = await page.locator('[data-card="operators"]').textContent() ?? '';
   await context.close();
-  return text;
+  return { text, tile };
 }
 
 // UC-INS-12 check 2: the operators are counted right, in the right number, and an empty register is
-// said as what it is to the owner who runs the installation through it.
+// said as what it is to the owner who runs it - in single mode naming neither an installation nor an
+// operator (deployments.md D1); an installation of many keeps its sentence.
 test('chromium: the operators are counted in words, and an empty register names the owner', async (t) => {
   const browser = await sharedChromium(t);
 
-  const empty = await overviewWith(browser, { operators: [] });
-  assert.match(empty, /You run this installation because it has one workspace/);
-  assert.doesNotMatch(empty, /0 accounts/);
-  assert.match(await overviewWith(browser, { operators: [OPERATOR(1)] }), /1 account may run this installation/);
-  assert.match(await overviewWith(browser, { operators: [OPERATOR(1), OPERATOR(2)] }), /2 accounts may run this installation/);
+  const single = await overviewWith(browser, { operators: [] });
+  assert.match(single.tile, /You run this because nobody else is registered\./, single.tile);
+  const sentence = single.tile.replace(/^\s*Operators/, '');
+  assert.doesNotMatch(sentence, /installation|operator/i, single.tile);
+  assert.doesNotMatch(single.text, /0 accounts/);
+  const many = await overviewWith(browser, { operators: [], tenancy: 'multi' });
+  assert.match(many.tile, /You run this installation because it has one workspace/, many.tile);
+  assert.match((await overviewWith(browser, { operators: [OPERATOR(1)] })).text, /1 account may run this installation/);
+  assert.match((await overviewWith(browser, { operators: [OPERATOR(1), OPERATOR(2)] })).text, /2 accounts may run this installation/);
 });
 
 // The health report's hint on a provider's installation without an accessibility statement, in words.
 test('chromium: the overview says what the health report finds missing', async (t) => {
   const browser = await sharedChromium(t);
 
-  const text = await overviewWith(browser, {
+  const { text } = await overviewWith(browser, {
     operators: [OPERATOR(1)],
     health: {
       status: 'ok', version: '0.1.0', degraded_features: [],

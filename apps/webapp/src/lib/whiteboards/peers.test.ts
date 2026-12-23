@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, restorer, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
+import { TRAIL_MS, broughtTo, firstName, followedView, followedViewport, othersOf, toldState, peersOf, peopleOf, pointsOnTurn, presenterOf, presentingStarts, followEnds, followShown, restoredVersion, restorer, timedOutUnheard, revealer, startedPresenting, summoner, trailOf, trailedOf, viewCentre } from './peers.ts';
 
 const states = new Map<number, unknown>([
   [1, { name: 'Me', cursor: { x: 0, y: 0 } }],
@@ -236,4 +236,59 @@ test('D-22: while one\'s account is read no start of presenting is said; once kn
   assert.deepEqual(presentingStarts(views, 'me', seen), [], 'a held start is said twice');
   // The read of the account ended without one (refused or failed): nothing can be told apart, and every start is said.
   assert.deepEqual(presentingStarts(views, null, new Set<number>()).map((p) => p.id), [2, 3], 'another person\'s start is never said where the account is not answered');
+});
+
+test('the others read the version brought back by the one the restorer names, and an older restorer\'s by its moment', () => {
+  const read = (restore: unknown) => peersOf(new Map<number, unknown>([[2, { name: 'Ada', restore }]]), 1, 'Someone')[0]?.restore;
+  assert.deepEqual(read({ seq: 1, at: '2026-12-17T14:32:08Z', version: 3 }), { seq: 1, at: '2026-12-17T14:32:08Z', version: 3 });
+  assert.deepEqual(read({ seq: 1, at: '2026-12-17T14:32:08Z', version: 'three' }), { seq: 1, at: '2026-12-17T14:32:08Z' }, 'a version that is no whole number is read');
+  const versions = [
+    { seq: 4, created_at: '2026-12-17T14:32:08Z' },
+    { seq: 3, created_at: '2026-12-17T14:32:08Z' },
+  ];
+  assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z', version: 3 }, versions)?.seq, 3, 'two versions of one moment are not told apart by the one named');
+  assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z' }, versions)?.seq, 4, 'an older restorer\'s version is not found by its moment');
+  assert.equal(restoredVersion({ at: '2026-12-17T14:32:08Z', version: 9 }, versions), undefined, 'a version no longer listed is guessed');
+});
+
+test('a follow ends when its person leaves, and a follow begun while they presented ends with the presentation (UC-CNV-05 check 3)', () => {
+  const ana = (presenting?: string) => ({ key: 'ana', name: 'Ana', views: [{ id: 2, name: 'Ana', writes: true, ...(presenting ? { presenting } : {}) }] });
+  assert.equal(followEnds(undefined, false), 'left');
+  assert.equal(followEnds(ana('f1'), true), undefined, 'a follow ended while the presentation goes on');
+  assert.equal(followEnds(ana(), true), 'presenting_ended', 'a follow begun while presenting outlived the presentation');
+  assert.equal(followEnds(ana(), false), undefined, 'a follow begun without a presentation ended with none');
+});
+
+// This device's own connection drops: the others are gone from its awareness, though they are
+// still on the board. The follow is held and nothing is said; once the connection is back and
+// everyone present was heard, the person is there and it goes on, or is not and it ends, said once.
+test('a follow is held while this device has not heard from the board since its own connection dropped', () => {
+  const ana = { key: 'ana', name: 'Ana', views: [{ id: 2, name: 'Ana', writes: true }] };
+  assert.equal(followEnds(undefined, false, false), undefined, 'one\'s own drop ended the follow');
+  assert.equal(followEnds(undefined, true, false), undefined);
+  assert.equal(followEnds(ana, false, false), undefined);
+  assert.equal(followEnds(undefined, false, true), 'left', 'heard from everyone, the person is gone');
+});
+
+// The awareness library removes a state by the wall clock (origin `timeout`). Waking from sleep, or
+// a clock set forward, removes everyone though nobody left: measured on the monotonic clock, this
+// device heard nothing for the timeout, or heard the removed person within it.
+test('a removal by the timeout is held as unheard where this device slept or its clock jumped', () => {
+  const timeout = 30_000;
+  // Messages arrived until a moment ago, the person's last renewal 31 s ago: they dropped.
+  assert.equal(timedOutUnheard(100_000, 99_000, [69_000], timeout), false);
+  // Nothing heard from anyone for 60 s: this device was asleep or cut off.
+  assert.equal(timedOutUnheard(100_000, 40_000, [40_000], timeout), true);
+  // The person was heard 2 s ago: the wall clock jumped, the monotonic one did not.
+  assert.equal(timedOutUnheard(100_000, 98_000, [98_000], timeout), true);
+  // A person never heard on this clock is judged by this device's own hearing alone.
+  assert.equal(timedOutUnheard(100_000, 99_000, [undefined], timeout), false);
+});
+
+// A follow held through one's own drop keeps its bar: the person is gone from this device's
+// awareness, not from the board.
+test('followShown: the bar names the person followed, the last name heard while the follow is held, nobody once it ended', () => {
+  assert.equal(followShown('Ada Lovelace', 'a1', 'Ada Lovelace'), 'Ada Lovelace');
+  assert.equal(followShown(undefined, 'a1', 'Ada Lovelace'), 'Ada Lovelace', 'a held follow loses its bar');
+  assert.equal(followShown(undefined, undefined, 'Ada Lovelace'), undefined);
 });

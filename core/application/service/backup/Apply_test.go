@@ -7,8 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +18,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/archive"
 	repository "github.com/Jersyfi/hubtask/core/application/repository/backup"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/backup"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/port/clock"
 	"github.com/Jersyfi/hubtask/core/port/crypto"
@@ -149,7 +152,10 @@ func keyOf(table string, data map[string]any) string {
 	}
 	parts := make([]string, 0, len(entity.Keys))
 	for _, column := range entity.Keys {
-		value, _ := data[column].(string)
+		value := ""
+		if data[column] != nil {
+			value = fmt.Sprint(data[column])
+		}
 		parts = append(parts, value)
 	}
 	return strings.Join(parts, "/")
@@ -1795,5 +1801,166 @@ func TestARestoreThatWroteReArmsTheClocksOfWhereItWrote(t *testing.T) {
 				t.Errorf("the clocks were re-armed in %v, want %v", clocks.tenants, tc.into)
 			}
 		})
+	}
+}
+
+// liveDouble records which documents were started anew, and what their owner's row said then.
+type liveDouble struct {
+	imports *importStore
+	kept    bool
+	resets  []string
+}
+
+func (l *liveDouble) Reset(_ context.Context, ref realtime.Ref, cause realtime.Cause) error {
+	owner := l.imports.tables[string(ref.Kind)][ref.ID.String()]
+	if draft, waits := l.imports.tables["page_draft"][ref.ID.String()]; waits && ref.Kind == "page" {
+		owner = draft
+	}
+	text, _ := owner["title"].(string)
+	l.resets = append(l.resets, string(ref.Kind)+" "+string(cause)+" "+text)
+	return nil
+}
+
+func (l *liveDouble) KeepsGenerations(context.Context) (bool, error) { return l.kept, nil }
+
+const (
+	livePage  = "0192f000-0000-7000-8000-00000000d001"
+	livePage2 = "0192f000-0000-7000-8000-00000000d002"
+	liveBoard = "0192f000-0000-7000-8000-00000000d003"
+)
+
+// liveRows is a page with a draft, a page of its own, a board, and the first page's live document
+// at its second generation: places 1 and 2 are the first one's.
+func liveRows(export *rows) {
+	row := func(id string, data map[string]any) repository.Row {
+		return repository.Row{ID: id, ChangedAt: now.Add(-time.Hour), Data: data}
+	}
+	document := func(more map[string]any) map[string]any {
+		data := map[string]any{"document_id": livePage, "kind": "page"}
+		maps.Copy(data, more)
+		return data
+	}
+	export.byTable["realtime_document"] = []repository.Row{
+		row(livePage+"/page", document(map[string]any{"head_seq": 4, "snapshot_seq": 3, "base_seq": 2, "generation": 5})),
+	}
+	for _, seq := range []string{"1", "2", "4"} {
+		number, _ := strconv.Atoi(seq)
+		export.byTable["realtime_update"] = append(export.byTable["realtime_update"],
+			row(livePage+"/page/"+seq, document(map[string]any{"seq": number})))
+	}
+	for _, seq := range []string{"2", "3"} {
+		number, _ := strconv.Atoi(seq)
+		export.byTable["realtime_snapshot"] = append(export.byTable["realtime_snapshot"],
+			row(livePage+"/page/"+seq, document(map[string]any{"up_to_seq": number})))
+	}
+	export.byTable["page"] = []repository.Row{
+		row(livePage, map[string]any{"id": livePage, "title": "archived"}),
+		row(livePage2, map[string]any{"id": livePage2, "title": "only in the archive"}),
+	}
+	export.byTable["page_draft"] = []repository.Row{row(livePage, map[string]any{"page_id": livePage, "title": "archived draft"})}
+	export.byTable["whiteboard"] = []repository.Row{row(liveBoard, map[string]any{"id": liveBoard, "title": "archived board"})}
+}
+
+// A restore into a living workspace writes no live-document row - the archive's log is another
+// document's than the one that grew since - and starts the document of every page, draft and board
+// it writes anew, after its owner is written. What it leaves alone keeps its document.
+func TestAMergeStartsTheLiveDocumentsOfWhatItWritesAnew(t *testing.T) {
+	living := func(h *applyHarness) {
+		for table, data := range map[string]map[string]any{
+			"page":              {"id": livePage, "title": "today"},
+			"whiteboard":        {"id": liveBoard, "title": "today's board"},
+			"realtime_document": {"document_id": livePage, "kind": "page", "head_seq": 9},
+		} {
+			h.imports.tables[table] = map[string]map[string]any{keyOf(table, data): data}
+		}
+	}
+	for _, c := range []struct {
+		name   string
+		rule   domain.ConflictRule
+		dry    bool
+		resets []string
+	}{
+		{"overwrite", domain.ConflictOverwrite, false, []string{
+			"page import archived", "page import only in the archive", "page import archived draft", "whiteboard import archived board",
+		}},
+		{"skip", domain.ConflictSkip, false, []string{"page import only in the archive", "page import archived draft"}},
+		{"a dry run", domain.ConflictOverwrite, true, nil},
+	} {
+		h := newApplyHarness(t, liveRows)
+		living(h)
+		live := &liveDouble{imports: h.imports, kept: true}
+		applier := h.applier()
+		applier.Live = live
+		report, err := applier.Apply(context.Background(), h.accept(t, func(restore *domain.Restore) {
+			restore.ConflictRule, restore.DryRun = c.rule, c.dry
+		}))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if !slices.Equal(live.resets, c.resets) {
+			t.Errorf("%s: started anew %q, want %q", c.name, live.resets, c.resets)
+		}
+		if len(h.imports.tables["realtime_update"])+len(h.imports.tables["realtime_snapshot"]) != 0 ||
+			h.imports.tables["realtime_document"][livePage+"/page"]["head_seq"] != 9 {
+			t.Errorf("%s: a live-document row was written: %v", c.name, h.imports.tables)
+		}
+		if got := report.Withheld[domain.WithheldExcluded]; got != 6 {
+			t.Errorf("%s: %d rows are reported left out, want the 6 of the live document", c.name, got)
+		}
+	}
+}
+
+// A page outside the selection was not deleted: its live document's rows are left out as every live
+// document's are where the workspace lives on, and the report does not say otherwise.
+func TestASelectiveRestoreCallsNoLiveDocumentDeleted(t *testing.T) {
+	h := newApplyHarness(t, liveRows)
+	applier := h.applier()
+	applier.Live = &liveDouble{imports: h.imports, kept: true}
+	report, err := applier.Apply(context.Background(), h.accept(t, func(restore *domain.Restore) {
+		restore.Mode, restore.ConflictRule = domain.RestoreSelective, domain.ConflictOverwrite
+		restore.Selection = domain.Selection{ContainerIDs: []shared.ID{"c1"}}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := report.Withheld[domain.WithheldExcluded]; got != 6 {
+		t.Errorf("%d rows are reported left out, want the 6 of the live document: %v", got, report.Withheld)
+	}
+}
+
+// A workspace restored whole takes its live documents from the archive. As long as no document has
+// generations, only the last one's rows come back: nothing would keep an earlier one's from being
+// handed out with them. An attempt that goes on after another leaves them out as well, whatever the
+// first one found.
+func TestAWholeRestoreBringsTheLiveDocumentsBack(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		kept    bool
+		resumed bool
+		rows    int
+	}{
+		{"with generations", true, false, 5},
+		{"without generations", false, false, 2},
+		{"resumed once there are generations", true, true, 2},
+	} {
+		h := newApplyHarness(t, liveRows)
+		live := &liveDouble{imports: h.imports, kept: c.kept}
+		applier := h.applier()
+		applier.Live = live
+		in := h.accept(t, func(restore *domain.Restore) {
+			restore.Mode, restore.CreateSafetyBackup = domain.RestoreReplaceTenant, true
+			if c.resumed {
+				restore.Progress = map[string]int{"realtime_documents": 1}
+			}
+		})
+		if _, err := applier.Apply(context.Background(), in); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if len(live.resets) != 0 {
+			t.Errorf("%s: started anew %q", c.name, live.resets)
+		}
+		if got := len(h.imports.tables["realtime_update"]) + len(h.imports.tables["realtime_snapshot"]); got != c.rows {
+			t.Errorf("%s: %d updates and snapshots came back, want %d", c.name, got, c.rows)
+		}
 	}
 }

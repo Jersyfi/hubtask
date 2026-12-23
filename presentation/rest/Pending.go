@@ -333,6 +333,11 @@ func (pending) ReapplyErasures(w http.ResponseWriter, r *http.Request, _ openapi
 	notAvailable(w, r)
 }
 
+// ReplaceCases is overridden by RestController, for the reason given at CreateContainer.
+func (pending) ReplaceCases(w http.ResponseWriter, r *http.Request, _ openapi.AdminTenantId, _ openapi.ReplaceCasesParams) {
+	notAvailable(w, r)
+}
+
 func (pending) CloseTenantPassword(w http.ResponseWriter, r *http.Request, _ openapi.AdminTenantId) {
 	notAvailable(w, r)
 }
@@ -1047,7 +1052,7 @@ func (pending) DownloadMediaContent(w http.ResponseWriter, r *http.Request, _ op
 	notAvailable(w, r)
 }
 
-func (pending) StartMediaEditing(w http.ResponseWriter, r *http.Request, _ openapi.MediaId) {
+func (pending) StartMediaEditing(w http.ResponseWriter, r *http.Request, _ openapi.MediaId, _ openapi.StartMediaEditingParams) {
 	notAvailable(w, r)
 }
 

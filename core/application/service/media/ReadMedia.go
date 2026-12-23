@@ -317,20 +317,28 @@ func (h GetMedia) pathsOf(
 func (h GetMedia) ensureReadable(
 	ctx context.Context, actor appshared.ActorContext, object media.Object, served reach,
 ) error {
+	return h.ensureReadableWith(ctx, actor, object, served, mediaRead)
+}
+
+// ensureReadableWith asks ensureReadable's question with the token scope given; placing asks it
+// with none, as a question of the person's role (Placing).
+func (h GetMedia) ensureReadableWith(
+	ctx context.Context, actor appshared.ActorContext, object media.Object, served reach, scope string,
+) error {
 	if object.CreatedBy == actor.AccountID || served.portrait {
 		return nil
 	}
 	if served.template && h.Members != nil {
 		// A member of the workspace, as the template is read; a requester is not one.
 		member, err := h.Members.Permits(ctx, actor, access.Request{
-			AnyMember: true, Action: MediaReadAction, TokenScope: mediaRead, TargetType: mediaTarget, TargetID: object.ID,
+			AnyMember: true, Action: MediaReadAction, TokenScope: scope, TargetType: mediaTarget, TargetID: object.ID,
 		})
 		if err != nil || member {
 			return err
 		}
 	}
 	if len(served.desks) > 0 {
-		return h.ensureRequests(ctx, actor, object, served.desks)
+		return h.ensureRequests(ctx, actor, object, served.desks, scope)
 	}
 	paths := served.paths
 	if len(paths) == 0 {
@@ -340,7 +348,7 @@ func (h GetMedia) ensureReadable(
 	allowed, err := h.Reader.Permitted(ctx, actor, access.Request{
 		Permission: service.PermissionRead,
 		Action:     MediaReadAction,
-		TokenScope: mediaRead,
+		TokenScope: scope,
 		TargetType: mediaTarget,
 		TargetID:   object.ID,
 	}, paths)
@@ -359,12 +367,13 @@ func (h GetMedia) ensureReadable(
 // portal's own question - or read it, as the team does, reads the logo the portal draws.
 func (h GetMedia) ensureRequests(
 	ctx context.Context, actor appshared.ActorContext, object media.Object, desks [][]identity.Scope,
+	scope string,
 ) error {
 	allowed, err := h.Reader.Permitted(ctx, actor, access.Request{
 		Permission:  service.PermissionRequest,
 		Alternative: service.PermissionRead,
 		Action:      MediaReadAction,
-		TokenScope:  mediaRead,
+		TokenScope:  scope,
 		TargetType:  mediaTarget,
 		TargetID:    object.ID,
 	}, desks)

@@ -2383,6 +2383,36 @@ func (e CapabilitiesWorkspacePermissions) Valid() bool {
 	}
 }
 
+// Defines values for CaseReplaceResultCasesOutcome.
+const (
+	CaseReplaceResultCasesOutcomeADVANCED             CaseReplaceResultCasesOutcome = "ADVANCED"
+	CaseReplaceResultCasesOutcomeALREADYPRESENT       CaseReplaceResultCasesOutcome = "ALREADY_PRESENT"
+	CaseReplaceResultCasesOutcomeCASEMISMATCH         CaseReplaceResultCasesOutcome = "CASE_MISMATCH"
+	CaseReplaceResultCasesOutcomeREPLACED             CaseReplaceResultCasesOutcome = "REPLACED"
+	CaseReplaceResultCasesOutcomeRESTRICTIONREAPPLIED CaseReplaceResultCasesOutcome = "RESTRICTION_REAPPLIED"
+	CaseReplaceResultCasesOutcomeSUBJECTABSENT        CaseReplaceResultCasesOutcome = "SUBJECT_ABSENT"
+)
+
+// Valid indicates whether the value is a known member of the CaseReplaceResultCasesOutcome enum.
+func (e CaseReplaceResultCasesOutcome) Valid() bool {
+	switch e {
+	case CaseReplaceResultCasesOutcomeADVANCED:
+		return true
+	case CaseReplaceResultCasesOutcomeALREADYPRESENT:
+		return true
+	case CaseReplaceResultCasesOutcomeCASEMISMATCH:
+		return true
+	case CaseReplaceResultCasesOutcomeREPLACED:
+		return true
+	case CaseReplaceResultCasesOutcomeRESTRICTIONREAPPLIED:
+		return true
+	case CaseReplaceResultCasesOutcomeSUBJECTABSENT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatBotPlatform.
 const (
 	ChatBotPlatformMATRIX     ChatBotPlatform = "MATRIX"
@@ -4584,6 +4614,7 @@ func (e DataSubjectRequestScope) Valid() bool {
 
 // Defines values for DataSubjectRequestStatus.
 const (
+	DataSubjectRequestStatusBLOCKED    DataSubjectRequestStatus = "BLOCKED"
 	DataSubjectRequestStatusCOMPLETED  DataSubjectRequestStatus = "COMPLETED"
 	DataSubjectRequestStatusINPROGRESS DataSubjectRequestStatus = "IN_PROGRESS"
 	DataSubjectRequestStatusRECEIVED   DataSubjectRequestStatus = "RECEIVED"
@@ -4593,6 +4624,8 @@ const (
 // Valid indicates whether the value is a known member of the DataSubjectRequestStatus enum.
 func (e DataSubjectRequestStatus) Valid() bool {
 	switch e {
+	case DataSubjectRequestStatusBLOCKED:
+		return true
 	case DataSubjectRequestStatusCOMPLETED:
 		return true
 	case DataSubjectRequestStatusINPROGRESS:
@@ -4761,6 +4794,7 @@ const (
 	DroppedReferenceKindASSIGNEE    DroppedReferenceKind = "ASSIGNEE"
 	DroppedReferenceKindATTACHMENT  DroppedReferenceKind = "ATTACHMENT"
 	DroppedReferenceKindBUCKET      DroppedReferenceKind = "BUCKET"
+	DroppedReferenceKindCOVER       DroppedReferenceKind = "COVER"
 	DroppedReferenceKindCUSTOMFIELD DroppedReferenceKind = "CUSTOM_FIELD"
 	DroppedReferenceKindDUEDATE     DroppedReferenceKind = "DUE_DATE"
 	DroppedReferenceKindLABEL       DroppedReferenceKind = "LABEL"
@@ -4776,6 +4810,8 @@ func (e DroppedReferenceKind) Valid() bool {
 	case DroppedReferenceKindATTACHMENT:
 		return true
 	case DroppedReferenceKindBUCKET:
+		return true
+	case DroppedReferenceKindCOVER:
 		return true
 	case DroppedReferenceKindCUSTOMFIELD:
 		return true
@@ -5298,28 +5334,28 @@ func (e ErasureMode) Valid() bool {
 
 // Defines values for ErasureReapplyResultErasuresOutcome.
 const (
-	ALREADYCOMPLETED ErasureReapplyResultErasuresOutcome = "ALREADY_COMPLETED"
-	CASEMISMATCH     ErasureReapplyResultErasuresOutcome = "CASE_MISMATCH"
-	CASEREJECTED     ErasureReapplyResultErasuresOutcome = "CASE_REJECTED"
-	ERASUREBLOCKED   ErasureReapplyResultErasuresOutcome = "ERASURE_BLOCKED"
-	REAPPLIED        ErasureReapplyResultErasuresOutcome = "REAPPLIED"
-	SUBJECTABSENT    ErasureReapplyResultErasuresOutcome = "SUBJECT_ABSENT"
+	ErasureReapplyResultErasuresOutcomeALREADYCOMPLETED ErasureReapplyResultErasuresOutcome = "ALREADY_COMPLETED"
+	ErasureReapplyResultErasuresOutcomeCASEMISMATCH     ErasureReapplyResultErasuresOutcome = "CASE_MISMATCH"
+	ErasureReapplyResultErasuresOutcomeCASEREJECTED     ErasureReapplyResultErasuresOutcome = "CASE_REJECTED"
+	ErasureReapplyResultErasuresOutcomeERASUREBLOCKED   ErasureReapplyResultErasuresOutcome = "ERASURE_BLOCKED"
+	ErasureReapplyResultErasuresOutcomeREAPPLIED        ErasureReapplyResultErasuresOutcome = "REAPPLIED"
+	ErasureReapplyResultErasuresOutcomeSUBJECTABSENT    ErasureReapplyResultErasuresOutcome = "SUBJECT_ABSENT"
 )
 
 // Valid indicates whether the value is a known member of the ErasureReapplyResultErasuresOutcome enum.
 func (e ErasureReapplyResultErasuresOutcome) Valid() bool {
 	switch e {
-	case ALREADYCOMPLETED:
+	case ErasureReapplyResultErasuresOutcomeALREADYCOMPLETED:
 		return true
-	case CASEMISMATCH:
+	case ErasureReapplyResultErasuresOutcomeCASEMISMATCH:
 		return true
-	case CASEREJECTED:
+	case ErasureReapplyResultErasuresOutcomeCASEREJECTED:
 		return true
-	case ERASUREBLOCKED:
+	case ErasureReapplyResultErasuresOutcomeERASUREBLOCKED:
 		return true
-	case REAPPLIED:
+	case ErasureReapplyResultErasuresOutcomeREAPPLIED:
 		return true
-	case SUBJECTABSENT:
+	case ErasureReapplyResultErasuresOutcomeSUBJECTABSENT:
 		return true
 	default:
 		return false
@@ -9244,6 +9280,21 @@ func (e ReferenceTargetStatusCategory) Valid() bool {
 	}
 }
 
+// Defines values for ReferenceTargetUnavailableReason.
+const (
+	TRASHED ReferenceTargetUnavailableReason = "TRASHED"
+)
+
+// Valid indicates whether the value is a known member of the ReferenceTargetUnavailableReason enum.
+func (e ReferenceTargetUnavailableReason) Valid() bool {
+	switch e {
+	case TRASHED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReleaseState.
 const (
 	ReleaseStatePLANNED  ReleaseState = "PLANNED"
@@ -11146,6 +11197,7 @@ const (
 	CONTAINERCREATE  SyncMutationKind = "CONTAINER_CREATE"
 	CONTAINERDELETE  SyncMutationKind = "CONTAINER_DELETE"
 	CONTAINERPATCH   SyncMutationKind = "CONTAINER_PATCH"
+	CONTAINERREORDER SyncMutationKind = "CONTAINER_REORDER"
 	ENTITYDELETE     SyncMutationKind = "ENTITY_DELETE"
 	ENTITYPATCH      SyncMutationKind = "ENTITY_PATCH"
 	ENTITYUPSERT     SyncMutationKind = "ENTITY_UPSERT"
@@ -11156,6 +11208,7 @@ const (
 	LABELDELETE      SyncMutationKind = "LABEL_DELETE"
 	LABELPATCH       SyncMutationKind = "LABEL_PATCH"
 	MOVE             SyncMutationKind = "MOVE"
+	PAGEMOVE         SyncMutationKind = "PAGE_MOVE"
 	RECURRENCECREATE SyncMutationKind = "RECURRENCE_CREATE"
 	RECURRENCEDELETE SyncMutationKind = "RECURRENCE_DELETE"
 	RECURRENCEPATCH  SyncMutationKind = "RECURRENCE_PATCH"
@@ -11165,6 +11218,7 @@ const (
 	SETADD           SyncMutationKind = "SET_ADD"
 	SETREMOVE        SyncMutationKind = "SET_REMOVE"
 	TEMPLATEAPPLY    SyncMutationKind = "TEMPLATE_APPLY"
+	WHITEBOARDMOVE   SyncMutationKind = "WHITEBOARD_MOVE"
 )
 
 // Valid indicates whether the value is a known member of the SyncMutationKind enum.
@@ -11183,6 +11237,8 @@ func (e SyncMutationKind) Valid() bool {
 	case CONTAINERDELETE:
 		return true
 	case CONTAINERPATCH:
+		return true
+	case CONTAINERREORDER:
 		return true
 	case ENTITYDELETE:
 		return true
@@ -11204,6 +11260,8 @@ func (e SyncMutationKind) Valid() bool {
 		return true
 	case MOVE:
 		return true
+	case PAGEMOVE:
+		return true
 	case RECURRENCECREATE:
 		return true
 	case RECURRENCEDELETE:
@@ -11221,6 +11279,8 @@ func (e SyncMutationKind) Valid() bool {
 	case SETREMOVE:
 		return true
 	case TEMPLATEAPPLY:
+		return true
+	case WHITEBOARDMOVE:
 		return true
 	default:
 		return false
@@ -16248,10 +16308,12 @@ type Capabilities struct {
 	EventTypes   *[]string          `json:"event_types,omitempty"`
 
 	// Features Which optional parts of this installation are configured - what it *can* do, not what the build implements. A client decides from this whether to offer an action at all: offering "send by email" where there is no SMTP server, or "summarise this" where no AI provider is configured, is a dead end the manifest can prevent.
-	// The keys are open, and a key that is absent is not a promise in either direction - it is a part of the product that has not been asked to describe itself yet. The ones answered today are `mail`, `storage`, `tracing`, `web_ui`, `backup_encryption`, `backup_targets`, `ai_suggestions`, `query_from_words`, `semantic_search`, `natural_ordering`, `sign_in_rules`, `search_filter`, `structure`, `structure_enforced`, `setup_open`, `mail_domain` (the operator's receiving domain is set, so a workspace's mail intake has an address there) and `encryption` (the installation holds an encryption key, so a secret a workspace keeps - a webhook's signing secret, a backup target's or a connector's credentials - can be stored; without one, a client does not offer the form that would be refused).
+	// The keys are open, and a key that is absent is not a promise in either direction - it is a part of the product that has not been asked to describe itself yet. The ones answered today are `mail`, `storage`, `tracing`, `web_ui`, `backup_encryption`, `backup_targets`, `ai_suggestions`, `query_from_words`, `semantic_search`, `natural_ordering`, `sign_in_rules`, `search_filter`, `structure`, `structure_enforced`, `setup_open`, `offline_moves`, `whiteboard_restore_marker`, `mail_domain` (the operator's receiving domain is set, so a workspace's mail intake has an address there) and `encryption` (the installation holds an encryption key, so a secret a workspace keeps - a webhook's signing secret, a backup target's or a connector's credentials - can be stored; without one, a client does not offer the form that would be refused).
 	// `setup_open` is `true` exactly while the installation has no workspace and nobody in its operator register: then `POST /auth/installation:set-up` is offered, and a client shows the setup in place of the sign-in.
 	// Two of them describe this version rather than its configuration, and every installation of it answers them `true`: `sign_in_rules` (`GET /auth/sign-in-rules` is served) and `search_filter` (`POST /search` takes a `filter`, and answers one without `words`). They are here for a client that also talks to an older server, which does not answer them: it can tell rather than probe.
 	// `structure`, a property of this version as well, says that `/presets` is served, that every container read answers its `structure` and `GET /tenant` the workspace's, and that both can be written (`PATCH /containers/{containerId}/structure`, `PATCH /tenant/structure`). It does not say that entries already obey `levels` and `fields`; a client offers only what they allow either way.
+	// `offline_moves`, a property of this version as well, says that `POST /sync:push` applies `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER`; a client queues an offline move only where it is true.
+	// `whiteboard_restore_marker`, a property of this version as well, says that `PATCH /whiteboards/{whiteboardId}/versions/{seq}` takes `before_restore_of`; a client marks the version kept before a restore only where it is true, and names it elsewhere.
 	// `query_from_words` says that `POST /query:ask` can answer the caller: it follows `ai_suggestions`, and a client without it draws no question field beside the query.
 	// `ai_suggestions` and `semantic_search` are the same two names `degraded_features` uses in `/meta/health`, so a client reading either learns about one feature. Both are answered for the caller's workspace rather than for the installation, because an AI provider is configured per workspace; an anonymous caller, who can neither search nor ask, reads `false` for both, and so does a person who keeps their own content out of AI - no AI action is offered to them. `semantic_search` needs the store *and* a provider that embeds: a database carrying pgvector with nobody to produce vectors searches lexically, which is complete but is not the feature.
 	// `natural_ordering` says whether names sort under the ICU root collation here - the same order on every installation, `Ä` beside `A` - or under the database's own locale where PostgreSQL was built without ICU. Names sort either way; a client that orders a list itself with `Intl.Collator` reads here whether the server already ordered it the same way.
@@ -16374,6 +16436,79 @@ type Capacity struct {
 type CapacityList struct {
 	Data []Capacity `json:"data"`
 }
+
+// CaseReplaceRequest The data subject cases of this workspace that the rewind took or set back, as the cluster recovered to the end of the WAL archive holds them.
+type CaseReplaceRequest struct {
+	Cases []struct {
+		CompletedAt *time.Time `json:"completed_at,omitempty"`
+		DueAt       time.Time  `json:"due_at"`
+
+		// ErasureMode `ANONYMIZE` keeps the authorship as a former user and the workspace's content with it;
+		// `FULL_DELETE` takes the person's own contributions too. The choice rests with the
+		// controller, because tenant data touches third parties' rights.
+		//
+		// A case that names neither is started as `ANONYMIZE` — the workspace default. It is the
+		// answer that preserves the rights of
+		// the people who are not asking: a task somebody else depends on, a comment in a thread that
+		// stops making sense without it. A controller who owes maximal erasure names `FULL_DELETE`
+		// on the case, and does so knowingly.
+		ErasureMode *ErasureMode `json:"erasure_mode,omitempty"`
+
+		// ExtensionReason Why the deadline is extended: the request's complexity, or the number of requests the controller is handling.
+		ExtensionReason *DataSubjectRequestExtensionReason `json:"extension_reason,omitempty"`
+		HandledBy       *openapi_types.UUID                `json:"handled_by,omitempty"`
+		Id              openapi_types.UUID                 `json:"id"`
+		InformedOn      *openapi_types.Date                `json:"informed_on,omitempty"`
+
+		// Kind The right that was exercised. `RECTIFICATION` needs no special path - a correction is an
+		// ordinary write - and is a tracked case all the same, because the deadline is somebody's
+		// responsibility either way.
+		Kind          DataSubjectRequestKind `json:"kind"`
+		Notes         *string                `json:"notes,omitempty"`
+		OriginalDueAt *time.Time             `json:"original_due_at,omitempty"`
+		ReceivedAt    time.Time              `json:"received_at"`
+
+		// Refusal As `DataSubjectRequest.refusal`, for a case that waited.
+		Refusal *struct {
+			At     time.Time         `json:"at"`
+			Code   string            `json:"code"`
+			Params map[string]string `json:"params"`
+		} `json:"refusal,omitempty"`
+		RejectionReason *string `json:"rejection_reason,omitempty"`
+
+		// Scope How far the case reaches. `TENANT` is this workspace, which is what a controller answering
+		// for their own workspace means. `INSTALLATION` is every workspace of this installation in
+		// which the person is a member - the one operation in this system that legitimately crosses
+		// the tenant boundary, and it needs the `admin:tenants` scope, is audited in every workspace
+		// it touches, and is the provider's path rather than a tenant's. An `ERASURE` is never
+		// installation-wide: each workspace's owner carries it out, and the case is refused with
+		// `privacy.installation_erasure_refused`.
+		Scope DataSubjectRequestScope `json:"scope"`
+
+		// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
+		Status           DataSubjectRequestStatus `json:"status"`
+		SubjectAccountId *openapi_types.UUID      `json:"subject_account_id,omitempty"`
+		SubjectEmail     *string                  `json:"subject_email,omitempty"`
+	} `json:"cases"`
+
+	// RecoveryPoint The moment the installation was recovered to.
+	RecoveryPoint time.Time `json:"recovery_point"`
+}
+
+// CaseReplaceResult defines model for CaseReplaceResult.
+type CaseReplaceResult struct {
+	Cases []struct {
+		// Code The message code behind CASE_MISMATCH.
+		Code *string            `json:"code,omitempty"`
+		Id   openapi_types.UUID `json:"id"`
+
+		// Outcome REPLACED when the recovered workspace lacked the case and it was written; ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed restriction restricted its account again; SUBJECT_ABSENT when the case names an account the recovered workspace does not have - the case is written, nothing is restricted or queued; CASE_MISMATCH when the case contradicts what the workspace holds or could not have been lost, `code` saying why.
+		Outcome CaseReplaceResultCasesOutcome `json:"outcome"`
+	} `json:"cases"`
+}
+
+// CaseReplaceResultCasesOutcome REPLACED when the recovered workspace lacked the case and it was written; ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed restriction restricted its account again; SUBJECT_ABSENT when the case names an account the recovered workspace does not have - the case is written, nothing is restricted or queued; CASE_MISMATCH when the case contradicts what the workspace holds or could not have been lost, `code` saying why.
+type CaseReplaceResultCasesOutcome string
 
 // ChatBot defines model for ChatBot.
 type ChatBot struct {
@@ -18412,6 +18547,17 @@ type Container struct {
 	Type      ContainerType       `json:"type"`
 	UpdatedAt *time.Time          `json:"updated_at,omitempty"`
 	Version   int                 `json:"version"`
+
+	// Viewer Only with `expand=viewer`, and only on a hub: the caller's view of the hub.
+	Viewer *struct {
+		ModulesOn []Module `json:"modules_on"`
+
+		// PagesToReview Pages of the hub the caller owns and may read whose verification ran out; 0 without the Wiki, and 0 for a token without `items:read`.
+		PagesToReview int `json:"pages_to_review"`
+
+		// Role The caller's role at the hub as the access service decides it; null where the caller reads it without a role of their own there.
+		Role *MembershipRole `json:"role"`
+	} `json:"viewer,omitempty"`
 }
 
 // ContainerCreate defines model for ContainerCreate.
@@ -19074,8 +19220,20 @@ type DataSubjectRequest struct {
 	ReceivedAt time.Time `json:"received_at"`
 
 	// ReceivedOn The day the request was received, in the workspace's time zone.
-	ReceivedOn      *openapi_types.Date `json:"received_on,omitempty"`
-	RejectionReason *string             `json:"rejection_reason,omitempty"`
+	ReceivedOn *openapi_types.Date `json:"received_on,omitempty"`
+
+	// Refusal Why the case waits: present while the case is BLOCKED, and kept on a case rejected while it waited; absent otherwise. Starting the case again clears it. A message code and its parameters, which a client words; never a name or content.
+	Refusal *struct {
+		// At When the case began to wait.
+		At time.Time `json:"at"`
+
+		// Code `privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`, `memberships.last_owner`, `privacy.erasure_gave_up` or `privacy.export_gave_up`. A client words a code it does not know by the generic problem wording.
+		Code string `json:"code"`
+
+		// Params The code's parameters, as a problem carries them: each a count written as a string.
+		Params map[string]string `json:"params"`
+	} `json:"refusal,omitempty"`
+	RejectionReason *string `json:"rejection_reason,omitempty"`
 
 	// ResultArchive Where the export was written at the backup target, once an access or portability case has produced one.
 	ResultArchive  *string             `json:"result_archive,omitempty"`
@@ -19088,7 +19246,9 @@ type DataSubjectRequest struct {
 	// it touches, and is the provider's path rather than a tenant's. An `ERASURE` is never
 	// installation-wide: each workspace's owner carries it out, and the case is refused with
 	// `privacy.installation_erasure_refused`.
-	Scope  *DataSubjectRequestScope `json:"scope,omitempty"`
+	Scope *DataSubjectRequestScope `json:"scope,omitempty"`
+
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 	Status DataSubjectRequestStatus `json:"status"`
 
 	// SubjectAccountId The account the case is about, and null once a full deletion has taken it.
@@ -19159,7 +19319,7 @@ type DataSubjectRequestKind string
 // `privacy.installation_erasure_refused`.
 type DataSubjectRequestScope string
 
-// DataSubjectRequestStatus defines model for DataSubjectRequestStatus.
+// DataSubjectRequestStatus `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 type DataSubjectRequestStatus string
 
 // DataSubjectRequestUpdate defines model for DataSubjectRequestUpdate.
@@ -19178,9 +19338,11 @@ type DataSubjectRequestUpdate struct {
 	Notes       *string             `json:"notes,omitempty"`
 
 	// RejectionReason Required when the case is rejected. A refusal without a reason is not an answer.
-	RejectionReason *string                   `json:"rejection_reason,omitempty"`
-	Status          *DataSubjectRequestStatus `json:"status,omitempty"`
-	TargetId        *openapi_types.UUID       `json:"target_id,omitempty"`
+	RejectionReason *string `json:"rejection_reason,omitempty"`
+
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
+	Status   *DataSubjectRequestStatus `json:"status,omitempty"`
+	TargetId *openapi_types.UUID       `json:"target_id,omitempty"`
 }
 
 // DeadLetter A job that ran out of attempts, as an operator acts on it. Codes and moments only.
@@ -19382,7 +19544,7 @@ type DroppedReference struct {
 	// Code A stable message code saying why.
 	Code string `json:"code"`
 
-	// Id The reference that could not be carried over: an identifier for a label, a column or an account, and the key itself for a custom field, which has no identifier in a collection that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as values rather than references, the identifier of the entry created without them - never the value itself.
+	// Id The reference that could not be carried over: an identifier for a label, a column, an account or a file - a cover that is no picture is not copied - and the key itself for a custom field, which has no identifier in a collection that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as values rather than references, the identifier of the entry created without them - never the value itself.
 	Id string `json:"id"`
 
 	// ItemId The entry that lost it. A move carries a whole subtree, so one operation can drop references from several entries at once.
@@ -19705,7 +19867,7 @@ type EntryLinks struct {
 	Backlinks []struct {
 		Anchor *string `json:"anchor"`
 
-		// Entry What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Entry What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Entry    ReferenceTarget    `json:"entry"`
 		SourceId openapi_types.UUID `json:"source_id"`
 
@@ -19727,7 +19889,7 @@ type EntryLinks struct {
 		// LagDays Working days between the two moments; negative is a lead.
 		LagDays *int `json:"lag_days,omitempty"`
 
-		// Other What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Other What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Other ReferenceTarget `json:"other"`
 
 		// Outward Whether this entry is the link's source.
@@ -19744,7 +19906,7 @@ type EntryLinks struct {
 
 	// PageBacklinks The pages that point at the entry, from hubs whose pages the reader may read.
 	PageBacklinks []struct {
-		// Page What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Page What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Page ReferenceTarget `json:"page"`
 
 		// Strength How a reference is drawn where it stands - inline, as a card, or as a live view.
@@ -19756,7 +19918,7 @@ type EntryLinks struct {
 		// Strength How a reference is drawn where it stands - inline, as a card, or as a live view.
 		Strength ReferenceStrength `json:"strength"`
 
-		// Whiteboard What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Whiteboard What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Whiteboard ReferenceTarget `json:"whiteboard"`
 	} `json:"whiteboard_backlinks"`
 }
@@ -21545,6 +21707,9 @@ type ItemAggregateResult struct {
 type ItemAttachments struct {
 	ItemId   openapi_types.UUID   `json:"item_id"`
 	MediaIds []openapi_types.UUID `json:"media_ids"`
+
+	// PlacedMediaId On an attach, the file the entry now holds where it differs from the one named: the caller's own copy of an office file they may only read. Null otherwise.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // ItemExport What to render and how. The query decides which rows; the format decides what they become.
@@ -23902,10 +24067,13 @@ type PageChange struct {
 	ContentLanguage *string `json:"content_language,omitempty"`
 
 	// Cover The picture over the page's content; null takes it away. An image cover places its file on the page, as attaching a picture does: a file the caller may not use, one of another workspace or one deleted is refused `media.not_found` at `/cover/key`.
-	Cover    *PageCover `json:"cover,omitempty"`
-	Icon     *string    `json:"icon,omitempty"`
-	Template *bool      `json:"template,omitempty"`
-	Title    *string    `json:"title,omitempty"`
+	Cover *PageCover `json:"cover,omitempty"`
+	Icon  *string    `json:"icon,omitempty"`
+
+	// LiveGeneration The generation of the page's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A write of the body is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.
+	LiveGeneration *int64  `json:"live_generation,omitempty"`
+	Template       *bool   `json:"template,omitempty"`
+	Title          *string `json:"title,omitempty"`
 }
 
 // PageComment defines model for PageComment.
@@ -24112,6 +24280,9 @@ type PageList struct {
 type PageMediaAttachment struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
+
+	// PlacedMediaId The file the page now holds: the upload named, or the page's own copy of an office file the caller may only read. The page's body names this one.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // PageMove defines model for PageMove.
@@ -26208,7 +26379,7 @@ type ReferenceKind string
 // ReferenceStrength How a reference is drawn where it stands - inline, as a card, or as a live view.
 type ReferenceStrength string
 
-// ReferenceTarget What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+// ReferenceTarget What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 type ReferenceTarget struct {
 	Anchor   *string `json:"anchor"`
 	Archived *bool   `json:"archived,omitempty"`
@@ -26265,10 +26436,16 @@ type ReferenceTarget struct {
 
 	// Title The entry's, page's or goal's title, the container's, view's, dashboard's or object's name.
 	Title *string `json:"title,omitempty"`
+
+	// UnavailableReason Present where `available` is false and the reader may read the place the object was trashed from: it is in the trash. Absent for an object the reader may not see or that is not there.
+	UnavailableReason *ReferenceTargetUnavailableReason `json:"unavailable_reason,omitempty"`
 }
 
 // ReferenceTargetStatusCategory An entry's status's category; null where no workflow runs, where `completed` says done or to do.
 type ReferenceTargetStatusCategory string
+
+// ReferenceTargetUnavailableReason Present where `available` is false and the reader may read the place the object was trashed from: it is in the trash. Absent for an object the reader may not see or that is not there.
+type ReferenceTargetUnavailableReason string
 
 // Release defines model for Release.
 type Release struct {
@@ -28504,7 +28681,8 @@ type SyncMutation struct {
 	Entity *SyncMutationEntity `json:"entity,omitempty"`
 
 	// EntityId The reminder, recurrence rule, container, label or bucket the mutation is about,
-	// assigned by the client (UUIDv7) on its creation. Absent on the entry's kinds.
+	// assigned by the client (UUIDv7) on its creation; the page, board, hub or collection a
+	// move names. Absent on the entry's kinds.
 	EntityId *openapi_types.UUID `json:"entity_id,omitempty"`
 
 	// EntityKey The entity an `ENTITY_*` mutation names: its key, or for an `entry_link` the identifier the client assigned (UUIDv7).
@@ -28532,6 +28710,14 @@ type SyncMutation struct {
 	// ordinary creations. `ENTITY_UPSERT`, `ENTITY_PATCH` and `ENTITY_DELETE` are about an
 	// entity of the workspace's vocabulary, named by `entity` and `entity_key`. A kind this
 	// build does not know is `sync.kind_unknown`.
+	// `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` name their subject by
+	// `entity_id` and carry the online move's body as `payload`: a page's `parent_id` and
+	// `after_id`, a board's `parent_page_id` and `after_id`, a hub's or collection's
+	// `before_container_id`. The latest move wins on the place's own clock; a move older
+	// than the place's is answered MERGED with the subject as it stands. A move the online
+	// use case refuses is REJECTED with its code. Moving a collection to another hub has no
+	// kind: it stays online. A server answers these kinds where
+	// `Capabilities.features.offline_moves` is true.
 	Kind SyncMutationKind `json:"kind"`
 
 	// OpId The idempotency key. The server keeps it for the maximum offline window - the `tombstone_window_days` a pull answers, 90 days by default - so a mutation pushed again within that window takes effect exactly once.
@@ -28574,6 +28760,14 @@ type SyncMutationEntity string
 // ordinary creations. `ENTITY_UPSERT`, `ENTITY_PATCH` and `ENTITY_DELETE` are about an
 // entity of the workspace's vocabulary, named by `entity` and `entity_key`. A kind this
 // build does not know is `sync.kind_unknown`.
+// `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` name their subject by
+// `entity_id` and carry the online move's body as `payload`: a page's `parent_id` and
+// `after_id`, a board's `parent_page_id` and `after_id`, a hub's or collection's
+// `before_container_id`. The latest move wins on the place's own clock; a move older
+// than the place's is answered MERGED with the subject as it stands. A move the online
+// use case refuses is REJECTED with its code. Moving a collection to another hub has no
+// kind: it stays online. A server answers these kinds where
+// `Capabilities.features.offline_moves` is true.
 type SyncMutationKind string
 
 // SyncMutationSet Which set of the entry the element belongs to. For `attachments`, a device that
@@ -28606,9 +28800,14 @@ type SyncMutationResult struct {
 		// Params The values of the message, as a problem document's `params`.
 		Params *map[string]interface{} `json:"params,omitempty"`
 	} `json:"error,omitempty"`
-	OpId        openapi_types.UUID       `json:"op_id"`
-	Result      SyncMutationResultResult `json:"result"`
-	ServerState *map[string]interface{}  `json:"server_state,omitempty"`
+	OpId openapi_types.UUID `json:"op_id"`
+
+	// PlacedElement On APPLIED of a SET_ADD, the element the server put where it differs from the one sent: an office file the person may only read is attached as their own copy. The set holds this element, and not the one sent. Null where the two are the same.
+	PlacedElement *openapi_types.UUID      `json:"placed_element,omitempty"`
+	Result        SyncMutationResultResult `json:"result"`
+
+	// ServerState The subject as the server holds it, on APPLIED and MERGED, and on a move's REJECTED where the caller still reads the subject, so the device's copy returns to where it stands.
+	ServerState *map[string]interface{} `json:"server_state,omitempty"`
 }
 
 // SyncMutationResultResult defines model for SyncMutationResult.Result.
@@ -29719,6 +29918,9 @@ type WhiteboardChange struct {
 	// Elements The board's objects, sent whole in drawing order, the last on top.
 	Elements *[]WhiteboardElement `json:"elements,omitempty"`
 
+	// LiveGeneration The generation of the board's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A save of the objects is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.
+	LiveGeneration *int64 `json:"live_generation,omitempty"`
+
 	// SceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
 	SceneVersion *WhiteboardChangeSceneVersion `json:"scene_version,omitempty"`
 	Title        *string                       `json:"title,omitempty"`
@@ -30073,7 +30275,7 @@ type WhiteboardMediaPlacement struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
 
-	// PlacedMediaId The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.
+	// PlacedMediaId The file the board now holds: the upload named, or the board's own copy of an office file that a template of the workspace keeps or that the caller may only read. Objects put on the board name this one.
 	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
@@ -30227,12 +30429,15 @@ type WhiteboardTemplateReadSceneVersion int
 // WhiteboardVersion defines model for WhiteboardVersion.
 type WhiteboardVersion struct {
 	// AuthorId Who saved the version last.
-	AuthorId     *openapi_types.UUID `json:"author_id"`
-	CreatedAt    time.Time           `json:"created_at"`
-	ElementCount int                 `json:"element_count"`
-	Name         *string             `json:"name"`
-	Seq          int                 `json:"seq"`
-	Title        string              `json:"title"`
+	AuthorId *openapi_types.UUID `json:"author_id"`
+
+	// BeforeRestoreOf The version brought back right after this one was kept; null for every other version. A marked version is never folded into and never thinned.
+	BeforeRestoreOf *int      `json:"before_restore_of,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	ElementCount    int       `json:"element_count"`
+	Name            *string   `json:"name"`
+	Seq             int       `json:"seq"`
+	Title           string    `json:"title"`
 }
 
 // WhiteboardVersionList defines model for WhiteboardVersionList.
@@ -30240,16 +30445,28 @@ type WhiteboardVersionList struct {
 	Data []WhiteboardVersion `json:"data"`
 }
 
+// WhiteboardVersionName A version's name, and the mark of a version kept before a restore. Without the mark, an absent name takes the name away, as before the mark existed.
+type WhiteboardVersionName struct {
+	// BeforeRestoreOf The version of the same board brought back right after this one was kept.
+	BeforeRestoreOf *int `json:"before_restore_of,omitempty"`
+
+	// Name Empty takes the name away.
+	Name *string `json:"name,omitempty"`
+}
+
 // WhiteboardVersionRead defines model for WhiteboardVersionRead.
 type WhiteboardVersionRead struct {
 	// AuthorId Who saved the version last.
-	AuthorId     *openapi_types.UUID `json:"author_id"`
-	CreatedAt    time.Time           `json:"created_at"`
-	ElementCount int                 `json:"element_count"`
-	Elements     []WhiteboardElement `json:"elements"`
-	Name         *string             `json:"name"`
-	Seq          int                 `json:"seq"`
-	Title        string              `json:"title"`
+	AuthorId *openapi_types.UUID `json:"author_id"`
+
+	// BeforeRestoreOf The version brought back right after this one was kept; null for every other version. A marked version is never folded into and never thinned.
+	BeforeRestoreOf *int                `json:"before_restore_of,omitempty"`
+	CreatedAt       time.Time           `json:"created_at"`
+	ElementCount    int                 `json:"element_count"`
+	Elements        []WhiteboardElement `json:"elements"`
+	Name            *string             `json:"name"`
+	Seq             int                 `json:"seq"`
+	Title           string              `json:"title"`
 }
 
 // WopiFileInfo defines model for WopiFileInfo.
@@ -31592,6 +31809,12 @@ type ReapplyErasuresParams struct {
 	XHubtaskStepUp *StepUpToken `json:"X-Hubtask-Step-Up,omitempty"`
 }
 
+// ReplaceCasesParams defines parameters for ReplaceCases.
+type ReplaceCasesParams struct {
+	// XHubtaskStepUp The proof a privileged operation demanded: the token `POST /auth/step-up` answered, consumed by this one call. Without it, an operation that needs one refuses with `auth.step_up_required`, naming in `params.methods` what this account can prove itself with (space-separated, from `PASSWORD`, `TOTP`, `RECOVERY` and `PROVIDER`; empty for an account with none), and in `params.provider` the name of the provider a `PROVIDER` proof goes to.
+	XHubtaskStepUp *StepUpToken `json:"X-Hubtask-Step-Up,omitempty"`
+}
+
 // ReadUsageParams defines parameters for ReadUsage.
 type ReadUsageParams struct {
 	From      openapi_types.Date  `form:"from" json:"from"`
@@ -32186,6 +32409,9 @@ type ListContainersParams struct {
 	Cursor          *Cursor              `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Size            *PageSize            `form:"size,omitempty" json:"size,omitempty"`
 	IncludeArchived *IncludeArchived     `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+
+	// Expand Relations to include, e.g. children:1, labels, assignee, cover. A relation this installation does not serve is refused by name rather than ignored: an entry that came back without its labels because they were not implemented is indistinguishable from one that carries none.
+	Expand *Expand `form:"expand,omitempty" json:"expand,omitempty"`
 }
 
 // CreateContainerParams defines parameters for CreateContainer.
@@ -33551,6 +33777,12 @@ type UploadMediaContentParams struct {
 	Token string `form:"token" json:"token"`
 }
 
+// StartMediaEditingParams defines parameters for StartMediaEditing.
+type StartMediaEditingParams struct {
+	// Holder Where the person opened the file: `item:<id>`, `whiteboard:<id>`, `page:<id>` or `ci:<id>`. Given, the right to change the file is asked at that holder alone, which must hold the file; absent, only at the place the file was first put, or at its one holder where no first place is recorded; a file with several holders and no first place opens read only.
+	Holder *string `form:"holder,omitempty" json:"holder,omitempty"`
+}
+
 // ConvertMediaToPdfJSONBody defines parameters for ConvertMediaToPdf.
 type ConvertMediaToPdfJSONBody = map[string]interface{}
 
@@ -34819,6 +35051,9 @@ type OpenTenantPasswordJSONRequestBody = PasswordOpeningRequest
 // ReapplyErasuresJSONRequestBody defines body for ReapplyErasures for application/json ContentType.
 type ReapplyErasuresJSONRequestBody = ErasureReapplyRequest
 
+// ReplaceCasesJSONRequestBody defines body for ReplaceCases for application/json ContentType.
+type ReplaceCasesJSONRequestBody = CaseReplaceRequest
+
 // ReplaceLegalHoldsJSONRequestBody defines body for ReplaceLegalHolds for application/json ContentType.
 type ReplaceLegalHoldsJSONRequestBody = LegalHoldReplaceRequest
 
@@ -35978,7 +36213,7 @@ type AddWhiteboardCommentJSONRequestBody = WhiteboardCommentCreate
 type AttachWhiteboardMediaJSONRequestBody = WhiteboardMediaPlacement
 
 // NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody defines body for NameWhiteboardVersion for application/merge-patch+json ContentType.
-type NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody = PageVersionName
+type NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody = WhiteboardVersionName
 
 // CopyWhiteboardJSONRequestBody defines body for CopyWhiteboard for application/json ContentType.
 type CopyWhiteboardJSONRequestBody CopyWhiteboardJSONBody
@@ -36767,6 +37002,9 @@ type ServerInterface interface {
 	// ReapplyErasures Carry out again the erasures of a rewound period
 	// (POST /admin/tenants/{tenantId}:reapply-erasures)
 	ReapplyErasures(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId, params ReapplyErasuresParams)
+	// ReplaceCases Write again the data subject cases of a rewound period
+	// (POST /admin/tenants/{tenantId}:replace-cases)
+	ReplaceCases(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId, params ReplaceCasesParams)
 	// ReplaceLegalHolds Place the legal holds of a rewound period again
 	// (POST /admin/tenants/{tenantId}:replace-legal-holds)
 	ReplaceLegalHolds(w http.ResponseWriter, r *http.Request, tenantId AdminTenantId)
@@ -38340,7 +38578,7 @@ type ServerInterface interface {
 	UploadMediaContent(w http.ResponseWriter, r *http.Request, mediaId MediaId, params UploadMediaContentParams)
 
 	// (POST /media/{mediaId}:edit)
-	StartMediaEditing(w http.ResponseWriter, r *http.Request, mediaId MediaId)
+	StartMediaEditing(w http.ResponseWriter, r *http.Request, mediaId MediaId, params StartMediaEditingParams)
 
 	// (POST /media/{mediaId}:pdf)
 	ConvertMediaToPdf(w http.ResponseWriter, r *http.Request, mediaId MediaId)
@@ -42370,6 +42608,56 @@ func (siw *ServerInterfaceWrapper) ReapplyErasures(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReapplyErasures(w, r, tenantId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceCases operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceCases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId AdminTenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", r.PathValue("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tenantId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceCasesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Hubtask-Step-Up" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Hubtask-Step-Up")]; found {
+		var XHubtaskStepUp StepUpToken
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Hubtask-Step-Up", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Hubtask-Step-Up", valueList[0], &XHubtaskStepUp, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Hubtask-Step-Up", Err: err})
+			return
+		}
+
+		params.XHubtaskStepUp = &XHubtaskStepUp
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceCases(w, r, tenantId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -48823,6 +49111,19 @@ func (siw *ServerInterfaceWrapper) ListContainers(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_archived"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_archived", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "expand" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "expand", r.URL.Query(), &params.Expand, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "expand"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expand", Err: err})
 		}
 		return
 	}
@@ -60720,8 +61021,24 @@ func (siw *ServerInterfaceWrapper) StartMediaEditing(w http.ResponseWriter, r *h
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartMediaEditingParams
+
+	// ------------- Optional query parameter "holder" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "holder", r.URL.Query(), &params.Holder, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "holder"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "holder", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartMediaEditing(w, r, mediaId)
+		siw.Handler.StartMediaEditing(w, r, mediaId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -72127,6 +72444,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:close-password", wrapper.CloseTenantPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:replace-legal-holds", wrapper.ReplaceLegalHolds)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:reapply-erasures", wrapper.ReapplyErasures)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:replace-cases", wrapper.ReplaceCases)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/tenants/{tenantId}:export", wrapper.ExportTenant)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/backup-targets", wrapper.ListInstanceBackupTargets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/backup-targets", wrapper.CreateInstanceBackupTarget)

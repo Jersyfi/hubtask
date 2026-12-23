@@ -66,6 +66,12 @@ Structured JSON through `log/slog`. Mandatory fields: `ts`, `level`, `msg`, `ser
   its own failure; for a route that calls its service directly (sync, SAML, SCIM, media, public
   forms, the stream) the REST middleware writes it — `route`, `status`, `error_code` and the
   cause — so a reference a user quotes always leads to a cause, and never to two lines.
+  A call refused by load shedding (`capacity.shed`) is the exception: it is counted
+  (`load_shed:*`, `load_shed_tenant`) and summarised, not logged per call — one `WARN` line per
+  scope, workspace and minute with the count refused (`rest.ShedSummary`), so its request ID
+  leads by time to that minute's line. A workspace's refusal (`load_shed_tenant`, an archive
+  download) names the workspace as `tenant_id`; a class refusal (`load_shed:deferrable`,
+  `load_shed:interactive`) is decided before sign-in, and its line names no workspace.
 
 ### 3.2 Metrics
 
@@ -178,7 +184,7 @@ targets and runs cover every workspace (UC-BAK-01 check 11).
 | **Retry with backoff + jitter** | Only for idempotent operations; exponential, capped, a maximum attempt count; never in the synchronous request path against third-party systems |
 | **Circuit breaker** | Per external dependency (object storage, SMTP, AI per endpoint, each webhook target): open → an immediate error; half-open with a probe. The state is a metric and in `/meta/health` |
 | **Bulkheads** | Separate connection and worker pools for API, worker and automation, so a runaway rule cannot starve the interactive path; under Kubernetes, separate deployments too |
-| **Load shedding** | Above `HUBTASK_LOAD_SHED_INFLIGHT` requests in flight (per role), new *deferrable* requests (`rest.DeferrableRoutes`) are refused with `503` + `Retry-After`. A parked stream is not load (`rest.LongLivedRoutes`). Behind authentication, one workspace's deferrable calls in flight are capped at a quarter of the threshold (`rest.TenantShedding`, scope `load_shed_tenant`), so one workspace's flood cannot shed every other workspace's searches and exports |
+| **Load shedding** | Above `HUBTASK_LOAD_SHED_INFLIGHT` requests in flight (per role), new *deferrable* requests (`rest.DeferrableRoutes`) are refused with `503` + `Retry-After`. A parked stream is not load (`rest.LongLivedRoutes`). Behind authentication, one workspace's deferrable calls in flight are capped at a quarter of the threshold (`rest.TenantShedding`, scope `load_shed_tenant`), so one workspace's flood cannot shed every other workspace's searches and exports. A bearer so refused is refused again in front of authentication until its `Retry-After` passes, counted under the same scope. A refusal is not logged per call: it is counted and summarised once a minute per scope and workspace (§3.1); a workspace archive download over its bound is counted as `load_shed:archive_download` |
 | **Rate limits** | Internally too: automation throttles per rule and per tenant |
 | **A queue instead of synchrony** | Everything external goes through the outbox or jobs; a hanging webhook recipient cannot delay an API response |
 | **Idempotency** | `Idempotency-Key` outside, `job.dedupe_key` inside, `delivery_id` for webhooks: at-least-once becomes effectively exactly-once |

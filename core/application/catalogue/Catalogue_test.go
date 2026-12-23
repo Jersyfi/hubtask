@@ -428,8 +428,9 @@ func TestTheOperationsAPlanCanLeaveOutAreExactlyThese(t *testing.T) {
 // access is a person's own, decided by the record that told them (UC-ID-16 check 10). The workspace's name and
 // look are any member's, as the names behind identifiers are (UC-INS-22 checks 5 and 9). The
 // workspace's levels are any member's to read, as its entry types are: every create offers from
-// them (UC-WRK-47).
-const undeclaredPermissionsAtMost = 224
+// them (UC-WRK-47). Writing again the cases of a rewound period is the installation's operator's,
+// as carrying out its erasures again is (backup-restore.md §8.5).
+const undeclaredPermissionsAtMost = 225
 
 func TestTheDeclaredPermissionsOnlyGrow(t *testing.T) {
 	undeclared := 0

@@ -67,6 +67,26 @@ type ItemRef struct {
 	CollectionID shared.ID
 }
 
+// Holder is one place that holds a media object - an entry, a board, a page or an inventory object
+// - and the scope the right to change it is asked at: the entry's collection, or the hub of the
+// others.
+type Holder struct {
+	Kind    string
+	ID      shared.ID
+	ScopeID shared.ID
+}
+
+// Name is the holder as a place is named to the editing door and in the first place:
+// `item:<id>`, `whiteboard:<id>`, `page:<id>` or `ci:<id>`.
+func (h Holder) Name() string { return h.Kind + ":" + h.ID.String() }
+
+// Placements reads where a media object is held, for the editing door's question (UC-MED-06).
+type Placements interface {
+	// Holders returns the place the object was first put - empty where no placement since the
+	// column arrived named one - and every place that holds it now, bounded.
+	Holders(ctx context.Context, mediaID shared.ID) (string, []Holder, error)
+}
+
 // ObjectPage is one page of media objects, oldest upload first.
 type ObjectPage struct {
 	Objects []media.Object

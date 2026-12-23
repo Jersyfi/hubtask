@@ -88,8 +88,10 @@ type Result struct {
 	// ServerState is the object as the server holds it after the mutation, on APPLIED and
 	// MERGED, so that a client adopts the server's answer (offline-sync.md §9, requirement 5).
 	ServerState map[string]any
-	Conflict    *ConflictDetail
-	Error       *ResultError
+	// PlacedElement is the element an applied SET_ADD put where it differs from the one sent.
+	PlacedElement shared.ID
+	Conflict      *ConflictDetail
+	Error         *ResultError
 }
 
 // ConflictDetail is both versions of a free-text field that lost (offline-sync.md §5).
@@ -340,7 +342,11 @@ func (p PushChanges) apply(
 	// The use case refused. The transaction it ran in is gone with whatever it half-did; the
 	// refusal is recorded in a fresh one, so that the repeat answers the same refusal rather
 	// than trying again (SY-7).
-	return p.record(ctx, actor, deviceID, rejected(m, err))
+	refused, err := p.refusedPlace(ctx, actor, bounded, rejected(m, err))
+	if err != nil {
+		return Result{}, err
+	}
+	return p.record(ctx, actor, deviceID, refused)
 }
 
 // momentOf is when the device made the mutation, as far as the server honours it: the bounded
@@ -514,6 +520,9 @@ func (p PushChanges) appliers() map[domain.MutationKind]applier {
 		domain.EntityPatch:   p.entity,
 		domain.EntityDelete:  p.entity,
 	}
+	for kind := range places {
+		appliers[kind] = p.placeMove
+	}
 	for _, kind := range domain.MutationKinds() {
 		if _, _, found := domain.FamilyOf(kind); found {
 			appliers[kind] = p.familyRecord
@@ -642,6 +651,9 @@ func resultOutput(result Result) map[string]any {
 		"conflict":     nil,
 		"error":        nil,
 	}
+	if !result.PlacedElement.IsZero() {
+		out["placed_element"] = result.PlacedElement.String()
+	}
 	if !result.EntityID.IsZero() {
 		out["entity_id"] = result.EntityID.String()
 	}
@@ -709,6 +721,9 @@ func resultFromRecord(record repository.OpRecord) Result {
 	result := Result{OpID: record.OpID, Result: record.Result, EntityID: record.EntityID}
 	if state, ok := record.Response["server_state"].(map[string]any); ok {
 		result.ServerState = state
+	}
+	if placed, ok := record.Response["placed_element"].(string); ok {
+		result.PlacedElement = shared.ID(placed)
 	}
 	if conflict, ok := record.Response["conflict"].(map[string]any); ok {
 		detail := &ConflictDetail{Mine: conflict["mine"], Theirs: conflict["theirs"]}

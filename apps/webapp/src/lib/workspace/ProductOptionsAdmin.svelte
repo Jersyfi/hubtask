@@ -38,6 +38,9 @@
     return names.length > 0 ? t('app.products.needs', { need: names.join(', ') }) : undefined;
   };
 
+  /** The plans' tolerance is baselines' own: its read is refused while they are not allowed. */
+  const hasTolerance = $derived(options.some((option) => option.option === 'baselines' && isAllowed(option)));
+
   /** What each switch draws while its write is under way; the read again once it is answered. */
   let drawn = $state<Record<string, boolean>>({});
   $effect(() => {
@@ -168,7 +171,7 @@
   {/if}
   <!-- The plans' tolerance the workspace decides (UC-PLN-04 check 7) is Planning's own setting:
        it stands in Planning's options, as #s10h draws no block of its own on the page. -->
-  {#if moduleState.module === 'PLANNING' && moduleState.on}<WorkspaceTolerance />{/if}
+  {#if moduleState.module === 'PLANNING' && moduleState.on && hasTolerance}<WorkspaceTolerance />{/if}
 </div>
 
 <style>

@@ -73,9 +73,9 @@
     chooseEntryTypesOf,
     chooseFieldsOf,
     setValue,
+    startAnswered,
     startDraft,
     afterJob,
-    afterSave,
     followStructure,
     typesTopDown,
     type Draft,
@@ -572,9 +572,9 @@
   }
 
   async function write(change: StructureChange, version: number) {
-    const before = structure;
     const answered = await containers.setStructure(container.id, change, version);
-    if (answered.structure) draft = afterSave(answered.structure, before, structure);
+    // No structure read while the save was on its way is published (the sync engine holds it).
+    if (answered.structure) draft = startAnswered(answered.structure);
     else if (draft) draft = afterJob(draft);
     const kept = answered.kept_by_lock ?? [];
     announcer.say(t('app.structure.saved_announced'));

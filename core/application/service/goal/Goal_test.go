@@ -157,6 +157,7 @@ func (refs) Containers(_ context.Context, list []shared.ID) ([]workrepo.Containe
 func (refs) Backlinks(context.Context, reference.Reference, int) ([]workrepo.Backlink, error) {
 	return nil, nil
 }
+func (refs) Trashed(context.Context, []shared.ID) ([]workrepo.TrashedTarget, error) { return nil, nil }
 
 type hubs struct{ workrepo.Containers }
 

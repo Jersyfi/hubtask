@@ -67,15 +67,6 @@ export function startAnswered(structure: EffectiveStructure): Draft {
 }
 
 /**
- * The draft once a save is answered. `before` is the structure in force when it was sent: if
- * another one came into force meanwhile it is the answer or a later one - an earlier version
- * `If-Match` refuses - so the draft starts from it, never measures it against the answer.
- */
-export function afterSave(answer: EffectiveStructure, before: EffectiveStructure | undefined, inForce: EffectiveStructure | undefined): Draft {
-  return inForce === undefined || inForce === before ? startAnswered(answer) : startDraft(inForce);
-}
-
-/**
  * The draft once a save is answered by a job (`202`): the answer carries no structure, so the next
  * structure in force is the save's own and the draft starts again from it.
  */

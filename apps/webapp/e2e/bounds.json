@@ -157,7 +157,6 @@
     "nocolumn.test.mjs",
     "pageblocks.test.mjs",
     "pagehistory.test.mjs",
-    "pageopen.test.mjs",
     "phonewebkit.test.mjs",
     "planimport.test.mjs",
     "producttour.test.mjs",

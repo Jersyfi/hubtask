@@ -20,7 +20,8 @@ INSERT INTO data_subject_request (
 -- name: FindDataSubjectRequest :one
 SELECT id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
        received_at, due_at, completed_at, handled_by, rejection_reason,
-       target_id, result_archive, notes, original_due_at, extension_reason, informed_on
+       target_id, result_archive, notes, original_due_at, extension_reason, informed_on,
+       refusal_code, refusal_params, refused_at
 FROM data_subject_request
 WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id();
 
@@ -39,8 +40,23 @@ UPDATE data_subject_request SET
   target_id        = sqlc.narg('target_id'),
   result_archive   = sqlc.narg('result_archive'),
   subject_account_id = sqlc.narg('subject_account_id'),
-  notes            = sqlc.narg('notes')
+  notes            = sqlc.narg('notes'),
+  refusal_code     = sqlc.narg('refusal_code'),
+  refusal_params   = sqlc.narg('refusal_params'),
+  refused_at       = sqlc.narg('refused_at')
 WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id();
+
+-- name: BlockDataSubjectRequest :execrows
+-- The job could not carry the case on: it waits with the refusal's code, counts and moment.
+--
+-- Only from IN_PROGRESS, checked where the write happens: a case an owner rejected or the job
+-- completed meanwhile is not set waiting again, and its zero rows say that another writer moved it.
+UPDATE data_subject_request SET
+  status         = 'BLOCKED',
+  refusal_code   = sqlc.arg('refusal_code'),
+  refusal_params = sqlc.arg('refusal_params'),
+  refused_at     = sqlc.arg('refused_at')
+WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id() AND status = 'IN_PROGRESS';
 
 -- name: ExtendDataSubjectRequest :execrows
 -- Extends the deadline once (Art. 12(3), data-protection.md §4.1).
@@ -58,7 +74,7 @@ UPDATE data_subject_request SET
   informed_on      = sqlc.arg('informed_on')
 WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id()
   AND original_due_at IS NULL
-  AND status IN ('RECEIVED','IN_PROGRESS')
+  AND status IN ('RECEIVED','IN_PROGRESS','BLOCKED')
   AND due_at > sqlc.arg('now')::timestamptz;
 
 -- name: ListDataSubjectRequests :many
@@ -69,14 +85,15 @@ WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id()
 -- The open ones alone unless the caller asks for the closed ones too - "what do we owe" is what
 -- this list answers.
 --
--- Served by dsr_open_idx (tenant_id, status, due_at) for the open half, which is the half that is
+-- Served by dsr_open_v2_idx (tenant_id, status, due_at) for the open half, which is the half that is
 -- read.
 SELECT id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
        received_at, due_at, completed_at, handled_by, rejection_reason,
-       target_id, result_archive, notes, original_due_at, extension_reason, informed_on
+       target_id, result_archive, notes, original_due_at, extension_reason, informed_on,
+       refusal_code, refusal_params, refused_at
 FROM data_subject_request
 WHERE tenant_id = current_tenant_id()
-  AND (sqlc.arg('include_closed')::boolean OR status IN ('RECEIVED','IN_PROGRESS'))
+  AND (sqlc.arg('include_closed')::boolean OR status IN ('RECEIVED','IN_PROGRESS','BLOCKED'))
   AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status')::text)
   AND (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind')::text)
   AND (sqlc.narg('due_before')::timestamptz IS NULL OR due_at < sqlc.narg('due_before')::timestamptz)
@@ -99,7 +116,7 @@ SELECT
   min(due_at) AS next_due_at
 FROM data_subject_request
 WHERE tenant_id = current_tenant_id()
-  AND status IN ('RECEIVED','IN_PROGRESS');
+  AND status IN ('RECEIVED','IN_PROGRESS','BLOCKED');
 
 -- name: InsertConsentRecord :exec
 -- A consent record is never updated in place: what an operator has to be able to show is not "is
@@ -361,8 +378,35 @@ WHERE id = sqlc.arg('account_id') AND status = 'INVITED';
 
 -- name: DeletePasskeysOfAccount :execrows
 -- A passkey is a way in like a token: an anonymised account keeps its row and none of its
--- credentials (identity.md §23.5).
+-- credentials (identity.md §23.5). An account a hold keeps keeps its passkeys (§4.1).
 DELETE FROM webauthn_credential WHERE account_id = sqlc.arg('account_id');
+
+-- name: DeletePasswordHistoryOfAccount :execrows
+-- Every earlier password of an account that ends; TrimPasswordHistory keeps the newest ten.
+DELETE FROM account_password_history
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id');
+
+-- name: RevokeOauthGrantsOfAccount :execrows
+-- Every app grant of an account that ends, revoked as a withdrawal by the person would be.
+UPDATE oauth_grant SET revoked_at = sqlc.arg('revoked_at')
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id') AND revoked_at IS NULL;
+
+-- name: DeleteFileStoreConnectionsOfAccount :execrows
+-- The person's logins on their file servers act for them elsewhere and go in every erasure, a kept
+-- account's included: no hold reaches them (data-protection.md §4.1).
+DELETE FROM file_store_connection
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id');
+
+-- name: DeleteFileStoreAuthorizationsOfAccount :execrows
+-- A file store authorisation the person began and did not finish, for the reason above.
+DELETE FROM file_store_authorization
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id');
+
+-- name: DeleteCalendarPushAuthorizationsOfAccount :execrows
+-- A calendar authorisation the person began and did not finish, for the reason above. Its feed has
+-- no key to it, so removing the feed does not remove it.
+DELETE FROM calendar_push_authorization
+WHERE tenant_id = current_tenant_id() AND account_id = sqlc.arg('account_id');
 
 -- name: DeleteNotificationsOfAccount :execrows
 -- What was sent to them, and what was about to be. A notification carries a person's name in the
@@ -858,14 +902,86 @@ ON CONFLICT (id) DO NOTHING;
 -- name: CompleteReappliedErasure :execrows
 -- Completes a case whose erasure ran again, at the moment it was first completed - but only while it
 -- is open: the rewound job of the same case may run beside the operator's re-run, and the one that
--- completes second must find it completed rather than complete it twice.
+-- completes second must find it completed rather than complete it twice. A case that waited is open
+-- too: its erasure ran before the rewind, and the completion clears why it waited.
 UPDATE data_subject_request SET
   status             = 'COMPLETED',
   erasure_mode       = sqlc.arg('erasure_mode'),
   completed_at       = sqlc.arg('completed_at'),
-  subject_account_id = sqlc.narg('subject_account_id')
+  subject_account_id = sqlc.narg('subject_account_id'),
+  refusal_code       = NULL,
+  refusal_params     = NULL,
+  refused_at         = NULL
 WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id()
-  AND status IN ('RECEIVED', 'IN_PROGRESS');
+  AND status IN ('RECEIVED', 'IN_PROGRESS', 'BLOCKED');
+
+-- name: InsertRecoveredCase :execrows
+-- A data subject case of any kind a point-in-time recovery rewound away, written again as it stood
+-- at the end of the archive (backup-restore.md §8.5): its own identifier, state, moments, deadline,
+-- extension and refusal. Nothing when the identifier is taken - the caller then compares.
+INSERT INTO data_subject_request (
+  id, tenant_id, subject_account_id, subject_email, kind, status, scope, erasure_mode,
+  received_at, due_at, completed_at, handled_by, rejection_reason, notes, original_due_at,
+  extension_reason, informed_on, refusal_code, refusal_params, refused_at
+) VALUES (
+  sqlc.arg('id'), current_tenant_id(), sqlc.narg('subject_account_id'), sqlc.narg('subject_email'),
+  sqlc.arg('kind'), sqlc.arg('status'), sqlc.arg('scope'), sqlc.narg('erasure_mode'),
+  sqlc.arg('received_at'), sqlc.arg('due_at'), sqlc.narg('completed_at'), sqlc.narg('handled_by'),
+  sqlc.narg('rejection_reason'), sqlc.narg('notes'), sqlc.narg('original_due_at'),
+  sqlc.narg('extension_reason'), sqlc.narg('informed_on'), sqlc.narg('refusal_code'),
+  sqlc.narg('refusal_params'), sqlc.narg('refused_at')
+)
+ON CONFLICT (id) DO NOTHING;
+
+-- name: AdvanceRecoveredCase :execrows
+-- Moves a case the recovered workspace holds to the later state it had at the end of the archive,
+-- only while it still stands in the state the caller compared: a writer in between wins.
+UPDATE data_subject_request SET
+  status             = sqlc.arg('status'),
+  erasure_mode       = sqlc.narg('erasure_mode'),
+  due_at             = sqlc.arg('due_at'),
+  completed_at       = sqlc.narg('completed_at'),
+  handled_by         = sqlc.narg('handled_by'),
+  rejection_reason   = sqlc.narg('rejection_reason'),
+  notes              = sqlc.narg('notes'),
+  original_due_at    = sqlc.narg('original_due_at'),
+  extension_reason   = sqlc.narg('extension_reason'),
+  informed_on        = sqlc.narg('informed_on'),
+  refusal_code       = sqlc.narg('refusal_code'),
+  refusal_params     = sqlc.narg('refusal_params'),
+  refused_at         = sqlc.narg('refused_at')
+WHERE id = sqlc.arg('id') AND tenant_id = current_tenant_id() AND status = sqlc.arg('held_status');
+
+-- name: RecoveredDataSubjectRequests :many
+-- The cases of the transaction's workspace that a rewind to the recovery point took or set back, as
+-- the temporary cluster recovered to the end of the WAL archive holds them (backup-restore.md
+-- §8.5): received, completed or set waiting after the point, or named by a case's trail entry after
+-- it. An erasure completed after the point is left out: carrying out the erasures again writes and
+-- completes it (RecoveredErasureCases). The workspace is named in the statement as well as by row
+-- level security (RecoveredLegalHolds' reason).
+SELECT r.id, r.subject_account_id, r.subject_email, r.kind, r.status, r.scope, r.erasure_mode,
+       r.received_at, r.due_at, r.completed_at, r.handled_by, r.rejection_reason, r.target_id,
+       r.result_archive, r.notes, r.original_due_at, r.extension_reason, r.informed_on,
+       r.refusal_code, r.refusal_params, r.refused_at
+FROM data_subject_request r
+WHERE r.tenant_id = current_tenant_id()
+  AND NOT (r.kind = 'ERASURE' AND r.status = 'COMPLETED' AND r.completed_at > sqlc.arg('recovery_point'))
+  AND (r.received_at > sqlc.arg('recovery_point')
+    OR r.completed_at > sqlc.arg('recovery_point')
+    OR r.refused_at > sqlc.arg('recovery_point')
+    OR EXISTS (
+      SELECT 1 FROM audit_log a
+      WHERE a.tenant_id = r.tenant_id AND a.action LIKE 'dsr.%'
+        AND a.target_type = 'data_subject_request' AND a.target_id = r.id
+        AND a.occurred_at > sqlc.arg('recovery_point')))
+ORDER BY r.received_at, r.id;
+
+-- name: RecoveredWorkspaceDeletion :one
+-- Where the workspace's deletion stood at the end of the archive, read from the temporary cluster:
+-- a rewind brings back a workspace whose deletion was requested or carried out after the point,
+-- and the operator decides about it (backup-restore.md §8.5).
+SELECT status::text AS status, purge_after, deleted_at
+FROM tenant WHERE id = current_tenant_id();
 
 -- name: SubjectAccountExists :one
 -- Whether the recovered workspace has the account an erasure is about. One created after the

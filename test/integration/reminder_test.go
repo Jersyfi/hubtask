@@ -632,3 +632,49 @@ func TestTwoDevicesEditingAReminderConvergeToBothFields(t *testing.T) {
 		t.Errorf("the converged reminder fires at %s", got)
 	}
 }
+
+// A reminder or a series deleted on its own is a hard delete, and takes its field clocks with it
+// (data-catalog.md, `field_clock`, "with the entity"); another workspace's row stays.
+func TestADeletedReminderOrSeriesTakesItsFieldClocks(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	_, collection := hubWithCollection(ctx, t, tenantA, authorA)
+	task := seedTask(ctx, t, tenantA, authorA, collection)
+	reminder := seedReminder(ctx, t, tenantA, task, "ABS:2026-09-01T08:00:00Z", nil)
+	rule := seriesFor(t, tenantA, task, "FREQ=DAILY")
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		return recurrenceRepo().Insert(ctx, rule)
+	}); err != nil {
+		t.Fatalf("writing the series: %v", err)
+	}
+	pool := adminPool(ctx, t)
+	clocked := map[shared.ID]string{reminder.ID: "reminder", rule.ID: "recurrence_rule"}
+	for id, entity := range clocked {
+		for _, tenant := range []shared.ID{tenantA, tenantB} {
+			if _, err := pool.Exec(ctx, `INSERT INTO field_clock (tenant_id, entity, entity_id, field, hlc)
+				VALUES ($1, $2, $3, 'channels', '1797806278803:00000:device-1')`,
+				tenant.String(), entity, id.String()); err != nil {
+				t.Fatalf("writing a clock: %v", err)
+			}
+		}
+	}
+
+	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
+		if err := reminderRepo().Delete(ctx, reminder.ID, reminder.Version); err != nil {
+			return err
+		}
+		return recurrenceRepo().Delete(ctx, rule, rule.Version)
+	}); err != nil {
+		t.Fatalf("deleting: %v", err)
+	}
+	for id, entity := range clocked {
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantA.String(), id.String()); n != 0 {
+			t.Errorf("%d clocks of the deleted %s stayed", n, entity)
+		}
+		if n := countIn(ctx, t, `SELECT count(*) FROM field_clock WHERE tenant_id = $1 AND entity_id = $2`,
+			tenantB.String(), id.String()); n != 1 {
+			t.Errorf("another workspace's clock under the %s's identifier went", entity)
+		}
+	}
+}

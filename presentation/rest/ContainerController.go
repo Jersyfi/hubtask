@@ -142,6 +142,9 @@ func containerResponse(out usecase.Output) openapi.Container {
 			container.Figure = &answered
 		}
 	}
+	if viewer, held := out["viewer"]; held && throughJSON(viewer, &container.Viewer) != nil {
+		container.Viewer = nil
+	}
 	if mode := out.String("state_mode"); mode != "" {
 		taskMode := openapi.StateMode(mode)
 		container.StateMode = &taskMode

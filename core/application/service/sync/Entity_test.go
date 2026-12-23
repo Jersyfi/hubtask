@@ -258,3 +258,75 @@ func TestTimeRecordedOfflineIsSentThroughItsUseCases(t *testing.T) {
 		t.Errorf("the deletion's input was %v", in)
 	}
 }
+
+// UC-TIM-01 check 9, offline-sync.md §4.4: a stop queued offline that finds no timer running, or
+// a running one started more than the skew bound after the stop's moment - another timer, started
+// since - is settled: MERGED, nothing changed, the other timer left running. The use case's own
+// refusal is what an online stop answers, so the settling is the push's.
+func TestAStaleTimerStopIsSettledAndLeavesTheOtherTimer(t *testing.T) {
+	for _, code := range []string{"timers.not_running", "timers.not_started"} {
+		t.Run(code, func(t *testing.T) {
+			f := pushing(t)
+			f.catalogue.errs["StopTimer"] = shared.ErrValidation.WithDetail(code).
+				WithParams(map[string]string{"started_at": "2026-11-02T10:51:00Z"})
+			if code == "timers.not_running" {
+				f.catalogue.errs["StopTimer"] = shared.ErrNotFound.WithDetail(code)
+			}
+			stopped := pushOne(t, f, Mutation{
+				OpID: opB, Kind: domain.EntityPatch, Entity: domain.EntityTimer, EntityKey: "own",
+				Payload: map[string]any{"stopped_at": "2026-11-02T09:51:00Z", "zone": "Europe/Berlin"},
+			})
+			if stopped.Result != domain.Merged || stopped.Error != nil || stopped.ServerState != nil || stopped.EntityID != pusher().AccountID {
+				t.Errorf("a stale stop answered %+v, want MERGED without a state", stopped)
+			}
+			for _, name := range callNames(f) {
+				if name != "StopTimer" {
+					t.Errorf("a stale stop called %s", name)
+				}
+			}
+		})
+	}
+
+	// Any other refusal of a stop stays a refusal.
+	f := pushing(t)
+	f.catalogue.errs["StopTimer"] = shared.ErrValidation.WithDetail("timers.ran_too_long")
+	stopped := pushOne(t, f, Mutation{
+		OpID: opB, Kind: domain.EntityPatch, Entity: domain.EntityTimer, EntityKey: "own",
+		Payload: map[string]any{"stopped_at": "2026-11-02T09:51:00Z", "zone": "Europe/Berlin"},
+	})
+	if stopped.Result != domain.Rejected || stopped.Error.MessageCode != "timers.ran_too_long" {
+		t.Errorf("a stop run too long answered %+v, want REJECTED", stopped)
+	}
+}
+
+// offline-sync.md §4.4: the running timer began within the skew bound after the stop's moment, so
+// the stop may be the person's stop of that very timer on a device whose clock is behind - started
+// 09:00, stopped two minutes later on a device five minutes slow: its `timers.not_started` stays a
+// refusal the person sees, as does one whose start or moment the push cannot read.
+func TestAStopOfTheRunningTimerFromASlowClockStaysRefused(t *testing.T) {
+	for name, c := range map[string]struct{ started, stopped string }{
+		"started three minutes after the stop": {"2026-11-02T09:00:00Z", "2026-11-02T08:57:00Z"},
+		"started at the bound after the stop":  {"2026-11-02T09:02:00Z", "2026-11-02T08:57:00Z"},
+		"a refusal that names no start":        {"", "2026-11-02T08:57:00Z"},
+		"a stop that carries no moment":        {"2026-11-02T09:00:00Z", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := pushing(t)
+			refusal := shared.ErrValidation.WithDetail("timers.not_started")
+			if c.started != "" {
+				refusal = refusal.WithParams(map[string]string{"started_at": c.started})
+			}
+			f.catalogue.errs["StopTimer"] = refusal
+			payload := map[string]any{"zone": "Europe/Berlin"}
+			if c.stopped != "" {
+				payload["stopped_at"] = c.stopped
+			}
+			stopped := pushOne(t, f, Mutation{
+				OpID: opB, Kind: domain.EntityPatch, Entity: domain.EntityTimer, EntityKey: "own", Payload: payload,
+			})
+			if stopped.Result != domain.Rejected || stopped.Error == nil || stopped.Error.MessageCode != "timers.not_started" {
+				t.Errorf("a stop of the running timer answered %+v, want REJECTED timers.not_started", stopped)
+			}
+		})
+	}
+}

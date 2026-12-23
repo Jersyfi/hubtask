@@ -135,7 +135,6 @@
   import { actionsOfHead, type Act } from '../lib/palette/actions.ts';
   import { commands } from '../lib/palette/commands.svelte.ts';
   import { mayCreateIn } from '../lib/palette/sources.ts';
-  import { anchorFor } from '../lib/data/rank.ts';
   import type {
     BulkOperation,
     BulkResult,
@@ -687,10 +686,8 @@
    * The keyboard path: WCAG 2.2 SC 2.5.7 wants a single-pointer alternative to every drag, and
    * the drag is built **against** this rather than the other way round. A rank change is a command before it is a gesture.
    *
-   * A **hub** goes through `:reorder`, which is the only operation that can rank one — it sits in
-   * nothing, so `:move`'s required `target_parent_id` has nothing to name. A collection
-   * goes through `:move` naming the hub it is already in, which the operation documents as a
-   * reorder.
+   * A hub and a collection alike go through `:reorder`, as the sidebar ranks them (C-97): offline
+   * it is queued, where a collection's `:move` is the change of hub and stays online.
    */
   async function moveSibling(placeId: string, offset: number) {
     if (!container) return;
@@ -702,15 +699,8 @@
 
     failure = undefined;
     try {
-      if (container.type === 'HUB') {
+      if (container.type === 'HUB' || container.parent_id) {
         await containers.reorder(placeId, siblings, target, crypto.randomUUID());
-      } else if (container.parent_id) {
-        await containers.move(
-          placeId,
-          container.parent_id,
-          anchorFor(siblings, placeId, target),
-          crypto.randomUUID(),
-        );
       }
       // Said out loud, as an entry's rank change is: the control kept focus and its name, and
       // the list quietly rearranged itself (4.1.3).
@@ -1845,7 +1835,9 @@
     {#if container.type === 'HUB'}
       <!-- One line per product on here (user-experience.md §7.9), above the collections it is about. -->
       <HubProductLines hubId={container.id} {modulesOn} optionsOn={placeOptions} collectionIds={collections.map((each) => each.id)} />
-      {#if collections.length === 0}
+      {#if collections.length === 0 && containers.isLevelLoading(id)}
+        <div aria-busy="true"><Skeleton lines={3} shape="block" /></div>
+      {:else if collections.length === 0}
         <!-- §4.1: say what this place is for, and offer the one action. An archived hub keeps it in
              its place with the page's reason as a bubble, as the head's own actions do
              (design-system.md §4, case 2), so the page does not change shape with the archive. -->

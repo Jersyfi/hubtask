@@ -18,7 +18,7 @@
   import EntryPicker from './EntryPicker.svelte';
   import ReferenceChip from './ReferenceChip.svelte';
   import {
-    drawableTypes, entryLinksPath, groupLinks, links, linkTypes, referenceState, referencesIn, resolved, sideName, targetLabel,
+    drawableTypes, entryLinksPath, groupLinks, links, linkTypes, referenceState, referencesIn, resolved, sideName, targetLabel, unavailableWords,
   } from '../data/links.svelte.ts';
   import { resource } from '../data/resource.svelte.ts';
   import { toast } from '../frame/toasts.svelte.ts';
@@ -142,7 +142,7 @@
               {#if mayChange}
                 <IconButton
                   icon="x" size="sm" tone="subtle"
-                  label={t('app.links.remove', { name: targetLabel(row.other) ?? t('app.links.unavailable') })}
+                  label={t('app.links.remove', { name: targetLabel(row.other) ?? unavailableWords(row.other, 'app.links.unavailable', t).words })}
                   data-remove-link={row.id}
                   onclick={() => void remove(row.id)}
                 />

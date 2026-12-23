@@ -121,7 +121,7 @@ export class SessionState {
    * device). Private mode switched on closes a standing "Revealed"; where it arrived from another
    * device after the server's hand-out, by a switch, a restore, an undo or a redo, it is said as
    * the switch says it to its maker (§10.2). The hand-out, which replays the board's log, is no news;
-   * a reader's has no end the device can see, so a reader's bar alone shows it.
+   * it ends with the server's `102` for a reader as for a writer, so a reader is told too.
    */
   changed = (isOwn = true): void => {
     const wasPrivate = this.privacy !== undefined;
@@ -136,7 +136,7 @@ export class SessionState {
     if (wasPrivate || this.privacy === undefined) return;
     this.#revealedMessage?.dismiss();
     this.#revealedMessage = undefined;
-    if (!isOwn && this.#board.isHandedOut()) toast.show({ text: t('app.whiteboards.private_started') });
+    if (!isOwn && this.#board.isHandedOut()) toast.show({ text: t('app.whiteboards.private_started'), tone: 'info' });
   };
 
   /** Says that another person revealed (§10.2), as this person's own *Reveal* is said. */

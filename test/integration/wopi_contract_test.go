@@ -117,7 +117,7 @@ func TestADocumentServerEditsAFileThroughTheWopiHost(t *testing.T) {
 			Objects: mediaRepo(), Containers: containerRepo(), Reader: writesOnly{writer: authorA},
 			UnitOfWork: uow, Clock: clock.Fixed(now),
 		},
-		Wopi: postgres.WopiRepository{}, Store: store, Guard: storage.NewUploadGuard(), Tokens: tokens,
+		Placements: mediaRepo(), Wopi: postgres.WopiRepository{}, Store: store, Guard: storage.NewUploadGuard(), Tokens: tokens,
 		UnitOfWork: uow, Clock: clock.Fixed(now), IDs: generator{t}, SizeLimit: 1 << 20,
 		Files: "https://hub.example/api/v1/wopi/files/", Server: documentserver.Server{Client: stubClient{office.Client()}},
 	}
@@ -127,7 +127,7 @@ func TestADocumentServerEditsAFileThroughTheWopiHost(t *testing.T) {
 	defer server.Close()
 
 	writer := mediaActor(tenantA, authorA)
-	session, err := host.StartEditing(ctx, writer, object.ID)
+	session, err := host.StartEditing(ctx, writer, object.ID, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +329,7 @@ func TestAPagesOfficeFileIsEditedByThePagesWriters(t *testing.T) {
 			Objects: mediaRepo(), Containers: containerRepo(), Reader: gate, Pages: pages,
 			UnitOfWork: uow, Clock: clock.Fixed(now),
 		},
-		Wopi: postgres.WopiRepository{}, Store: store, Guard: storage.NewUploadGuard(), Tokens: tokens,
+		Placements: mediaRepo(), Wopi: postgres.WopiRepository{}, Store: store, Guard: storage.NewUploadGuard(), Tokens: tokens,
 		UnitOfWork: uow, Clock: clock.Fixed(now), IDs: generator{t}, SizeLimit: 1 << 20,
 		Files: "https://hub.example/api/v1/wopi/files/", Pages: pages, Server: documentserver.Server{Client: stubClient{office.Client()}},
 	}
@@ -339,7 +339,7 @@ func TestAPagesOfficeFileIsEditedByThePagesWriters(t *testing.T) {
 		return actor
 	}
 
-	session, err := host.StartEditing(ctx, as(tenantA, authorA), object.ID)
+	session, err := host.StartEditing(ctx, as(tenantA, authorA), object.ID, "")
 	if err != nil {
 		t.Fatalf("the page's writer was refused: %v", err)
 	}
@@ -349,7 +349,7 @@ func TestAPagesOfficeFileIsEditedByThePagesWriters(t *testing.T) {
 	}
 
 	reader := freshID(t)
-	if _, err := host.StartEditing(ctx, as(tenantA, reader), object.ID); !errors.Is(err, shared.ErrForbidden) {
+	if _, err := host.StartEditing(ctx, as(tenantA, reader), object.ID, ""); !errors.Is(err, shared.ErrForbidden) {
 		t.Fatalf("a reader of the space got %v, want forbidden", err)
 	}
 	readerToken := tokens.Issue(wopi.Grant{TenantID: tenantA, AccountID: reader, MediaID: object.ID, Write: true, ExpiresAt: now.Add(time.Hour)})
@@ -358,7 +358,7 @@ func TestAPagesOfficeFileIsEditedByThePagesWriters(t *testing.T) {
 	}
 
 	// The workspace next door: the same person's rights there reach neither the page nor the file.
-	if _, err := host.StartEditing(ctx, as(tenantB, authorA), object.ID); !errors.Is(err, shared.ErrNotFound) {
+	if _, err := host.StartEditing(ctx, as(tenantB, authorA), object.ID, ""); !errors.Is(err, shared.ErrNotFound) {
 		t.Fatalf("another workspace got %v, want not found", err)
 	}
 	if writes, err := pages.WritesAny(ctx, as(tenantB, authorA), []shared.ID{page}); err != nil || writes {

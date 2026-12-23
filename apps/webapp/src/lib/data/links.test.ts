@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import type { EntryLink, EntryLinks, LinkType, ReferenceTarget } from '@hubtask/sync-engine';
 
 import {
-  dependenciesAmong, drawableTypes, groupLinks, inChunks, inserted, MAX_LABEL_LENGTH, referenceState, referenceText, referencesIn, sideName, targetLabel,
+  dependenciesAmong, drawableTypes, groupLinks, inChunks, inserted, MAX_LABEL_LENGTH, referenceState, referenceText, referencesIn, sideName, targetLabel, unavailableWords,
 } from './links.ts';
 
 const t = (code: string) => `<${code}>`;
@@ -179,4 +179,14 @@ test('references past what one resolve takes are asked in chunks of a hundred, i
   assert.deepEqual(chunks.map((chunk) => chunk.length), [100, 100, 12]);
   assert.deepEqual(chunks.flat(), refs);
   assert.deepEqual(inChunks([]), []);
+});
+
+// A reference the server says is in the trash reads "In the trash" in a chip, the links list
+// and a page, with no title; any other refusal reads "not available to you" (UC-PLN-01 check 4).
+test('a reference in the trash says so, and only where the server said it', () => {
+  const at = (target: Partial<ReferenceTarget>) => ({ kind: 'ENTRY', id: 'x', anchor: null, available: false, ...target }) as ReferenceTarget;
+  assert.deepEqual(unavailableWords(at({ unavailable_reason: 'TRASHED' }), 'app.links.unavailable', t), { words: '<app.links.trashed>', trashed: true });
+  assert.deepEqual(unavailableWords(at({}), 'app.pages.reference_unavailable', t), { words: '<app.pages.reference_unavailable>', trashed: false });
+  assert.deepEqual(unavailableWords(undefined, 'app.links.unavailable', t), { words: '<app.links.unavailable>', trashed: false });
+  assert.equal(targetLabel(at({ unavailable_reason: 'TRASHED' })), undefined, 'no title is made up for a trashed target');
 });

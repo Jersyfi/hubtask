@@ -39,10 +39,15 @@ func (s IdempotencyStore) Reserve(
 		return repository.Record{}, false, err
 	}
 
+	account, err := optionalUUID(key.Account)
+	if err != nil {
+		return repository.Record{}, false, err
+	}
 	claimed, err := queries.ReserveIdempotencyKey(ctx, sqlc.ReserveIdempotencyKeyParams{
 		Key:         key.Key,
 		Endpoint:    key.Endpoint,
 		RequestHash: requestHash,
+		AccountID:   account,
 	})
 	if err != nil {
 		return repository.Record{}, false, shared.ErrUnavailable.
@@ -69,7 +74,11 @@ func (s IdempotencyStore) Reserve(
 			WithCause(fmt.Errorf("reading the idempotency record: %w", err))
 	}
 
-	record := repository.Record{RequestHash: row.RequestHash, Body: row.ResponseBody}
+	reservedBy, err := optionalID(row.AccountID)
+	if err != nil {
+		return repository.Record{}, false, err
+	}
+	record := repository.Record{RequestHash: row.RequestHash, Body: row.ResponseBody, Account: reservedBy}
 	if row.ResponseCode != nil {
 		record.Status = int(*row.ResponseCode)
 	}

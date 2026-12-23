@@ -34,6 +34,11 @@ func (r *recovererFake) CancelDeletionBySlug(_ context.Context, slug string) (do
 	return r.status, r.err
 }
 
+func (r *recovererFake) GrantOwner(_ context.Context, slug, email string) error {
+	r.asked = append(r.asked, "grant-owner "+slug+" "+email)
+	return r.err
+}
+
 // The rest of UC-INS-03's way back: the command names the workspace by its short name, says where
 // it stands afterwards and what to run next, passes a refusal on in its own sentence, and tells
 // wrong use apart by its exit code.
@@ -88,6 +93,23 @@ func TestTheWorkspaceCommand(t *testing.T) {
 			fake: &recovererFake{err: errors.New("boom")}, exit: 1, asked: "resume demo",
 			err: []string{"could not be changed"},
 		},
+		{
+			name: "owner granted", args: []string{"grant-owner", "--workspace", "demo", "--email", "ann@example.com"},
+			fake: &recovererFake{}, exit: 0, asked: "grant-owner demo ann@example.com",
+			out: []string{"The member is now an owner of the workspace demo."},
+		},
+		{
+			name: "an owner remains", args: []string{"grant-owner", "--workspace", "demo", "--email", "ann@example.com"},
+			fake: &recovererFake{err: shared.ErrConflict.WithDetail("admin.workspace_has_owner")},
+			exit: 1, asked: "grant-owner demo ann@example.com", err: []string{"still has an owner", "Nothing was changed."},
+		},
+		{
+			name: "an account that cannot be the owner", args: []string{"grant-owner", "--workspace", "demo", "--email", "ann@example.com"},
+			fake: &recovererFake{err: shared.ErrValidation.WithDetail("admin.owner_cannot_act")},
+			exit: 1, asked: "grant-owner demo ann@example.com", err: []string{"Only an active member of the workspace can become its owner"},
+		},
+		{name: "grant-owner without an address", args: []string{"grant-owner", "--workspace", "demo"}, exit: 2, err: []string{"grant-owner --workspace <short name> --email <address>"}},
+		{name: "an address for resume", args: []string{"resume", "--workspace", "demo", "--email", "ann@example.com"}, exit: 2, err: []string{"Usage:"}},
 		{name: "no subcommand", args: nil, exit: 2, err: []string{"Usage: hubtask workspace resume"}},
 		{name: "unknown subcommand", args: []string{"suspend", "--workspace", "demo"}, exit: 2, err: []string{"Usage:"}},
 		{name: "no workspace", args: []string{"resume"}, exit: 2, err: []string{"Usage:"}},
@@ -145,5 +167,17 @@ func TestTheMachineRecovererIsWiredWhole(t *testing.T) {
 		cancel.Tenants == nil || cancel.Journal == nil || cancel.Audit == nil || cancel.UnitOfWork == nil ||
 		cancel.Clock == nil || cancel.IDs == nil || cancel.Automations == nil {
 		t.Errorf("a field is not wired: %+v", r)
+	}
+}
+
+// The owner's grant from the machine is wired whole: without its trail, journal or owners' lock it
+// could not decide or record the act.
+func TestTheMachineOwnerGrantIsWiredWhole(t *testing.T) {
+	d := machineWorkspaceDoors(postgres.NewUnitOfWork(nil), secret.New("0123456789abcdef0123456789abcdef"), envport.TenancyMulti)
+	o := d.Owner
+	if o.Workspaces.Tenants == nil || o.Accounts == nil || o.Owners == nil || o.Grants == nil ||
+		o.Audit == nil || o.Journal == nil || o.Platform == nil || o.UnitOfWork == nil ||
+		o.Clock == nil || o.IDs == nil {
+		t.Errorf("a field is not wired: %+v", o)
 	}
 }

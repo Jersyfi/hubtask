@@ -8,8 +8,9 @@ import { test } from 'node:test';
 import {
   BOARD_COLOURS,
   BoardVersions,
+  renameOnceMore,
   SWATCH_COLOURS,
-  backlinkHref, chipLabel, linkAddress, placeCarried, placeTemplateFiles, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
+  backlinkHref, chipLabel, linkAddress, placeCarried, boardFileName, boardInWords, chipEntries, clockOf, lengthOf, commentParts, entryOfNote, liveBoardPath, mentionOf, notesInFrame, peerColour, pictureColours, pinOf, readNative,
   mentionWord, mentionsBack, namesMe, openToYou, peopleNamed, rewritable, sceneChange, threadsOf, voterKey,
 } from './whiteboards.ts';
 
@@ -230,31 +231,14 @@ test('a board is said in reading order, frame by frame, and then what lies in no
   ]);
 });
 
-test('pictures and files carried onto a board - pasted from another or imported - are placed on it, once each (UC-CNV-08)', async () => {
+test('pictures and files carried onto a board - pasted, imported or a template\'s - are placed on it once each, and the objects name what the board holds: an office file its own copy (UC-CNV-08 check 2)', async () => {
   const placed: string[] = [];
-  const failed = await placeCarried(
-    [
-      { id: 'i1', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'm1' },
-      { id: 'f1', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'm2' },
-      { id: 'i2', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'm1' },
-      { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 10, height: 10, text: 'm3' },
-    ],
-    async (id) => {
-      placed.push(id);
-      if (id === 'm2') throw new Error('not found');
-    },
-  );
-  assert.deepEqual(placed, ['m1', 'm2']);
-  assert.deepEqual(failed, ['m2']);
-});
-
-test('a workspace template\'s files are placed before its objects are put, and the objects name what the board holds: an office file its own copy (specification §7.1)', async () => {
-  const placed: string[] = [];
-  const { elements, failed } = await placeTemplateFiles(
+  const { elements, failed } = await placeCarried(
     [
       { id: 'i1', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'logo' },
       { id: 'f1', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'plan' },
       { id: 'f2', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'plan' },
+      { id: 'i2', kind: 'IMAGE', x: 0, y: 0, width: 10, height: 10, media_id: 'logo' },
       { id: 'f3', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'gone' },
       { id: 's1', kind: 'STICKY', x: 0, y: 0, width: 10, height: 10, text: 'plan' },
     ],
@@ -265,8 +249,17 @@ test('a workspace template\'s files are placed before its objects are put, and t
     },
   );
   assert.deepEqual(placed, ['logo', 'plan', 'gone']);
-  assert.deepEqual(elements.map((e) => e.media_id), ['logo', 'own-plan', 'own-plan', 'gone', undefined]);
+  assert.deepEqual(elements.map((e) => e.media_id), ['logo', 'own-plan', 'own-plan', 'logo', 'gone', undefined]);
   assert.deepEqual(failed, ['gone']);
+});
+
+test('carried objects whose placing answered no copy keep the upload they drew', async () => {
+  const { elements, failed } = await placeCarried(
+    [{ id: 'f1', kind: 'FILE', x: 0, y: 0, width: 10, height: 10, media_id: 'plan' }],
+    async () => ({}),
+  );
+  assert.deepEqual(elements.map((e) => e.media_id), ['plan']);
+  assert.deepEqual(failed, []);
 });
 
 test('a web link is kept as an address the server takes: a space in it encoded, anything but http(s) or too long refused; a host alone taken as https', () => {
@@ -348,4 +341,25 @@ test('a write of the board names the newest version known: the one read, or a la
   versions.saw({ id: 'b1', version: 2 });
   assert.equal(versions.of(read), 4, 'an older answer does not take the version back');
   assert.equal(versions.of({ id: 'b1', version: 6 }), 6, 'a newer read wins');
+});
+
+test('a rename refused as changed meanwhile reads the board again and sends once more where its title is still the one read', async () => {
+  const conflict = Object.assign(new Error('version_conflict'), { isVersionConflict: true });
+  const sent: number[] = [];
+  const send = async (version: number) => {
+    sent.push(version);
+    if (sent.length === 1) throw conflict;
+    return { version: version + 1 };
+  };
+  assert.deepEqual(await renameOnceMore('Retro', 4, send, async () => ({ title: 'Retro', version: 9 })), { version: 10 });
+  assert.deepEqual(sent, [4, 9], 'not sent once more with the fresh version');
+
+  sent.length = 0;
+  await assert.rejects(renameOnceMore('Retro', 4, send, async () => ({ title: 'Retro 2027', version: 9 })), conflict, 'a title another changed meanwhile is overwritten');
+  assert.deepEqual(sent, [4]);
+
+  const refusedTwice = async (version: number) => { sent.push(version); throw conflict; };
+  sent.length = 0;
+  await assert.rejects(renameOnceMore('Retro', 4, refusedTwice, async () => ({ title: 'Retro', version: 9 })), conflict);
+  assert.deepEqual(sent, [4, 9], 'sent more than once more');
 });

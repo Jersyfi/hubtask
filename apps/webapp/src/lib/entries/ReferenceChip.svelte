@@ -4,12 +4,13 @@
   // A reference as the reader sees it (UC-PLN-01 checks 4 and 7): a mention is the entry's key and
   // title, a card adds its state and due date. **What the reader may not see is "not available to
   // you" and nothing else** - the resolver answered no title for it, and none is invented here.
+  // What the server says is in the trash reads *In the trash*, still without a title.
   // In a list every strength is one row: what a card adds is the list's to draw.
 
   import { Icon } from '@hubtask/design-system/components';
   import type { ReferenceStrength, ReferenceTarget } from '@hubtask/sync-engine';
 
-  import { targetLabel } from '../data/links.ts';
+  import { targetLabel, unavailableWords } from '../data/links.ts';
   import { formatDue } from '../i18n/datetime.ts';
   import { actor } from '../data/account.svelte.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
@@ -24,6 +25,7 @@
   const { target, strength = 'MENTION', row = false }: Props = $props();
 
   const label = $derived(targetLabel(target));
+  const unavailable = $derived(unavailableWords(target, 'app.links.unavailable', t));
   const href = $derived(
     !target?.available
       ? undefined
@@ -42,9 +44,9 @@
 </script>
 
 {#if label === undefined}
-  <span class="reference" data-unavailable data-strength={strength}>
-    <Icon name="lock" size="sm" />
-    <span>{t('app.links.unavailable')}</span>
+  <span class="reference" data-unavailable data-trashed={unavailable.trashed ? '' : undefined} data-strength={strength}>
+    <Icon name={unavailable.trashed ? 'trash' : 'lock'} size="sm" />
+    <span>{unavailable.words}</span>
   </span>
 {:else if row}
   {@const title = target?.title ?? ''}

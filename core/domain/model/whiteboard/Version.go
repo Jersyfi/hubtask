@@ -20,19 +20,21 @@ const SessionGap = 10 * time.Minute
 const MaxVersionName = 120
 
 // Version is one state of a board its history keeps: the title and the scene as they stood, who
-// saved them last, and the name a person gave it, if any.
+// saved them last, the name a person gave it, if any, and, for the version kept right before a
+// restore, the version brought back (zero for every other).
 type Version struct {
-	BoardID   shared.ID
-	Seq       int
-	Title     string
-	Scene     Scene
-	AuthorID  shared.ID
-	Name      string
-	CreatedAt time.Time
+	BoardID         shared.ID
+	Seq             int
+	Title           string
+	Scene           Scene
+	AuthorID        shared.ID
+	Name            string
+	BeforeRestoreOf int
+	CreatedAt       time.Time
 }
 
 // Snapshot answers the version a save leaves behind: a new one when there is none yet, when the
-// last one is named, or when the board rested longer than SessionGap; otherwise the last one carries
+// last one is named or kept before a restore, or when the board rested longer than SessionGap; otherwise the last one carries
 // the new state (fold true). Unlike a page, a board is drawn by several people at once, each device
 // saving the whole scene, so a session is the board's, not one writer's: the version names whoever
 // saved last.
@@ -41,7 +43,7 @@ func Snapshot(last *Version, board Board, author shared.ID, now time.Time) (vers
 	if last == nil {
 		return next, false
 	}
-	if last.Name == "" && now.Sub(last.CreatedAt) < SessionGap {
+	if last.Name == "" && last.BeforeRestoreOf == 0 && now.Sub(last.CreatedAt) < SessionGap {
 		folded := *last
 		folded.Title, folded.Scene, folded.AuthorID, folded.CreatedAt = board.Title, board.Scene, author, now
 		return folded, true

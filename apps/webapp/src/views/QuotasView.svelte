@@ -103,6 +103,9 @@
   const shown = $derived(order.rows.filter((standing) => matchesSearch(search, [nameOf(standing.quota), standing.quota])));
 
 
+  /** The installation's lock in words; single mode names no installation (UC-INS-09 check 5). */
+  const installationLocked = () => t(manifest.isSingleTenant ? 'app.quotas.locked_single' : 'app.quotas.locked_installation');
+
   /**
    * Who set a limit, in words, for a server that answers no source (UC-INS-10 check 1): a lock says who locked it unless the operator's
    * exception decides anyway; otherwise the level that set the value in force. A server that
@@ -111,14 +114,14 @@
   function setBy(standing: Standing): string {
     if (standing.source === undefined) {
       if (standing.configured) return t('app.quotas.workspace');
-      return standing.locked ? t('app.quotas.locked_installation') : t('app.quotas.installation');
+      return standing.locked ? installationLocked() : t('app.quotas.installation');
     }
     // A single installation names no operator (deployments.md D1): its exception is the workspace's.
     if (standing.source === 'EXCEPTION') {
       return manifest.isSingleTenant ? t('app.quotas.workspace') : t('app.quotas.exception');
     }
     if (standing.source === 'WORKSPACE') return t('app.quotas.workspace');
-    if (standing.lock === 'INSTANCE') return t('app.quotas.locked_installation');
+    if (standing.lock === 'INSTANCE') return installationLocked();
     if (standing.lock === 'PLAN') return t('app.quotas.locked_plan');
     if (standing.source === 'PLAN') return t('app.quotas.plan');
     return standing.source === 'INSTANCE' ? t('app.quotas.installation') : t('app.quotas.default');

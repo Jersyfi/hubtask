@@ -58,3 +58,38 @@ func TestEveryWriteOfABoardReachesTheChangeLog(t *testing.T) {
 		t.Errorf("the trash was recorded as %+v", log.changes[2])
 	}
 }
+
+// A board's move names its place's field, so that the change log stamps the clock an offline move
+// is merged against (offline-sync.md §4.2); a drawing names none.
+func TestABoardsMoveStampsItsPlaceAndADrawingDoesNot(t *testing.T) {
+	s, _ := placed(t)
+	log := &changeLog{}
+	s.Changes, s.HLC = log, &hlcs{}
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(anna), CreateWhiteboardCommand{HubID: hub, Title: "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (MoveWhiteboard{Studio: s}).Execute(ctx, actor(anna), MoveWhiteboardCommand{WhiteboardID: board.ID, ParentPageID: team}); err != nil {
+		t.Fatal(err)
+	}
+	moved := log.changes[len(log.changes)-1]
+	if moved.EntityID != board.ID || moved.Field != "parent_page_id" || moved.Op != changelog.Upsert ||
+		moved.Payload["parent_page_id"] != team.String() || moved.Payload["title"] != "Retro" {
+		t.Errorf("the move was recorded as %+v", moved)
+	}
+	before := len(log.changes)
+	if _, err := (UpdateWhiteboard{Studio: s}).Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{
+		"whiteboard_id": board.ID.String(), "elements": sent(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(log.changes) == before {
+		t.Fatal("the drawing recorded no change")
+	}
+	for i, change := range log.changes {
+		if i != before-1 && change.Field != "" {
+			t.Errorf("a creation or a drawing names the field %q", change.Field)
+		}
+	}
+}

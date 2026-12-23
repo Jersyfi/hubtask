@@ -367,3 +367,66 @@ func TestAHeldObjectJoinsButIsSettledOnlyByAScan(t *testing.T) {
 		t.Errorf("a held picture was shown: %v", err)
 	}
 }
+
+// UC-SVC-05 check 9: a person's picture and a desk's logo are held to the four picture
+// types a workspace's picture is, so a video or a sound is no picture either.
+func TestAPersonsPictureAndADesksLogoAreOnlyTheFourPictureTypes(t *testing.T) {
+	judges := map[media.Usage]struct {
+		judge func(media.Object) error
+		code  string
+	}{
+		media.UsageAvatar:   {media.Object.Portrayable, "media.avatar_not_an_image"},
+		media.UsageDeskLogo: {media.Object.Emblem, "media.logo_not_an_image"},
+	}
+	for usage, rule := range judges {
+		for contentType, want := range map[string]string{"video/mp4": rule.code, "audio/mpeg": rule.code, "image/webp": ""} {
+			object := media.Object{Usage: usage, Status: media.StatusReady, ContentType: contentType}
+			if got := detailOf(rule.judge(object)); got != want {
+				t.Errorf("a %s of type %s answered %q, want %q", usage, contentType, got, want)
+			}
+		}
+	}
+}
+
+// UC-INS-22 check 2: a picture is at most 10,000 pixels a side and 50 million in all.
+func TestAPictureIsBoundedInPixels(t *testing.T) {
+	for _, tc := range []struct {
+		width, height int
+		want          string
+	}{
+		{10_000, 5_000, ""},
+		{7_000, 7_000, ""},
+		{10_001, 10, "media.picture_too_large"},
+		{10, 10_001, "media.picture_too_large"},
+		{8_000, 7_000, "media.picture_too_large"},
+		{100_000, 100_000, "media.picture_too_large"},
+	} {
+		err := media.PictureFits(tc.width, tc.height)
+		if got := detailOf(err); got != tc.want {
+			t.Errorf("%d x %d answered %q, want %q", tc.width, tc.height, got, tc.want)
+		}
+		if problem := shared.AsError(err); tc.want != "" && problem != nil {
+			if params := problem.Params; params["max_side"] != "10000" || params["max_pixels"] != "50000000" {
+				t.Errorf("the refusal names %v", params)
+			}
+		}
+	}
+}
+
+// A cover is drawn on the entry's card: one of the four picture types, never an office file or a
+// sound, which an edit would rewrite or nobody could draw.
+func TestACoverIsOneOfTheFourPictureTypes(t *testing.T) {
+	for contentType, want := range map[string]string{
+		"image/png": "", "image/webp": "", "audio/mpeg": "media.cover_not_an_image",
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document": "media.cover_not_an_image",
+	} {
+		object := media.Object{Usage: media.UsageCover, Status: media.StatusReady, ContentType: contentType}
+		if got := detailOf(object.Cover()); got != want {
+			t.Errorf("a cover of type %s answered %q, want %q", contentType, got, want)
+		}
+	}
+	staged := media.Object{Usage: media.UsageAttachment, Status: media.StatusReady, ContentType: "image/png"}
+	if got := detailOf(staged.Cover()); got != "media.usage_mismatch" {
+		t.Errorf("an attachment as a cover answered %q", got)
+	}
+}

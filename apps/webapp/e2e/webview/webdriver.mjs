@@ -89,11 +89,14 @@ export class Session {
     return until(`${selector}${name === null ? '' : ` named "${name}"`}`, () => this.find(selector, name, { exact }), ms);
   }
 
-  /** Finds and clicks it, again while it is still moving into place (a sheet sliding in). */
+  /**
+   * Finds and clicks it, again while it is still moving into place (a sheet sliding in), and only
+   * once it is available: an unavailable control is drawn and answers a press with nothing.
+   */
   click(selector, name = null, { exact = true, ms = 30_000 } = {}) {
     return until(`to click ${selector}${name === null ? '' : ` named "${name}"`}`, async () => {
       const element = await this.find(selector, name, { exact });
-      if (element === null) return false;
+      if (element === null || !(await element.available())) return false;
       await element.click();
       return true;
     }, ms);
@@ -164,6 +167,11 @@ export class Element {
     return this.session.script('arguments[0].focus(); arguments[0].select();', { [ELEMENT]: this.id });
   }
 
+  /** Whether a press reaches it (`pressable`), asked in the page. */
+  available() {
+    return this.session.script(`return (${pressable})(arguments[0]);`, { [ELEMENT]: this.id });
+  }
+
   /** Whether the field takes typing: not read-only, not disabled. */
   editable() {
     return this.session.script('return !arguments[0].readOnly && !arguments[0].disabled;', { [ELEMENT]: this.id });
@@ -176,6 +184,14 @@ export class Element {
   checked() {
     return this.session.script('return arguments[0].checked === true || arguments[0].getAttribute("aria-checked") === "true";', { [ELEMENT]: this.id });
   }
+}
+
+/**
+ * Whether a press reaches a control: neither disabled, marked unavailable nor busy. Sent to the
+ * page as its source, so it reads only the element it is given.
+ */
+export function pressable(element) {
+  return !element.disabled && element.getAttribute('aria-disabled') !== 'true' && element.getAttribute('aria-busy') !== 'true';
 }
 
 export const ENTER = '';

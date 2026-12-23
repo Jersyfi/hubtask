@@ -99,21 +99,29 @@ func adminTenantReapplyErasures(ctx context.Context, cli *CLI, args []string) er
 	if err != nil {
 		return err
 	}
-	for start := 0; start < len(records); start += reapplyBatch {
+	batches := (len(records) + reapplyBatch - 1) / reapplyBatch
+	err = cli.proveEach(ctx, client, "reapply-erasures", batches, func(n int, stepUp string) error {
+		start := n * reapplyBatch
 		batch := records[start:min(start+reapplyBatch, len(records))]
 		var answered openapi.ErasureReapplyResult
-		err := cli.proveAgain(ctx, client, func(stepUp string) error {
-			return client.PostWithHeader(ctx, adminTenantsPath+"/"+tenantID.String()+":reapply-erasures",
-				openapi.ErasureReapplyRequest{RecoveryPoint: point, Erasures: batch}, stepUpProof(stepUp), &answered)
-		})
-		if err != nil {
+		if err := client.PostWithHeader(ctx, adminTenantsPath+"/"+tenantID.String()+":reapply-erasures",
+			openapi.ErasureReapplyRequest{RecoveryPoint: point, Erasures: batch}, stepUpProof(stepUp), &answered); err != nil {
 			return err
 		}
 		all.Erasures = append(all.Erasures, answered.Erasures...)
-	}
+		return nil
+	})
 	for _, item := range skipped {
 		printf(cli.Err, "case %s: %s - not sent; name its subject from the incident record and send it with --from\n",
 			item.id, item.outcome)
+	}
+	if err != nil {
+		// What the batches before the failed one wrote, and the cases set aside, so the operator
+		// sees both.
+		if len(all.Erasures) > 0 || len(skipped) > 0 {
+			_ = cli.Emit(all, reappliedTable(all, skipped))
+		}
+		return err
 	}
 	return cli.Emit(all, reappliedTable(all, skipped))
 }

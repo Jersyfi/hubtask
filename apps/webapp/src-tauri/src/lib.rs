@@ -70,6 +70,19 @@ fn copy_delete(
     answered(copies.delete(&name, &collection, &id))
 }
 
+/// Deletes the record only where it still holds `value`, the text the page compared: one statement,
+/// because a second launch is a second process over the same copy. Answers whether it deleted.
+#[tauri::command(async)]
+fn copy_delete_if(
+    copies: State<'_, Copies>,
+    name: String,
+    collection: String,
+    id: String,
+    value: String,
+) -> Result<bool, String> {
+    answered(copies.delete_if(&name, &collection, &id, &value))
+}
+
 #[tauri::command(async)]
 fn copy_all(
     copies: State<'_, Copies>,
@@ -339,6 +352,7 @@ pub fn run() {
             copy_get,
             copy_put,
             copy_delete,
+            copy_delete_if,
             copy_all,
             copy_collections,
             copy_clear,

@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -60,8 +61,15 @@ func (cli *CLI) proveAgain(ctx context.Context, client *Client, act func(stepUp 
 	// A proof minted elsewhere travels on the first attempt rather than after a refusal. It is
 	// single-use and lives minutes, and spending a round trip to discover it was wanted would
 	// waste a good part of that.
-	if carried := strings.TrimSpace(cli.Env(envStepUp)); carried != "" {
-		return act(carried)
+	switch carried := strings.Fields(cli.Env(envStepUp)); len(carried) {
+	case 0:
+	case 1:
+		return act(carried[0])
+	default:
+		// Several are for a batched command; spending the first here would leave the operator
+		// to guess which one went (C-54).
+		return errorString(fmt.Sprintf("%s holds %d step-up proofs; this command spends one. "+
+			"Pass it alone.", envStepUp, len(carried)))
 	}
 
 	err := act("")
@@ -75,6 +83,36 @@ func (cli *CLI) proveAgain(ctx context.Context, client *Client, act func(stepUp 
 		return err
 	}
 	return act(token)
+}
+
+// proveEach runs a batched act with one proof per batch: the server spends a proof on the one
+// request it is presented to. Proofs minted elsewhere travel in HUBTASK_STEP_UP, separated by
+// spaces, one per batch in order. Too few is refused before anything is sent, because a run cut
+// short after a batch leaves the rest unsent. Without any, each batch asks for its own. A batch
+// that fails ends the run; the error names it and how many went through before it.
+func (cli *CLI) proveEach(
+	ctx context.Context, client *Client, command string, batches int,
+	act func(batch int, stepUp string) error,
+) error {
+	carried := strings.Fields(cli.Env(envStepUp))
+	if len(carried) > 0 && len(carried) < batches {
+		return errorString(fmt.Sprintf("%s sends %d batches and each spends one step-up proof; %s "+
+			"holds %d. Mint %d with `hubctl step-up`, each lives minutes, and pass them in %s "+
+			"separated by spaces.", command, batches, envStepUp, len(carried), batches, envStepUp))
+	}
+	for batch := range batches {
+		var err error
+		if len(carried) > 0 {
+			err = act(batch, carried[batch])
+		} else {
+			err = cli.proveAgain(ctx, client, func(stepUp string) error { return act(batch, stepUp) })
+		}
+		if err != nil {
+			return fmt.Errorf("%s: batch %d of %d failed, %d went through before it: %w",
+				command, batch+1, batches, batch, err)
+		}
+	}
+	return nil
 }
 
 // stepUpDemand reads the one refusal, and the methods it named. A 403 carrying any other code is

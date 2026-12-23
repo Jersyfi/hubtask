@@ -55,14 +55,19 @@ export interface Failure {
   canRetry: boolean;
   tooMany?: { found: number; room: number };
   asNotes?: boolean;
+  /** The server still works on the first attempt under this key: no refusal, an answer to wait for. */
+  isWorking?: boolean;
   problem?: Pick<RenderedProblem, 'message' | 'sentence' | 'code' | 'reference' | 'requestId'>;
 }
 
 /** Whether a refusal is of values past a table's bounds, which one note per row reads (`specification.md` §6.4.8). */
 export const isTableTooLarge = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_table_too_large';
 
-/** The refusals that pass besides the engine's own: a busy server and a reading cut short. */
-const PASSING = new Set(['whiteboards.convert_busy', 'whiteboards.convert_timeout']);
+/**
+ * The refusals that pass besides the engine's own: a busy server, a reading cut short, and a first
+ * attempt under the same key the server still works on, whose answer a repeat gets once it ends.
+ */
+const PASSING = new Set(['whiteboards.convert_busy', 'whiteboards.convert_timeout', 'idempotency.in_progress']);
 
 /**
  * Whether trying again can pass: the engine's own answer (`TransportError.isRetryable`: a 429, a
@@ -77,6 +82,9 @@ export function passes(error: unknown): boolean {
 
 /** Whether a refusal is of the caller's own upload the installation's scanner still holds. */
 const isHeld = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'whiteboards.convert_file_held';
+
+/** Whether the server still works on an earlier attempt under the same key. */
+const isWorking = (error: unknown) => (error as { detailCode?: string } | undefined)?.detailCode === 'idempotency.in_progress';
 
 /** The numbers of a file refused for making more objects than a board holds, read from its refusal. */
 export function tooManyOf(error: unknown): Failure['tooMany'] {
@@ -130,18 +138,25 @@ export function placedAt(elements: readonly Element[], at: Point, newId: () => s
 
 /**
  * An import put on the open board: the pictures it carried placed first, each counted once placed,
- * as the server counts a board's files at placing; then the objects put. A put refused afterwards
- * leaves the placements counted, since they stand on the server; `counted` holds them, so a put
- * tried again counts none twice, as the server holds a file placed twice once.
+ * as the server counts a board's files at placing; then the objects put as the board holds them,
+ * an office file named by the board's own copy. A put refused afterwards leaves the placements
+ * counted, since they stand on the server; `counted` holds them, so a put tried again counts none
+ * twice, as the server holds a file placed twice once.
  */
-export async function bringIn(elements: readonly Element[], counted: Set<string>, steps: { place: (mediaId: string) => Promise<unknown>; placed: () => void; put: () => boolean }): Promise<{ isPut: boolean; unplaced: string[] }> {
-  const unplaced = await placeCarried(elements, async (id) => {
-    await steps.place(id);
-    if (counted.has(id)) return;
-    counted.add(id);
-    steps.placed();
+export async function bringIn(
+  elements: readonly Element[],
+  counted: Set<string>,
+  steps: { place: (mediaId: string) => Promise<{ placed_media_id?: string } | void>; placed: () => void; put: (elements: Element[]) => boolean },
+): Promise<{ isPut: boolean; unplaced: string[] }> {
+  const { elements: held, failed } = await placeCarried(elements, async (id) => {
+    const placement = await steps.place(id);
+    if (!counted.has(id)) {
+      counted.add(id);
+      steps.placed();
+    }
+    return placement ?? {};
   });
-  return { isPut: steps.put(), unplaced };
+  return { isPut: steps.put(held), unplaced: failed };
 }
 
 /** A new board's name: the file's own title, else the file's name without its extension (a package's two). */
@@ -181,7 +196,7 @@ export interface FlowHost {
   /** A failure in the reader's words, and whether trying again can pass. */
   failure(error: unknown): Failure;
   /** The flow's own refusals before a byte leaves. */
-  words: { empty: string; tooLarge: (limit: number) => string; held: string };
+  words: { empty: string; tooLarge: (limit: number) => string; held: string; stillWorking: string };
   changed(): void;
 }
 
@@ -280,7 +295,9 @@ export class ImportFlow {
       const before = this.#before;
       this.#before = undefined;
       // A file the installation's scanner still holds cannot be read yet: said so, and tried again.
-      const refused = isHeld(error) ? { text: this.#host.words.held, canRetry: true } : this.#host.failure(error);
+      const refused = isHeld(error) ? { text: this.#host.words.held, canRetry: true }
+        : isWorking(error) ? { text: this.#host.words.stillWorking, canRetry: true, isWorking: true }
+          : this.#host.failure(error);
       // Bytes not accepted after the staging, even where the store refused its address: Try again
       // stages anew under a new key, which a lapsed address does not stop.
       const failure = this.#passed?.step === 'staged' ? { ...refused, canRetry: true } : refused;

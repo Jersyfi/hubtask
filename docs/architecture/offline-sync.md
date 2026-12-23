@@ -95,12 +95,18 @@ queued for the next account.
 completed, moved, sorted and trashed; labels, members and attachments added or removed (bytes
 uploaded online first, §4.2); comments added; reminders and an entry's series set, changed and
 removed; a template applied; hubs, collections, label definitions and columns created, renamed and
-deleted. What stays online although it is structure - a container's structure, policies, privacy
-and place, a column's place, a template's definition, views - is refused offline with
+deleted; and, where the server answers `features.offline_moves`, a page or a board moved in its hub
+and a hub or a collection ranked among its siblings. A change to an entry, and a move of a page, a
+board or a container, that the copy does not hold is refused offline, so the copy never predicts a
+partial record. What stays
+online although it is structure - a container's structure, policies and privacy, a collection's
+move to another hub, a column's place, a template's definition, views - is refused offline with
 `sync.needs_connection`. A file captured offline stays refused in the browser, whose copy is not
 encrypted; the installed apps keep its bytes in their encrypted copy (the engine's `holdsFiles`)
 and, when the connection returns, upload them, then add the attachment, before anything made after
-it; a refusal at upload - size, type, quota - shows on the change like any refused mutation.
+it; a refusal at upload - size, type, quota - shows on the change like any refused mutation. A
+file refused for the workspace's storage keeps its bytes with the refusal, so the person can free
+space and send it again, as a new change at the end of the queue, or dismiss it.
 
 ---
 
@@ -296,7 +302,27 @@ the pushing person, never a code path of its own. `ENTITY_UPSERT`, `ENTITY_PATCH
 `ENTITY_DELETE` are for the workspace's vocabulary (`entity` and `entity_key` name what, §4.4). A
 new kind is an additive enum value. Each mutation is answered `applied`, `merged` (with the
 resulting object), `rejected` (with a stable code, its `params` and the `field_errors` a problem
-document would carry) or `conflict` (with both values, §5).
+document would carry) or `conflict` (with both values, §5). An `applied` `SET_ADD` whose element
+the server put differently names it in `placed_element`: an office file the person may only read
+is attached as their own copy, and the device's set holds the copy in place of the file it sent.
+A repeated push answers the same `placed_element` from the operation log. A mutation still queued
+for the same entry and set that names the sent element is rewritten to the placed one when the
+answer arrives; so that it is, a push ends after an attachment's `SET_ADD` that such a mutation
+follows. Only an attachment can be placed differently: the other sets stay one push.
+
+`PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` move a place: a page or a board under
+another page, a hub or a collection among its siblings, named by `entity_id` and carrying the
+online move's body (`parent_id` and `after_id`; `parent_page_id` and `after_id`;
+`before_container_id`). Each is the online move (`MovePage`, `MoveWhiteboard`,
+`ReorderContainer`) called as the pushing person; the subject is first read as that person
+(`ReadPage`, `ReadWhiteboard`, `GetContainer`), and every state answered is that read. The latest
+move wins on the place's own clock — `parent_id`, `parent_page_id` or `order_key` — which only
+the online move stamps (§4.2); an older move is `merged` with the place as it stands. A refused
+move is `rejected` with the place as the person still reads it, or with none. A server answers
+these kinds where `Capabilities.features.offline_moves` is true; moving a collection to another
+hub has no kind and stays online. An older server in a rolling update refuses such a move as
+`sync.kind_unknown` and names no state; the client's engine then asks for a fresh snapshot itself,
+since no pull brings back a place the server never moved.
 
 * **The client assigns IDs** (UUIDv7): a repeated push is idempotent, and an item created offline has its final identity at once. An identifier already held — in this workspace or another, since every primary key is global — refuses the creation as `<area>.id_taken` (a `REJECTED` result, not a failure pushed again); it never reaches the row that holds it.
 * **An `op_id` per mutation** is kept server-side for the offline window (`HUBTASK_TOMBSTONE_WINDOW`, 90 days by default — the one period the change log, the operation log and the tombstones share, retention kind `SYNC_LOG`); a duplicate push takes effect exactly once. So does one that arrives at the same moment, as when two tabs send the queue they share: the second waits for the first and answers what it was told, or applies the operation itself where the first rolled back.
@@ -345,7 +371,7 @@ logged.
 | Sets | Labels, members, attachments | An **OR-set**: additions and removals carry their own tags, so a label added offline survives a concurrent removal of another. An attachment's bytes reach the server first, online (`RequestMediaUpload`, `ConfirmMediaUpload`); only then is the `SET_ADD` pushed. `watchers` is in the contract's enum but no use case writes one: a push naming it is `503 sync.set_unavailable`, not recorded, and kept by the client; any other unknown set is `sync.set_unknown` |
 | Maps | Custom field values (`custom_fields`) | **LWW per key**, via the HLC: one change log entry per key, carrying only that key, one key written per call. A cleared key travels as an explicit null; an absent key means "not touched" |
 | Ordering / position | Order in lists and boards | **Fractional indexing**: a lexicographic key between the neighbours, so devices insert without renumbering; collisions resolve through the device ID |
-| Hierarchy | `parent_id`, moving | LWW with server-side cycle detection; a cycle is rejected (`sync.cycle_detected`) and shown to the user |
+| Hierarchy | `parent_id`, moving | LWW with server-side cycle detection; a cycle is rejected (`sync.cycle_detected`) and shown to the user. A page's (`parent_id`), a board's (`parent_page_id`) and a hub's or collection's place (`order_key`) the same: the latest move wins on the place's own clock, which only a move stamps; an older one is answered `MERGED` with the place as it stands, a refused one `REJECTED` with the place as the person still reads it |
 | An entry's level and its parent in another place | `level`, `part_of_id` on an entry ([domain-model.md](./domain-model.md) §2, §3.4) | **Server-side, never merged.** `ITEM_CREATE` takes `level`, judged as `CreateWorkItem` judges it (a door that names none gets the default level), and refuses `part_of_id`; `ITEM_PATCH` refuses both (`sync.field_not_mergeable`). A change of an entry's level (`ChangeEntryLevel`) and a parent in another place set or cleared are written online only. Every entry record carries `level`, a system level's key included. `part_of_id` reaches only a device whose account may read the parent's collection, named beside it in the record; any other device gets `part_of: {available: false}` and no id, and a record that names the id without that collection loses it. The initial sync judges the same way (`StreamChanges.partOfNarrowed`) |
 | Appending lists | Comments, activities | Append-only, no conflicts |
 | Child entities with an identity | Reminders | **Whole** for creation and deletion (an `UPSERT` with the whole reminder, a payload-less `DELETE`), then **LWW per field**, one entry per field that moved. `channels` and `recipients` merge as scalars. `fire_at` (derived from the offset and the due date) and `state` are the server's and never merge; `state` reaches a device as its own entry when a reminder fires or is cancelled, for reconciling local notifications (§8) |
@@ -373,7 +399,8 @@ stamped in the transaction of the log entry naming the field — a server readin
 the device's for a push. A push's reading is compared per field: the later wins, a tie is broken by
 device identifier as `HLC.Compare` does, and a winning field is applied through the use case that
 owns it, as the pushing person, under the device's reading. A field with no row loses to any
-reading; rows are not backfilled.
+reading; rows are not backfilled. After a restore that replaces the workspace, which takes every
+row, a queued edit wins over the restored value ([backup-restore.md](./backup-restore.md) §8.3).
 
 The write side distinguishes an absent field from an empty one all the way down from the merge
 patch ([api-guidelines.md](./api-guidelines.md) §5).
@@ -465,8 +492,12 @@ server reads, the timer being the caller's. The device's moments are held to the
 ahead of it is now, a start more than a day before it is `timers.ran_too_long` - so a timer started
 and stopped without the server records the minutes it ran, not the minutes the push waited. The
 answer names the caller's account, under which the walk hands the timer out; a stop answers nothing,
-and the record it wrote and the timer's removal arrive with the stream. While a stop waits, the web
-app reads the timer as stopped.
+and the record it wrote and the timer's removal arrive with the stream. A stop that finds no timer
+running, or whose moment lies more than the skew bound (§4.1) before the running timer's start - a
+newer timer started on another device meanwhile - is answered `MERGED` and changes nothing: the
+newer timer runs on. Within the bound the stop may be the person's own of that timer on a device
+whose clock is behind, so `timers.not_started` stays `REJECTED` and is shown; the refusal names the
+start as `started_at`. While a stop waits, the web app reads the timer as stopped.
 
 The person's own time records are the second: `time_record` (user-experience.md §5.11). An upsert
 records time through `LogTime` - its key is the identifier the device minted, which the server's
@@ -524,6 +555,12 @@ A device may hold data whose access was revoked long ago.
 * The event stream also notifies the device.
 * **Devices.** A device identifier bound to another account is `sync.device_foreign`. A forgotten device is blocked, not erased: `sync.device_revoked` until it registers under a new identifier. A device silent longer than the `DEVICE` retention period (30 days by default) is removed by the retention sweep, which first revokes the session it last synchronised under, so it must sign in again and discards its cache.
 * Mutations on objects without current permission are rejected with `forbidden` and shown as rejected, never swallowed.
+* The device files every record by the container its envelope names (`container_id`, `null` for
+  what belongs to the whole workspace), so `ACCESS_REVOKED` removes a hub's pages, boards, board
+  comments, entry types and stored conflicts with it, and what belongs to the workspace stays. A
+  copy filed before this rule takes one fresh snapshot and drops the records it no longer delivers.
+  An answer to a push that arrives after the revocation brings nothing back; a refused change whose
+  subject is gone is listed as no longer available.
 * The local cache is personal data on an end device: encrypted at rest, deleted completely on sign-out, never holding another tenant's data (§9 rule 6).
 
 ---
@@ -532,7 +569,7 @@ A device may hold data whose access was revoked long ago.
 
 The classic bug: a device offline for eight weeks recreates an item deleted meanwhile.
 
-* Every deletion produces a **tombstone** in the change log with a `seq`.
+* Every deletion produces a **tombstone** in the change log with a `seq`, and removes the entity's earlier records in the same transaction: a device behind the cursor pulls only the tombstone, never the text the entity once held ([data-protection.md](./data-protection.md) §5). The cursor does not notice: a gap in a workspace's sequence is already another workspace's row.
 * The **minimum tombstone period** equals the maximum offline window (90 days by default) and is the lower bound for the hard delete in [data-retention.md](./data-retention.md) §4.
 * A cursor older than that period is answered `sync.cursor_too_old`; the client performs a **full resynchronisation** — a delta across a gap would be silently wrong.
 * Mutations on a purged object are rejected with `sync.gone`; the client discards them and may offer the local state for safekeeping.
@@ -653,8 +690,9 @@ for one.
   derives the server's vector from the snapshot and updates it just received and answers with the
   difference: its offline edits and its delete set, not its whole state (SY-F). An update appended
   by another writer meanwhile only lowers that vector, so a writer may send more, never less;
-  duplicates are harmless to the editors and compaction bounds the log. Two messages are the server's own: `100` a writer's snapshot (the place
-  it covers, then the state) and `101` the server asking for one, after 500 updates past the last.
+  duplicates are harmless to the editors and compaction bounds the log. Three messages are this framing's own: `100` a writer's snapshot (the place
+  it covers, then the state), `101` the server asking for one, after 500 updates past the last, and
+  `102` the server's end of a hand-out, to a reader and a writer alike, with the last place given.
   The place asked for is what the connection holds: every update up to it handed out on that
   connection or written by its writer, so another writer's update still on its way stays after the
   snapshot instead of being hidden by one that never held it. A snapshot for a place the
@@ -735,18 +773,59 @@ for one.
   document's, else the one last read. A board's awareness
   carries, beside the cursor and the selection, `account`, `name`, `writes`, `saves`, the view's
   centre (`view`), *Bring everyone to me* (`summon`), a *Reveal* (`reveal`), a version brought back
-  (`restore`), the frame presented (`presenting`) and the presenter's `trail`. The server relays
-  awareness as it arrives and judges none of it, so what a board reads from it - who saves, who
-  calls everyone, who revealed - is the clients' word.
+  (`restore`), the frame presented (`presenting`) and the presenter's `trail`. The server owns
+  each connection's client identifiers, at most 32 a connection, and stamps every state from its
+  owner: `account`, and `writes` only for an owner that may write, capped at the scene version it
+  saves. A state relayed by another connection is replaced by its owner's own last state, so what
+  a state says - who calls everyone, who revealed, who saves - is its owner's word. Only a live
+  owner's removal of its own identifier goes out; any other removal is dropped, here or for an
+  identifier owned on another process, since its clock would hide the owner's later states. A
+  connection that ends without its own removal is announced by nobody: every client drops its
+  state at its own awareness timeout (30 s). The server keeps each owned identifier's last state,
+  stamped: at most 32 states of at most 16 KiB a connection, about 512 KiB, beside the 16 MiB a
+  message may hold. An identifier whose connection ended stays its account's for ninety seconds,
+  the read deadline, so the same client's reconnect finds it free; another account's claim of it
+  is dropped and that client is not told. The owner table is per process: across processes the
+  stamp holds - a state carries the account of the connection that sent it as its own - but one
+  identifier is not unique, so two accounts claiming it on two processes replace each other's
+  presence.
   Offline, an open board keeps being drawn on and merges when the connection is back.
-* **Unsent words are kept on the device.** A writer's local changes of a page or a board that no
-  answered connection carried yet are merged into one update and kept in the account's own store
+* **Unsent words are kept on the device.** A writer's local changes of a page or a board that the
+  server is not known to hold are kept as they were recorded in the account's own store
   (collection `live_unsent`, one of the device's own collections: emptying a stale copy keeps it,
-  sign-out deletes it with the store). A document opened again applies them before it connects and
-  sends them in its answer to the server's vector; the status line says how many changes wait, and
-  leaving the page while any wait asks first (`packages/editor` `UpdateKeeper`,
-  `apps/webapp/src/lib/data/unsentdocs.ts`). A tab never opened again on that device leaves them
-  there until the next sign-in or sign-out.
+  sign-out deletes it with the store): those made while no answered connection carried them, and,
+  once a connection drops, those it carried; consecutive changes are merged into records of at
+  most 64 KiB. A change sent is not yet a change stored, so they
+  stay kept until a hand-out holds them: their words within its state vector, their deletions
+  within what it handed out, since a vector says nothing of deletions. The server sends no word
+  that it stored a live change, so what a connection carried is held in memory for as long as it
+  lasts, merged in runs of at most 64 KiB. A board's seed of its saved scene is no
+  writer's change: it is sent, never kept or counted, since the server holds that scene. A document opened again applies them
+  before it connects and sends them in its answer to the server's vector - whole where the
+  difference fits in 1 MiB, else the records that follow on what the server holds, in order, then
+  what else it lacks. Where what else it lacks passes the bound nothing is sent, since no part
+  would leave the server a document it can apply. A single change past the bound is refused
+  (`realtime.update_too_large`, or `1009` past the read limit) and not retried: the editor stays
+  `refused` until its *Try again* (`retry()`), and the page's status line and the board's title
+  island say so, with *Try again* once the person made it smaller. Every hand-out ends with the server's `102`, a reader's too. The status line says how many
+  changes wait, each change counted once across a reload and by a tab that takes the others'
+  over. A tab still open whose records another tab took in still counts them too, and where it
+  types on after that opening merged them with others its count can read high; the words are
+  whole. Leaving the page while any wait asks first (`packages/editor` `UpdateKeeper`,
+  `apps/webapp/src/lib/data/unsentdocs.ts`). Each tab keeps its records under its own merge client,
+  so two tabs of one person on one document never replace each other's. A tab opened takes every
+  other tab's records over: it keeps them under its own key, then forgets each key it took whole
+  that still holds what it read, comparing and deleting in one step of the store
+  (`Storage.deleteIf`; in the installed apps one statement of the shell), so a save of that key in
+  between is never deleted, whether another tab, another window or a second process of the
+  installed app made it. A tab still open whose
+  key was forgotten holds its records in memory, and they are under the taker's key too; it
+  writes its own key again at its next save. A tab answered sends what the other tabs keep and the server lacks, in parts under the
+  bound, and leaves a record past the bound to the tab that holds it. A record another record holds
+  whole is counted once, and any tab forgets a record once a hand-out holds it. A record kept by a
+  release before this, which names no tab, is taken over like any other. A record sent twice is
+  merged once. A document never opened again on that device leaves them there until the next
+  sign-in or sign-out.
 * **An entry's presence** (kind `entry`) is awareness alone: who has the entry open and who is
   writing a reply (UC-SVC-03 check 4). It is read with READ on the entry itself - a role reading
   only its own entries is judged on it - and never written: the service answers it read-only and

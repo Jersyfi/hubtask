@@ -14,13 +14,13 @@
 
 import { tick, untrack } from 'svelte';
 import { tokenLength } from '@hubtask/design-system/components';
-import { AWARENESS_TIMEOUT_MS, LiveDocument, type LiveSocket, type LiveStatus } from '@hubtask/editor';
+import { AWARENESS_TIMEOUT_MS, LiveDocument, type LiveRefusal, type LiveSocket, type LiveStatus } from '@hubtask/editor';
 import type {
   ReferenceTarget, WhiteboardBacklinkList, WhiteboardComment, WhiteboardRead, WhiteboardVersion,
 } from '@hubtask/sync-engine';
 import {
   CLIPBOARD_FORMAT, zoomAt, ends, FAILURES_BEFORE_SILENCE, LEAVE_SAVE_MS, SAVES_FIELD, TURNING, WRITES, WRITES_FIELD, alignBoxes, bounds, box, copy, distribute, elementId, FIT_MARGIN, fit, isKnownKind, nestedFrameZ,
-  isSaver, newerSaver, normalTurn, owesSave, seedLeft, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
+  isSaver, isSeed, newerSaver, normalTurn, owesSave, seedLeft, paste, tidyGrid, tidyTree, treeSides, turnOf, waitFor, template, withGroups,
   MAX_TEXT_RUNES, SIZED_KINDS, docOfText, grownHeight, layoutOf, plainOf, runeCount, storedText, textOfDoc, wholeSize,
   CONNECTOR_REACH, CONNECTOR_REACH_COARSE, placeOfEnds,
   MAX_COLS, MAX_ROWS, WIDTH_STEP, cellLayout, columnWidth, filled, gridOf, insertCol, insertRow, newTable, nextCell, tableInBox, rangeOf, removeCol, removeRow, stepCell, tableLayout, tableShape, valuesAs,
@@ -45,7 +45,7 @@ import { media } from '../../data/media.svelte.ts';
 import { unsentDocuments } from '../../data/unsentdocs.ts';
 import { liveKeeper } from '../../data/unsentkeeper.ts';
 import { manifest } from '../../data/capabilities.svelte.ts';
-import { BOARD_COLOURS, boardCommentsPath, chipEntries, chipLabel, entryOfNote, linkAddress, pinOf, placeCarried, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
+import { BOARD_COLOURS, boardCommentsPath, chipEntries, chipLabel, entryOfNote, linkAddress, pinOf, threadsOf, whiteboards } from '../../data/whiteboards.svelte.ts';
 import type { WhiteboardConversion } from '@hubtask/sync-engine';
 import { toast, type ToastHandle } from '../../frame/toasts.svelte.ts';
 import { hasMark, withMark } from './marks.ts';
@@ -54,7 +54,7 @@ import { firstPageOf, type FirstPage } from '../../files/firstPage.ts';
 import { viewer } from '../../files/viewer.svelte.ts';
 import { viewOf as fileViewOf } from '../../files/viewing.ts';
 import { formatFileSize } from '../../i18n/bytes.ts';
-import { formatDateTime } from '../../i18n/datetime.ts';
+import { formatDateTime, formatDateTimeAmong } from '../../i18n/datetime.ts';
 import { messages, t } from '../../i18n/i18n.svelte.ts';
 import { formatCount } from '../../i18n/number.ts';
 import { renderProblem, type RenderedProblem } from '../../problem.ts';
@@ -62,7 +62,9 @@ import { keyboardTool } from '../keys.ts';
 import { frameOrder, readingOrder } from '../list.ts';
 import { afterUse, opensOptions } from '../dock.ts';
 import { OPPOSITE_SIDE, childPlace, siblingPlace, treeSide } from '../growing.ts';
-import { keepThenReplace, versionWords } from '../restore.ts';
+import { restoredVersion } from '../peers.ts';
+import { isMarkUnknown, keepThenReplace, shownName, versionWords } from '../restore.ts';
+import type { RestoredVersion } from './presence.svelte.ts';
 import { backCode, besideCode, changedCode, isWordKind, offerState, putBackOf, unkeptCode, wordsLeft, type Offer, type OfferState } from '../editgone.ts';
 import { kindCode } from '../bars.ts';
 import { AskedReferences, UnresolvedCards, CARD_SIZES, cardKind, cardPath, cardReferences, dependencyRowState, entryPath, joinedEntries, visibleFirst, type CardTarget } from '../cards.ts';
@@ -73,7 +75,7 @@ import type { Start } from '../starts.ts';
 import { scaledPoints, sizedByKey } from '../tools/select.ts';
 import { withEnd } from '../tools/ends.ts';
 import type { Gesture, Tool } from '../tools/types.ts';
-import { landAside, landingPoint, placed, steppedAside } from './placing.ts';
+import { copiesToName, landAside, landingPoint, placed, steppedAside } from './placing.ts';
 import { beforeLive, coveredFor, coveredForOthers, savedCovers, type Covers } from './cover.ts';
 import { fitShown, revealed } from './reveal.ts';
 import { findOnBoard, type FindHit } from '../find.ts';
@@ -164,8 +166,12 @@ export class BoardStore {
   selected = $state<string[]>([]);
   status = $state<LiveStatus | 'reading'>('connecting');
   failedAttempts = $state(0);
+  /** Why the live document is `refused`, where *Try again* may get past it: a change too large to send. */
+  refusedFor = $state<LiveRefusal | undefined>(undefined);
   /** Local changes the server has not had yet, kept on the device meanwhile (unsentdocs.ts). */
   unsent = $state(0);
+  /** The device's store refused the words: they wait in this tab only. */
+  keepFailed = $state(false);
   /** The last save failed and none has succeeded since: the title island says so, with *Try again* (§3.5). */
   saveFailed = $state(false);
   /** Why the server refused the last save, where it said; empty where it failed for no reason given. */
@@ -207,6 +213,11 @@ export class BoardStore {
   /** A changing act a person reached by press, key, paste or drop, refused while connecting: the note says why. */
   refuseConnecting(): void {
     if (this.isConnecting) this.#waitSign.refused();
+  }
+
+  /** *Try again* after a change too large to send: sends what is left once the person made it smaller. */
+  retryLive(): void {
+    this.connection?.retry();
   }
 
   canUndo = $state(false);
@@ -289,7 +300,7 @@ export class BoardStore {
   editing = $state<string | undefined>(undefined);
   draft = $state('');
   /** Tells the others that this device brought a version back (D-28): the presence's `restored`. */
-  onRestored: ((at: string) => void) | undefined;
+  onRestored: ((at: string, version: number) => void) | undefined;
   /** Tells the others that this device's undo took its restore back: their message of it closes. */
   onRestoreUndone: (() => void) | undefined;
   /** The step of this device's last restore while the others' message of it may stand. */
@@ -710,7 +721,12 @@ export class BoardStore {
    * Connects the live document; answers the disconnection, which saves what is unsaved and frees
    * the document. `awareness` is this device's first state.
    */
-  connect(options: { awareness: Record<string, unknown>; onPeers: () => void }): () => void {
+  connect(options: {
+    awareness: Record<string, unknown>;
+    onPeers: () => void;
+    /** Every awareness message, renewals included. */
+    onHeard?: (change: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => void;
+  }): () => void {
     const { board, mayWrite: writable, model, history } = this;
     const stop = model.observe((ids, _structural, own) => {
       if (own) this.#ownAt = Date.now();
@@ -736,7 +752,7 @@ export class BoardStore {
       if (this.mayWrite && this.isLive && this.model.seeder === undefined && this.#isSaver()) this.#schedule();
     });
     const live = new LiveDocument(this.doc, {
-      open: () => whiteboards.liveSocket(board.id) as unknown as LiveSocket,
+      open: (stated) => whiteboards.liveSocket(board.id, stated) as unknown as LiveSocket,
       writable,
       onStatus: (next) => {
         const reconnected = next === 'connected' && this.status !== 'connected';
@@ -744,12 +760,17 @@ export class BoardStore {
         if (next === 'connected' && !this.isLive) this.scene.handingOut();
         this.status = next;
         this.failedAttempts = this.connection?.failedAttempts ?? 0;
+        this.refusedFor = this.connection?.refusedFor;
         this.#recheck(reconnected);
       },
       keep: writable ? liveKeeper('whiteboard', board.id) : undefined,
+      unkept: isSeed,
       onUnsent: (count) => {
         this.unsent = count;
         unsentDocuments.set(`whiteboard:${board.id}`, count);
+      },
+      onKeepFailed: (failed) => {
+        this.keepFailed = failed;
       },
       onSynced: () => {
         if (this.isLive) return;
@@ -775,6 +796,7 @@ export class BoardStore {
     if (writable) this.#waitSign.start();
     live.awareness.setLocalState(writable ? { ...options.awareness, [WRITES_FIELD]: WRITES } : options.awareness);
     live.awareness.on('change', options.onPeers);
+    if (options.onHeard) live.awareness.on('update', options.onHeard);
     const peersChanged = () => this.#recheck(false);
     live.awareness.on('change', peersChanged);
     return () => {
@@ -787,6 +809,7 @@ export class BoardStore {
       stopHistory();
       stopBackground();
       live.awareness.off('change', options.onPeers);
+      if (options.onHeard) live.awareness.off('update', options.onHeard);
       live.awareness.off('change', peersChanged);
       live.destroy();
       this.uploads.leave();
@@ -1573,7 +1596,7 @@ export class BoardStore {
       this.#paneClosed(was);
       return;
     }
-    if (this.pane === 'history' && !this.versions) void this.openHistory();
+    if (this.pane === 'history' && !this.versions) this.historyRead = this.openHistory();
     if (this.pane === 'links' && !this.backlinks) void this.openBacklinks();
     await tick();
     document.getElementById('board-sheet-title')?.focus();
@@ -1789,6 +1812,9 @@ export class BoardStore {
 
   // --- The history (UC-CNV-06) and what points here (UC-CNV-07) -----------------------------------
 
+  /** The read of the history the pane's opening started, while it may still be on its way. */
+  historyRead: Promise<void> | undefined;
+
   async openHistory(): Promise<void> {
     try {
       this.versions = await whiteboards.versions(this.board.id);
@@ -1801,10 +1827,12 @@ export class BoardStore {
    * The name of the version saved at `at`, read from the history, where it has one: the message that
    * another person brought it back names it (D-28). None where the history cannot be read.
    */
-  async versionNamed(at: string): Promise<string | undefined> {
+  async restoredVersion(restore: { at: string; version?: number }): Promise<RestoredVersion | undefined> {
     try {
-      this.versions = await whiteboards.versions(this.board.id);
-      return this.versions.find((version) => version.created_at === at)?.name ?? undefined;
+      const versions = await whiteboards.versions(this.board.id);
+      this.versions = versions;
+      const found = restoredVersion(restore, versions);
+      return found && { name: shownName(found), when: formatDateTimeAmong(found.created_at, versions.map((each) => each.created_at), messages.locale) };
     } catch {
       return undefined;
     }
@@ -1871,7 +1899,7 @@ export class BoardStore {
   /** Whether the board shows a version's objects now: it says that nothing would change, and nothing is asked. */
   #isShown(version: WhiteboardVersion, elements: readonly Element[]): boolean {
     if (!isSameScene(this.model.scene(), elements)) return false;
-    this.#offer({ text: t(...versionWords(version.name, formatDateTime(version.created_at, messages.locale), 'app.whiteboards.version_already', 'app.whiteboards.version_already_named')), tone: 'info' });
+    this.#offer({ text: t(...versionWords(shownName(version), formatDateTime(version.created_at, messages.locale), 'app.whiteboards.version_already', 'app.whiteboards.version_already_named')), tone: 'info' });
     return true;
   }
 
@@ -1898,6 +1926,14 @@ export class BoardStore {
         save: () => this.keep(),
         versions: () => whiteboards.versions(board.id),
         name: (kept, name) => whiteboards.nameVersion(board.id, kept, name),
+        // Only where the server announces the mark (UC-CNV-06 check 3); an older one in a rolling update
+        // refuses it as unknown, and the version is named alone.
+        ...(manifest.value?.features?.whiteboard_restore_marker === true
+          ? { mark: (kept: number, back: number, name: string) => whiteboards.markVersion(board.id, kept, back, name).then(() => true, (error: unknown) => {
+            if (isMarkUnknown(error as never)) return false;
+            throw error;
+          }) }
+          : {}),
         replace: () => {
           history.stopCapturing();
           const before = history.size;
@@ -1908,18 +1944,20 @@ export class BoardStore {
           step = history.mark(before);
           return replaced;
         },
-      }, seq, t(...versionWords(version.name, when, 'app.whiteboards.before_restore', 'app.whiteboards.before_restore_named')));
+        replaced: () => {
+          this.onRestored?.(version.created_at, seq);
+          this.#restoreStep = step;
+          this.selected = [];
+          // A version that names covers switches private mode on (§10.2): said as the switch says it.
+          const said = [t(...versionWords(shownName(version), when, 'app.whiteboards.version_back', 'app.whiteboards.version_back_named')), ...(startedPrivate ? [t('app.whiteboards.private_started')] : [])];
+          this.#offer({ text: said.join(' '), tone: 'success', ...this.#undoing(step) });
+        },
+      }, seq, t(...versionWords(shownName(version), when, 'app.whiteboards.before_restore', 'app.whiteboards.before_restore_named')));
       if (restored === 'already') {
-        this.#offer({ text: t(...versionWords(version.name, when, 'app.whiteboards.version_already', 'app.whiteboards.version_already_named')), tone: 'info' });
+        this.#offer({ text: t(...versionWords(shownName(version), when, 'app.whiteboards.version_already', 'app.whiteboards.version_already_named')), tone: 'info' });
         return;
       }
       if (restored === 'refused') return;
-      this.onRestored?.(version.created_at);
-      this.#restoreStep = step;
-      this.selected = [];
-      // A version that names covers switches private mode on (§10.2): said as the switch says it.
-      const said = [t(...versionWords(version.name, when, 'app.whiteboards.version_back', 'app.whiteboards.version_back_named')), ...(startedPrivate ? [t('app.whiteboards.private_started')] : [])];
-      this.#offer({ text: said.join(' '), tone: 'success', ...this.#undoing(step) });
       await this.openHistory();
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
@@ -2620,7 +2658,7 @@ export class BoardStore {
     const at = new Date().toISOString();
     if (target === 'new') {
       const made = await whiteboards.create(this.board.hub_id, { title: titleOf(conversion.title, fileName), elements: elements as never });
-      const unplaced = await placeCarried(elements, (id) => whiteboards.placeMedia(made.id, id));
+      const unplaced = await whiteboards.placeOnNew(made, elements);
       handTo(handing(), made.id, { name: fileName, at, target, report, ids: elements.map((e) => e.id), unplaced: unplaced.length, isUnsaid: true });
       this.#navigate(`/whiteboards/${made.id}`);
       return true;
@@ -2633,10 +2671,10 @@ export class BoardStore {
     const { isPut, unplaced } = await bringIn(next, placed, {
       place: (id) => whiteboards.placeMedia(this.board.id, id),
       placed: () => { this.fileCount += 1; },
-      put: () => {
+      put: (held) => {
         this.history.stopCapturing();
         const before = this.history.size;
-        const isTaken = this.putAll(next, said, true);
+        const isTaken = this.putAll(held, said, true);
         this.history.stopCapturing();
         step = this.history.mark(before);
         return isTaken;
@@ -2660,6 +2698,15 @@ export class BoardStore {
     const area = bounds(next.map((e) => this.byId.get(e.id) ?? e));
     if (area) this.view = fitShown(this.view, area, this.room(true));
     return true;
+  }
+
+  /**
+   * Names the board's own copy in pasted objects that drew the upload it was made of: an office
+   * file pasted from another board is placed as this board's copy (UC-CNV-08 check 2). An object
+   * taken off meanwhile is left.
+   */
+  nameCopies(placed: readonly Element[]): void {
+    for (const copy of copiesToName(placed, (id) => this.byId.get(id))) this.model.update(copy.id, { media_id: copy.media_id });
   }
 
   /** The last import's objects that still stand on the board: what *Take back* would take off. */
@@ -2756,7 +2803,7 @@ export class BoardStore {
       toast.show({ text: t('app.whiteboards.file_unavailable'), tone: 'danger' });
       return;
     }
-    viewer.open({ files, index, owner: { title: this.title } });
+    viewer.open({ files, index, owner: { title: this.title, holder: `whiteboard:${this.board.id}` } });
   }
 
   /** Draws the first page of every PDF card not drawn yet. */

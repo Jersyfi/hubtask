@@ -134,10 +134,11 @@ else
 	# document loads and be served. The import sits in whichever shared chunk the bundler put the
 	# i18n engine into, not necessarily the entry, so every script the document names is read.
 	# The slash keeps a chunk like node-x.js from passing for de-x.js. A build stage that copied
-	# en.json alone passes everything above.
+	# en.json alone passes everything above. -a: a shipped script holds raw NUL bytes, and grep
+	# prints no match from a buffer it takes for binary.
 	german=""
 	for script in $(grep -o '/assets/[^"]*\.js' <<< "$index"); do
-		german="$(curl -fsS "http://127.0.0.1:$HTTP_PORT$script" | grep -o '/de-[A-Za-z0-9_-]*\.js' | head -1 | cut -c2- || true)"
+		german="$(curl -fsS "http://127.0.0.1:$HTTP_PORT$script" | grep -ao '/de-[A-Za-z0-9_-]*\.js' | head -1 | cut -c2- || true)"
 		if [ -n "$german" ]; then break; fi
 	done
 	if [ -z "$german" ]; then

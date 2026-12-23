@@ -69,9 +69,10 @@ Compliance** context, not manual support processes.
 | No automated individual decision-making (Art. 22) | — | AI results are only **suggestions** with provenance; automatic assignment has no legal effect, is overridable at any time and traceable in the audit |
 
 **The case** is the `data_subject_request` table with a state machine
-(`RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`), the statutory deadline, an
-assignee, a reason on rejection, and a deadline alert (`A-19`) — without one the right is missed in
-practice. Rules:
+(`RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and `IN_PROGRESS → BLOCKED → IN_PROGRESS |
+REJECTED` for an erasure that cannot go on), the statutory deadline, an assignee, a reason on
+rejection, the reason a case waits, and a deadline alert (`A-19`) — without one the right is missed
+in practice. Rules:
 
 * **The deadline is one calendar month from the day of receipt** (Art. 12(3); Reg. 1182/71 Art. 3):
   the day of receipt does not count, a month ending on a shorter month's last day is clamped, the
@@ -82,8 +83,19 @@ practice. Rules:
   the workspace's zone for one received earlier; the recording instant itself is the `dsr.recorded`
   entry's.
 * **Moving a case to `IN_PROGRESS` starts the work**; the job completes the case. An erasure needs
-  its mode and an export its target first; a case that cannot be carried out is refused at that
-  step, not by a running job.
+  its mode and an export its target first; a case without them is refused at that step.
+* **A case that cannot go on waits** (`BLOCKED`, shown as *waiting*). Only the job sets it, and
+  only from `IN_PROGRESS`: when the erasure is refused because a rule or a switched-on integration
+  acts as the person (`privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`)
+  or because the person is the workspace's only owner (`memberships.last_owner`), and when the queue
+  gave up on it (`privacy.erasure_gave_up`, with the attempts made; an access or portability case's
+  archive: `privacy.export_gave_up`). Nothing is erased; the case
+  keeps the code, its counts and the moment (`refusal_code`, `refusal_params`, `refused_at`), the
+  trail gets `dsr.blocked`, and the job is not retried. A waiting case counts as open: its deadline
+  runs, it is listed, watched and may be extended. An owner starts it again on the same case
+  (`DELETE_CONTAINER`), which clears the reason; an owner or administrator may reject it, which
+  keeps the reason. It cannot be completed, and no client sets it. A waiting access or portability
+  case is started again with `MANAGE_MEMBERS`, as it was started.
 * **Permissions.** Recording, listing and refusing a case, and starting an export, need
   `MANAGE_MEMBERS`; starting an erasure needs `DELETE_CONTAINER` — it destroys work that belongs to
   the workspace as much as to the person.
@@ -187,7 +199,7 @@ are built.
   the case closes as partly completed, naming what was kept, under which hold and why (Art. 12(4)).
   Releasing the hold seeds the recorded remainder's erasure. An `ACCOUNT` hold covers the account
   and everything the person contributed to the workspace; it stops their erasure and deletion, not
-  their sign-in.
+  their sign-in: the account keeps its password and passkeys.
   * **What acts as the person.** A full deletion is refused while a workspace rule runs as them
     (`privacy.erasure_blocked_by_rule`) and while a switched-on inventory connector or forge hook
     runs as them, or an agent of theirs is not retired (`privacy.erasure_blocked_by_integration`,
@@ -209,8 +221,13 @@ are built.
     person alone (a rule drafted from their sentence, entries proposed from their pasted text, the
     answer to their question, the words a job still holds) go in every case, as do the arrangements
     in their name alone - the dashboard digests mailed to them, the dashboards only they see, the
-    approval delegations by and to them: no hold reaches them. Several holds over one row: the oldest names it. One function decides it, and
-    the erasure and its preview both call it.
+    approval delegations by and to them: no hold reaches them. So do the connections that act for
+    the person on another server: their file store connections and the pending file store and
+    calendar authorisations. An account that ends - anonymised or deleted - also loses every other
+    way in: the second factor, the recovery codes, the earlier passwords, the provider links and the
+    passkeys go, the open sessions and the app grants are revoked, and `dsr.erased` counts each. An
+    account a hold keeps keeps those, so the person still signs in. Several holds over one row: the
+    oldest names it. One function decides it, and the erasure and its preview both call it.
   * **The account.** Only a hold on the person or on the workspace keeps the account itself - as it
     is, `RESTRICTED`, signing in, without a pseudonym. An invited or disabled account stays in its
     status - it neither signs in nor counts because of the hold - and its processing is restricted
@@ -221,14 +238,18 @@ are built.
   * **The record.** A partly completed case is `COMPLETED` and carries, per hold, what was kept
     (`erasure_kept`: counts, never content) and the legal basis, Art. 17(3)(e). The rows are written
     in the erasure's own transaction, under the case's row lock and the shared hold lock that every
-    deletion takes before reading the holds; placing and lifting a hold take it exclusively.
+    deletion takes before reading the holds; placing and lifting a hold take it exclusively. The
+    `dsr.erased` entry is written in that transaction too, before the case is completed, so no case
+    is completed without it; its `media` counts the files marked for removal, whose bytes go after
+    the commit.
   * **The rest.** Lifting a hold queues, in its own transaction, one job per case it kept part of;
     the job runs the same erasure against the holds in force, records what moved and writes
     `dsr.remainder_erased`. It is not stopped by the restriction its own erasure set. A full
-    deletion whose kept person has come to run a rule waits, saying so, without a retry. The
-    retention pass seeds every remainder nothing seeded - a release by an older binary, a restore
-    that changed the holds. A kept entry moved out of its hold's reach goes with the next run of the
-    rest, not at the move.
+    deletion whose kept person has come to run a rule, or whom a switched-on integration has come to
+    act as, waits, saying so, without a retry; so does a rest whose person has become the
+    workspace's only owner. The retention pass seeds every remainder nothing seeded - a release by
+    an older binary, a restore that changed the holds. A kept entry moved out of its hold's reach
+    goes with the next run of the rest, not at the move.
   * **Out of automation and AI.** What a hold keeps is restricted, and so is its person: the account
     kept `RESTRICTED`, the invited or disabled account kept in its status, or - under a narrower
     hold - the anonymised account whose case still has a part not erased, with all of that former user's contributions until the last kept part is
@@ -296,6 +317,7 @@ with its retention and deletion path, verified by PG-2 and PG-7 against overlook
 | `retention_rule` | Holds no content; not in a backup archive ([backup-restore.md](./backup-restore.md) §8.4). An entry's announcement (its `work_item_retention` row) goes with the entry |
 | `retention_cursor` | Where each read of the retention sweep stopped: a phase, a kind or a rule, a moment and an entry's identifier - no content. Goes with the tenant and with its rule; not in a backup archive |
 | `audit_log` | **Not** individually deletable, so it holds no content ([audit.md](./audit.md) §4); an erasure is answered by a pseudonym ([audit.md](./audit.md) §6) |
+| `change_log` | Each record mirrors its row as it then was. A deletion removes the entity's earlier records in the same transaction and writes a tombstone without content, so a device behind the cursor pulls only the deletion; a comment taken back does the same and keeps only the record without its words. An edit keeps the earlier records for the log's period ([offline-sync.md](./offline-sync.md) §7) |
 | Operational logs | Without content and without clear-text identifiers |
 | AI providers | A zero-retention agreement is a selection criterion; otherwise the provider is not approved ([ai-providers.md](../privacy/ai-providers.md)) |
 

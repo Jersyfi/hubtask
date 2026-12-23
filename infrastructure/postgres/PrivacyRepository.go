@@ -5,6 +5,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -132,6 +133,11 @@ func (r PrivacyRepository) Save(ctx context.Context, request domain.Request) (bo
 		return false, err
 	}
 
+	code, params, at, err := refusalColumns(request.Refusal)
+	if err != nil {
+		return false, err
+	}
+
 	rows, err := queries.UpdateDataSubjectRequest(ctx, sqlc.UpdateDataSubjectRequestParams{
 		ID: id, Status: string(request.Status),
 		ErasureMode:      optionalText(string(request.ErasureMode)),
@@ -142,6 +148,7 @@ func (r PrivacyRepository) Save(ctx context.Context, request domain.Request) (bo
 		ResultArchive:    optionalText(request.ResultArchive),
 		SubjectAccountID: subject,
 		Notes:            optionalText(request.Notes),
+		RefusalCode:      code, RefusalParams: params, RefusedAt: at,
 	})
 	if err != nil {
 		return false, shared.ErrUnavailable.
@@ -149,6 +156,59 @@ func (r PrivacyRepository) Save(ctx context.Context, request domain.Request) (bo
 			WithCause(fmt.Errorf("writing a data subject request: %w", err))
 	}
 	return rows > 0, nil
+}
+
+// Block sets a case waiting with its refusal, guarded on its being in progress.
+func (r PrivacyRepository) Block(ctx context.Context, request domain.Request) (bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	id, err := uuidOf(request.ID)
+	if err != nil {
+		return false, err
+	}
+	code, params, at, err := refusalColumns(request.Refusal)
+	if err != nil {
+		return false, err
+	}
+	if code == nil {
+		return false, shared.Internalf("postgres: a case set waiting without its reason")
+	}
+	rows, err := queries.BlockDataSubjectRequest(ctx, sqlc.BlockDataSubjectRequestParams{
+		ID: id, RefusalCode: code, RefusalParams: params, RefusedAt: at,
+	})
+	if err != nil {
+		return false, shared.ErrUnavailable.
+			WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("blocking a data subject request: %w", err))
+	}
+	return rows > 0, nil
+}
+
+// refusalColumns writes a refusal as its three columns, all null for none.
+func refusalColumns(refusal domain.Refusal) (*string, []byte, pgtype.Timestamptz, error) {
+	if refusal.IsZero() {
+		return nil, nil, pgtype.Timestamptz{}, nil
+	}
+	params, err := json.Marshal(refusal.Params)
+	if err != nil {
+		return nil, nil, pgtype.Timestamptz{}, shared.Internalf("postgres: a refusal's counts: %v", err)
+	}
+	code := refusal.Code
+	return &code, params, timestampOf(refusal.At), nil
+}
+
+// refusalFrom reads the three columns back; a row without a code has no refusal.
+func refusalFrom(code *string, params []byte, at pgtype.Timestamptz) (domain.Refusal, error) {
+	if code == nil {
+		return domain.Refusal{}, nil
+	}
+	counts := map[string]int{}
+	if err := json.Unmarshal(params, &counts); err != nil {
+		return domain.Refusal{}, shared.Internalf("postgres: a stored refusal's counts: %v", err)
+	}
+	return domain.Refusal{Code: *code, Params: counts, At: timeFrom(at)}, nil
 }
 
 // Extend writes an extension, guarded on the conditions the domain checked.
@@ -526,6 +586,10 @@ func requestFrom(row sqlc.ListDataSubjectRequestsRow) (domain.Request, error) {
 	if err != nil {
 		return domain.Request{}, err
 	}
+	refusal, err := refusalFrom(row.RefusalCode, row.RefusalParams, row.RefusedAt)
+	if err != nil {
+		return domain.Request{}, err
+	}
 
 	return domain.Request{
 		ID: id, Kind: domain.Kind(row.Kind), Status: domain.Status(row.Status),
@@ -540,6 +604,7 @@ func requestFrom(row sqlc.ListDataSubjectRequestsRow) (domain.Request, error) {
 		OriginalDueAt:   timeFrom(row.OriginalDueAt),
 		ExtensionReason: domain.ExtensionReason(stringFrom(row.ExtensionReason)),
 		InformedOn:      dayFrom(row.InformedOn),
+		Refusal:         refusal,
 	}, nil
 }
 
@@ -622,7 +687,6 @@ func (r PrivacyRepository) RevokeCredentials(
 		"the access tokens":  queries.DeleteCredentialsOfAccount,
 		"the calendar feeds": queries.DeleteFeedsOfAccount,
 		"the sync devices":   queries.DeleteDevicesOfAccount,
-		"the passkeys":       queries.DeletePasskeysOfAccount,
 	} {
 		rows, err := remove(ctx, id)
 		if err != nil {
@@ -637,6 +701,69 @@ func (r PrivacyRepository) RevokeCredentials(
 		return 0, erasureFailed("ending the invitation of an account", err)
 	}
 	return int(removed + rows), nil
+}
+
+// EndSignIn is the erasure's sign-in step (data-protection.md §4.1). Every statement stays in the
+// transaction's workspace by row level security.
+func (r PrivacyRepository) EndSignIn(
+	ctx context.Context, accountID shared.ID, accountEnds bool, at time.Time,
+) (repository.SignInEnded, error) {
+	queries, id, err := r.accountQuery(ctx, accountID)
+	if err != nil {
+		return repository.SignInEnded{}, err
+	}
+	var ended repository.SignInEnded
+	count := func(into *int, what string, rows int64, err error) error {
+		if err != nil {
+			return erasureFailed("ending "+what+" of an account", err)
+		}
+		*into += int(rows)
+		return nil
+	}
+
+	for what, remove := range map[string]func(context.Context, pgtype.UUID) (int64, error){
+		"the file store connections":    queries.DeleteFileStoreConnectionsOfAccount,
+		"the file store authorisations": queries.DeleteFileStoreAuthorizationsOfAccount,
+		"the calendar authorisations":   queries.DeleteCalendarPushAuthorizationsOfAccount,
+	} {
+		rows, err := remove(ctx, id)
+		if err := count(&ended.Connections, what, rows, err); err != nil {
+			return repository.SignInEnded{}, err
+		}
+	}
+	if !accountEnds {
+		return ended, nil
+	}
+
+	for _, step := range []struct {
+		what   string
+		into   *int
+		remove func(context.Context, pgtype.UUID) (int64, error)
+	}{
+		{"the second factor", &ended.SecondFactors, queries.DisableMfa},
+		{"the recovery codes", &ended.RecoveryCodes, queries.DeleteRecoveryCodes},
+		{"the earlier passwords", &ended.Passwords, queries.DeletePasswordHistoryOfAccount},
+		{"the provider links", &ended.ProviderLinks, queries.UnlinkAccountIdentities},
+		{"the passkeys", &ended.Passkeys, queries.DeletePasskeysOfAccount},
+	} {
+		rows, err := step.remove(ctx, id)
+		if err := count(step.into, step.what, rows, err); err != nil {
+			return repository.SignInEnded{}, err
+		}
+	}
+	rows, err := queries.RevokeAllSessionsForAccount(ctx, sqlc.RevokeAllSessionsForAccountParams{
+		AccountID: id, RevokedAt: timestampOf(at),
+	})
+	if err := count(&ended.Sessions, "the open sessions", rows, err); err != nil {
+		return repository.SignInEnded{}, err
+	}
+	rows, err = queries.RevokeOauthGrantsOfAccount(ctx, sqlc.RevokeOauthGrantsOfAccountParams{
+		AccountID: id, RevokedAt: timestampOf(at),
+	})
+	if err := count(&ended.AppGrants, "the app grants", rows, err); err != nil {
+		return repository.SignInEnded{}, err
+	}
+	return ended, nil
 }
 
 // DiscardNotifications removes what was sent to them and what was about to be, and the mark of an

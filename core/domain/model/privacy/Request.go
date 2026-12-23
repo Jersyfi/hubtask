@@ -73,8 +73,11 @@ type Status string
 const (
 	StatusReceived   Status = "RECEIVED"
 	StatusInProgress Status = "IN_PROGRESS"
-	StatusCompleted  Status = "COMPLETED"
-	StatusRejected   Status = "REJECTED"
+	// StatusBlocked is a case the job could not carry on. It waits with its Refusal until an owner
+	// starts it again or it is rejected, and it is open: its deadline still runs.
+	StatusBlocked   Status = "BLOCKED"
+	StatusCompleted Status = "COMPLETED"
+	StatusRejected  Status = "REJECTED"
 )
 
 // Closed reports a case that is over. A closed case does not move again: an answer somebody has
@@ -86,10 +89,12 @@ func (s Status) Closed() bool { return s == StatusCompleted || s == StatusReject
 //
 // `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, plus the one shortcut the law forces: a request
 // can be refused before anybody starts work on it, and refusing it is exactly what the deadline is
-// about.
+// about. A case the job cannot carry on waits (`IN_PROGRESS → BLOCKED`, by the job only) until it is
+// started again or refused; it is never completed from waiting, because its work did not run.
 var transitions = map[Status][]Status{
 	StatusReceived:   {StatusInProgress, StatusRejected},
-	StatusInProgress: {StatusCompleted, StatusRejected},
+	StatusInProgress: {StatusCompleted, StatusRejected, StatusBlocked},
+	StatusBlocked:    {StatusInProgress, StatusRejected},
 }
 
 // CanMoveTo reports whether the case may take that step.
@@ -193,6 +198,9 @@ type Request struct {
 	TargetID      shared.ID
 	ResultArchive string
 	Notes         string
+	// Refusal is why a BLOCKED case waits, kept on a case rejected while it waited, and the zero
+	// value otherwise.
+	Refusal Refusal
 }
 
 // NewRequestInput is one case as somebody recorded it.
@@ -304,6 +312,8 @@ func (r Request) Start(mode ErasureMode, targetID shared.ID, by shared.ID) (Requ
 
 	started := r
 	started.Status = StatusInProgress
+	// Starting a waiting case again is the answer to its reason, which no longer stands.
+	started.Refusal = Refusal{}
 	if !by.IsZero() {
 		started.HandledBy = by
 	}
@@ -374,6 +384,20 @@ func (r Request) Reject(reason string, by shared.ID, form text.Normalizer, at ti
 		rejected.HandledBy = by
 	}
 	return rejected, nil
+}
+
+// Block sets the case waiting with the reason the job could not carry it on.
+func (r Request) Block(refusal Refusal) (Request, error) {
+	if !r.Status.CanMoveTo(StatusBlocked) {
+		return Request{}, transitionRefused(r.Status, StatusBlocked)
+	}
+	if refusal.IsZero() || refusal.At.IsZero() {
+		return Request{}, shared.Internalf("privacy: a case set waiting without its reason")
+	}
+	blocked := r
+	blocked.Status = StatusBlocked
+	blocked.Refusal = refusal
+	return blocked, nil
 }
 
 // Overdue reports a case whose deadline has passed while it is still open. It is what the alert

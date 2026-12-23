@@ -34,7 +34,7 @@ import type { Capabilities, ResourceState, TransportError } from '@hubtask/sync-
 
 import type { SupportedLocale } from '../i18n/locale.ts';
 import { engine } from './engine.ts';
-import { fetchStructureAfresh, useBound } from './replica.ts';
+import { fetchStructureAfresh, useBound, useOfflineMoves } from './replica.ts';
 
 /**
  * Every re-read names the copy it holds, and an unchanged manifest comes back as a `304` without a
@@ -174,6 +174,8 @@ class Manifest {
         this.#setupOpen = next.data.features?.['setup_open'] === true;
         // What the replica marks hidden is held to the installation's types (replica.ts).
         useBound(next.data.item_types);
+        // A move is queued offline only where the server applies it from the queue (replica.ts).
+        useOfflineMoves(next.data.features);
         // A copy taken before the server answered `structure` is fetched afresh, once (replica.ts).
         void fetchStructureAfresh(engine, next.data.features);
       }

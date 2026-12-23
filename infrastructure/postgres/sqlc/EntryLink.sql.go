@@ -623,6 +623,67 @@ func (q *Queries) LockEntryLinks(ctx context.Context) error {
 	return err
 }
 
+const trashedReferenceTargets = `-- name: TrashedReferenceTargets :many
+SELECT 'ENTRY'::text AS kind, wi.id, c.parent_id AS hub_id, c.id AS collection_id
+FROM work_item wi
+JOIN container c ON c.tenant_id = wi.tenant_id AND c.id = wi.collection_id
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = ANY($1::uuid[])
+  AND (wi.deleted_at IS NOT NULL OR c.deleted_at IS NOT NULL)
+UNION ALL
+SELECT c.type::text, c.id, c.parent_id, NULL::uuid
+FROM container c
+LEFT JOIN container h ON h.tenant_id = c.tenant_id AND h.id = c.parent_id
+WHERE c.tenant_id = current_tenant_id() AND c.id = ANY($1::uuid[])
+  AND (c.deleted_at IS NOT NULL OR h.deleted_at IS NOT NULL)
+UNION ALL
+SELECT 'PAGE'::text, p.id, p.hub_id, NULL::uuid
+FROM page p
+JOIN container h ON h.tenant_id = p.tenant_id AND h.id = p.hub_id
+WHERE p.tenant_id = current_tenant_id() AND p.id = ANY($1::uuid[])
+  AND (p.deleted_at IS NOT NULL OR h.deleted_at IS NOT NULL)
+UNION ALL
+SELECT 'WHITEBOARD'::text, b.id, b.hub_id, NULL::uuid
+FROM whiteboard b
+JOIN container h ON h.tenant_id = b.tenant_id AND h.id = b.hub_id
+WHERE b.tenant_id = current_tenant_id() AND b.id = ANY($1::uuid[])
+  AND (b.deleted_at IS NOT NULL OR h.deleted_at IS NOT NULL)
+`
+
+type TrashedReferenceTargetsRow struct {
+	Kind         string
+	ID           pgtype.UUID
+	HubID        pgtype.UUID
+	CollectionID pgtype.UUID
+}
+
+// The objects among the identifiers that are in the trash: trashed themselves, a page or a
+// whiteboard of a trashed hub, which carry no mark of their own (Trash.sql), or an entry of a
+// trashed collection. Each with the hub and the collection the trash's rights are judged at.
+func (q *Queries) TrashedReferenceTargets(ctx context.Context, ids []pgtype.UUID) ([]TrashedReferenceTargetsRow, error) {
+	rows, err := q.db.Query(ctx, trashedReferenceTargets, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TrashedReferenceTargetsRow{}
+	for rows.Next() {
+		var i TrashedReferenceTargetsRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ID,
+			&i.HubID,
+			&i.CollectionID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateLinkType = `-- name: UpdateLinkType :execrows
 UPDATE link_type SET
   name         = normalize($1::text, NFC),

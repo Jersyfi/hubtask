@@ -51,7 +51,7 @@ func TestAnErasureOfTheLastOwnerIsRefused(t *testing.T) {
 		eraser := harness.eraser()
 		eraser.Owners = owners
 
-		_, err := eraser.Erase(context.Background(), actor(), erasureCase(mode))
+		_, err := eraser.EraseAndSettle(context.Background(), actor(), erasureCase(mode), nil)
 		if !lastOwnerRefusal(t, err) {
 			t.Fatalf("%s: erasing the only owner answered %v, want memberships.last_owner", mode, err)
 		}
@@ -63,7 +63,7 @@ func TestAnErasureOfTheLastOwnerIsRefused(t *testing.T) {
 		}
 
 		owners.accounts = append(owners.accounts, accountID)
-		if _, err := eraser.Erase(context.Background(), actor(), erasureCase(mode)); err != nil {
+		if _, err := eraser.EraseAndSettle(context.Background(), actor(), erasureCase(mode), nil); err != nil {
 			t.Errorf("%s: with a second owner the erasure was refused: %v", mode, err)
 		}
 	}
@@ -80,7 +80,7 @@ func TestAKeptAccountIsNotHeldToTheLastOwnerRule(t *testing.T) {
 	eraser := harness.eraser()
 	eraser.Owners = &ownersOf{accounts: []shared.ID{subjectID}}
 
-	erased, err := eraser.Erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete))
+	erased, err := eraser.EraseAndSettle(context.Background(), actor(), erasureCase(domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("an erasure a hold keeps the account of was refused: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestAReappliedErasureIsNotHeldToTheLastOwnerRule(t *testing.T) {
 	eraser.Owners = &ownersOf{accounts: []shared.ID{subjectID}}
 
 	if _, err := eraser.erase(context.Background(), actor(), erasureCase(domain.ModeFullDelete),
-		ErasureReappliedAction); err != nil {
+		ErasureReappliedAction, nil); err != nil {
 		t.Fatalf("re-applying the erasure of the only owner was refused: %v", err)
 	}
 	if !harness.storage.deleted {

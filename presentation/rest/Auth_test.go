@@ -499,7 +499,7 @@ func TestTheIntakesAreServedWithTheirOwnSecret(t *testing.T) {
 func TestABearerOffersItselfAsASubprotocolOnlyOnAWebSocketUpgrade(t *testing.T) {
 	upgrade := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/realtime/documents/page/x", nil)
 	upgrade.Header.Set("Upgrade", "websocket")
-	upgrade.Header.Set("Sec-WebSocket-Protocol", "hubtask.v1, hubtask.bearer.hbt_pat_abc")
+	upgrade.Header.Set("Sec-WebSocket-Protocol", "hubtask.v1, hubtask.generation.9007199254740991, hubtask.bearer.hbt_pat_abc")
 	if got, err := bearerCredential(upgrade); err != nil || got != "hbt_pat_abc" {
 		t.Errorf("an upgrade's subprotocol bearer read %q, %v", got, err)
 	}

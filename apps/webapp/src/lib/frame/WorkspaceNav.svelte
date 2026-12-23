@@ -38,7 +38,7 @@
   import type { AgentRequestList, ApprovalList, Container, GoalList, HubQueueList, CmdbHealth, ItemQueryResult, PageList, Post, PostList, ReleaseList, SprintList, Star, WhiteboardList } from '@hubtask/sync-engine';
 
   import PlacePicker, { type PickedPlace } from './PlacePicker.svelte';
-  import { toast } from './toasts.svelte.ts';
+  import { toast, type ToastHandle } from './toasts.svelte.ts';
   import { millisecondsOf } from './toasts.ts';
   import { carried, entryTarget } from './entryDrop.svelte.ts';
   import CollectionMoveDialog from '../workspace/CollectionMoveDialog.svelte';
@@ -75,8 +75,9 @@
   import { POSTS_SHOWN, hubPostsPath, postMoment, posts, publishedPosts } from '../data/posts.svelte.ts';
   import { people } from '../data/people.svelte.ts';
   import { preferences } from '../data/preferences.svelte.ts';
-  import { anchorFor } from '../data/rank.ts';
+  import { queue } from '../data/queue.svelte.ts';
   import { watchPageReviews } from '../data/reviews.svelte.ts';
+  import { hubsReadAlone, pagesToReviewIn, roleFromViewer } from '../data/hubviewer.ts';
   import { sprintsPath } from '../data/sprints.svelte.ts';
   import { goalsPath } from '../data/goals.svelte.ts';
   import { healthPath } from '../data/cmdb.ts';
@@ -187,13 +188,19 @@
     }));
   });
   const reviewHubs = $derived(containers.hubs.map((each) => each.id).join(' '));
+  // The count comes with the hub list (`viewer`); a server without it is read per hub as before.
+  const hasViewers = $derived(containers.viewers !== undefined);
   $effect(() => {
     const ids = countsReviews && reviewHubs ? reviewHubs.split(' ') : [];
     const viewer = actor.account?.id;
-    if (ids.length === 0) return void (reviews = 0);
+    if (ids.length === 0 || hasViewers) return void (reviews = 0);
     return untrack(() => watchPageReviews(ids, viewer, (rows) => (reviews = rows.length)));
   });
-  const waitingCount = $derived(todayRowCountOf(waiting, heldActs, waitingHasMore, reviews));
+  const reviewCount = $derived.by(() => {
+    const viewers = containers.viewers;
+    return viewers && countsReviews ? pagesToReviewIn(viewers, reviewHubs.split(' ')) : reviews;
+  });
+  const waitingCount = $derived(todayRowCountOf(waiting, heldActs, waitingHasMore, reviewCount));
 
   // *Today*'s count: the reader's open entries due by the end of their day, overdue among them -
   // the read the Today page draws from. *Inbox*'s: the arrivals still undecided.
@@ -241,19 +248,41 @@
   });
   const tool = $derived(toolOf(route));
 
-  // Every hub's level is read, as the tree always did: a collection's hub is then known on a deep
-  // link, and a starred collection has its name.
+  // With the hub list's `viewer` only the hub shown reads its collections, and a starred collection
+  // its own row; a server without it is read as the tree always read it: every hub's level, so a
+  // collection's hub is known on a deep link and a starred collection has its name.
   const hubIds = $derived(containers.hubs.map((each) => each.id).join(','));
+  const starredCollections = $derived(stars.all.filter((each) => each.kind === 'COLLECTION').map((each) => each.id).join(','));
   $effect(() => {
     const ids = hubIds === '' ? [] : hubIds.split(',');
+    const shown = hubId;
+    const starred = starredCollections === '' ? [] : starredCollections.split(',');
+    if (!hasViewers) {
+      return untrack(() => {
+        const stops = ids.map((id) => containers.openLevel(id));
+        return () => stops.forEach((stop) => stop());
+      });
+    }
     return untrack(() => {
-      const stops = ids.map((id) => containers.openLevel(id));
+      const stops = [...(shown ? [containers.openLevel(shown)] : []), ...starred.map((id) => containers.openSingle(id))];
       return () => stops.forEach((stop) => stop());
     });
   });
+  // The reader's role at a hub comes with its `viewer`; a hub whose viewer names none, and every hub
+  // of a server without it, reads its memberships.
   $effect(() => {
     const ids = hubIds === '' ? [] : hubIds.split(',');
-    untrack(() => ids.forEach((id) => people.open({ hubId: id })));
+    void hasViewers;
+    untrack(() => hubsReadAlone(containers.viewers, ids).forEach((id) => people.open({ hubId: id })));
+  });
+
+  // *Make private* and *Share again* are the hub's own owner's, by a membership at the hub, and a
+  // `viewer` that says OWNER may mean the workspace's. So where it does, the shown hub's memberships
+  // are read: one hub's, whatever the hub list holds.
+  $effect(() => {
+    const at = hubId;
+    if (!at || roleFromViewer(containers.viewers, at) !== 'OWNER') return;
+    return untrack(() => people.open({ hubId: at }));
   });
 
   // The hub's own modules: the workspace's narrowed by the hub (UC-INS-21 check 11).
@@ -387,6 +416,12 @@
   // calls them pages and nests them.
   let pageRows = $state<PageList['data']>([]);
   let boardRows = $state<WhiteboardList['data']>([]);
+  // Whether each read has been answered, with rows or a failure: until then a section without rows
+  // waits, and never says the hub holds none.
+  let isPagesRead = $state(false);
+  let isBoardsRead = $state(false);
+  let isPostsRead = $state(false);
+  const isSettled = (state: { status: string }) => state.status === 'ready' || state.status === 'failed';
   const isWiki = $derived(isOn('KNOWLEDGE'));
   const pagesWord = $derived(isWiki ? 'app.nav.kind_pages' : 'app.nav.kind_notes');
   // A hub of notes alone heads them *Notes*, as #s12 *Before* draws it; with the Wiki or boards the
@@ -395,17 +430,21 @@
   $effect(() => {
     const at = hubId;
     pageRows = [];
+    isPagesRead = false;
     if (!at) return;
     return untrack(() => engine.subscribe<PageList>({ path: pagesPath(at) }, (next) => {
       if (next.status === 'ready') pageRows = next.data.data;
+      if (isSettled(next)) isPagesRead = true;
     }));
   });
   $effect(() => {
     const at = isOn('WHITEBOARD') ? hubId : undefined;
     boardRows = [];
+    isBoardsRead = !at;
     if (!at) return;
     return untrack(() => engine.subscribe<WhiteboardList>({ path: `${boardsPath(at)}?order=TREE` }, (next) => {
       if (next.status === 'ready') boardRows = next.data.data;
+      if (isSettled(next)) isBoardsRead = true;
     }));
   });
   // *Posts* at the foot of the hub column (B-2), drawn as *Contents* is at every width: the newest
@@ -415,9 +454,11 @@
   $effect(() => {
     const at = isOn('POSTS') ? hubId : undefined;
     postList = undefined;
+    isPostsRead = !at;
     if (!at) return;
     return untrack(() => engine.subscribe<PostList>({ path: hubPostsPath(at) }, (next) => {
       if (next.status === 'ready') postList = next.data;
+      if (isSettled(next)) isPostsRead = true;
     }));
   });
   const postDay = (post: Post) => formatShortDay(postMoment(post).slice(0, 10), messages.locale);
@@ -455,6 +496,7 @@
     part: 'contents',
     canHoldChildren: node.kind === 'page' && isWiki,
     children: node.children.length > 0 ? node.children.map(toTree) : undefined,
+    ...waitingOf(node.id),
   });
   const baseContentTree = $derived(contentNodes.map(toTree));
 
@@ -495,18 +537,18 @@
       else if (pageRow) await pagesStore.move(pageRow, pageMoveBody(placement));
     } catch (error) {
       pendingContent = undefined;
-      failed(error);
+      failed(error, 'contents');
       return false;
     }
     const after = applyPlacement(contentTree, id, placement);
     pendingContent = { id, placement, isWaiting: false };
     land(id);
     const at = positionOf(after, id);
-    const said = at?.parent
+    const said = waitingWords(at?.parent
       ? t('app.nav.moved', { position: at.position, count: at.of, parent: at.parent.label })
-      : t('app.nav.moved_top', { position: at?.position ?? 1, count: at?.of ?? 1 });
+      : t('app.nav.moved_top', { position: at?.position ?? 1, count: at?.of ?? 1 }));
     if (isUndo) announcer.say(said);
-    else offerMoved(said, () => placeContent(id, before, true));
+    else movedToast = offerMoved(said, () => placeContent(id, before, true));
     return true;
   }
   const contentKey = (id: string, key: MoveKey) => {
@@ -563,7 +605,7 @@
         offerMoved(t('app.whiteboards.trashed', { title: board.title }), () => whiteboards.restore(board).then(() => true, () => false));
       }
     } catch (error) {
-      failed(error);
+      failed(error, 'contents');
     }
   }
   const contentRowMenu = (id: string): RowAction | undefined =>
@@ -590,6 +632,27 @@
   let contentsKind = $state('all');
 
   // ---- Rows, figures, menus -----------------------------------------------------------------
+  /** A row whose move waits in the queue to be sent (UC-WRK-38 check 8): marked until answered. */
+  function waitingOf(id: string): { waitingLabel?: string } {
+    return queue.isPending(id) ? { waitingLabel: t('app.nav.waiting') } : {};
+  }
+  // A move refused on its return puts the row back from the copy; the queue's view says why, and
+  // the focus stays where it is (clients.md §4). The row is back where the server keeps it, so an
+  // *Undo* of the move would move it again: it goes.
+  const refusalsSeen = new Set<string>();
+  let isFirstLook = true;
+  $effect(() => {
+    const refused = queue.refused;
+    untrack(() => {
+      for (const change of refused) {
+        if (refusalsSeen.has(change.id)) continue;
+        refusalsSeen.add(change.id);
+        if (!isFirstLook && ['PAGE_MOVE', 'WHITEBOARD_MOVE', 'CONTAINER_REORDER'].includes(change.record.kind)) movedToast?.dismiss();
+      }
+      isFirstLook = false;
+    });
+  });
+
   function figureOf(container: Container): { text?: string; isUrgent: boolean } {
     const figure = container.figure;
     const words = figure ? rowMessage(figure, messages.locale) : undefined;
@@ -634,7 +697,11 @@
     };
   }
 
-  let rankFailure = $state<string | undefined>(undefined);
+  /** Where a refused move's sentence stands: under the tree of the row that was moved. */
+  type MovePart = 'contents' | 'collections' | 'workspace';
+  let rankFailure = $state<{ text: string; part: MovePart } | undefined>(undefined);
+  /** The last move's *Undo*, taken away when the server refuses a move made offline. */
+  let movedToast: ToastHandle | undefined;
 
   // ---- Moving (§5.4): the landing, Undo for 8 s and Cmd/Ctrl+Z, the position said -------------
   let landed = $state<string | undefined>(undefined);
@@ -647,20 +714,27 @@
     clearTimeout(landTimer);
     landTimer = setTimeout(() => (landed = undefined), ms);
   }
+  /**
+   * The new place, and when the move was queued that it waits to be sent (clients.md §4): a write
+   * is queued only while the queue holds something or the server is away, so a queue that holds
+   * something once the move returned holds it.
+   */
+  const waitingWords = (moved: string) => (queue.count > 0 ? t('app.nav.moved_waiting', { moved }) : moved);
   /** Says where the row stands now and offers the way back; the way back offers none. */
-  function offerMoved(text: string, back: () => Promise<boolean>) {
-    toast.show({
+  function offerMoved(text: string, back: () => Promise<boolean>): ToastHandle {
+    return toast.show({
       text,
       undo: async () => {
         if (await back()) toast.show({ text: t('app.undo.done'), tone: 'success' });
       },
     });
   }
-  const failed = (error: unknown) => {
-    // Offline a move is refused rather than queued (the push frame carries no move of a page, a
-    // board or a container), so the sidebar says that, not only that the server is away.
-    rankFailure = needsConnection(error as never) ? t('app.nav.move_offline') : renderProblem(error as never, messages).message;
-    announcer.say(rankFailure);
+  const failed = (error: unknown, part: MovePart = 'workspace') => {
+    // Offline a move is queued where the server applies moves from the queue and the copy holds the
+    // place; otherwise it is refused, and the sidebar says that, not only that the server is away.
+    const text = needsConnection(error as never) ? t('app.nav.move_offline') : renderProblem(error as never, messages).message;
+    rankFailure = { text, part };
+    announcer.say(text);
   };
 
   /** `Alt+↑/↓` or a drag among hubs or a hub's collections: the writes the page menu sends. */
@@ -670,18 +744,19 @@
     const from = siblings.findIndex((each) => each.id === id);
     rankFailure = undefined;
     try {
-      if (container.type === 'HUB') await containers.reorder(id, siblings, to, crypto.randomUUID());
-      else if (container.parent_id) await containers.move(id, container.parent_id, anchorFor(siblings, id, to), crypto.randomUUID());
+      // A rank within the level is a reorder for a hub and a collection alike, which offline is queued
+      // (C-97); a collection's `:move` is the change of hub, which stays online.
+      if (container.type === 'HUB' || container.parent_id) await containers.reorder(id, siblings, to, crypto.randomUUID());
     } catch (error) {
-      failed(error);
+      failed(error, container.parent_id ? 'collections' : 'workspace');
       return false;
     }
     land(id);
-    const said = t('app.nav.moved_top', { position: to + 1, count: siblings.length });
+    const said = waitingWords(t('app.nav.moved_top', { position: to + 1, count: siblings.length }));
     if (isUndo || from < 0) announcer.say(said);
     else {
       const parent = container.parent_id;
-      offerMoved(said, () => rank(id, parent ? containers.collectionsOf(parent) : containers.hubs.filter((each) => !live.hasLost(each.id)), from, true));
+      movedToast = offerMoved(said, () => rank(id, parent ? containers.collectionsOf(parent) : containers.hubs.filter((each) => !live.hasLost(each.id)), from, true));
     }
     return true;
   }
@@ -819,6 +894,7 @@
     badge: privateBadge(each),
     figure: '›',
     figureLabel: t('app.nav.open_level', { name: each.name }),
+    ...waitingOf(each.id),
   });
   const hubNodes = $derived(orderedHubs.map(hubNode));
   const hiddenHubNodes = $derived(hubSets.more.map((each) => ({ ...hubNode(each), figure: undefined, figureLabel: undefined })));
@@ -1017,6 +1093,7 @@
         color: each.color_token ?? DEFAULT_TILE,
         part: 'collections',
         canHoldChildren: false,
+        ...waitingOf(each.id),
         figure: figure.text,
         isFigureUrgent: figure.isUrgent,
         badge: sprinting[each.id] ? { icon: 'repeat', label: t('app.nav.runs_sprints') } : desk ? { icon: 'inbox', label: t('app.nav.desk_mark') } : undefined,
@@ -1372,6 +1449,12 @@
   <NavItem label={t('app.nav.more_count', { count: hidden })} icon="ellipsis" size="touch" isDrillDown onnavigate={onselect} />
 {/snippet}
 
+{#snippet waitingPart(size: 'md' | 'touch', label: string)}
+  <!-- A part whose read is still on its way, asked again after a refusal included: three quiet
+       rows, never the offer to make the first one (scene live-sidebar-loading). -->
+  <NavGroup {label} {size}><li class="waiting" aria-busy="true"><Skeleton lines={3} shape="text" /></li></NavGroup>
+{/snippet}
+
 {#snippet firstOne(size: 'md' | 'touch', label: string, onselect: () => void)}
   <!-- An empty part for whoever may fill it: *Create the first page*, *Write the first post*. -->
   <NavItem {label} icon="plus" tone="link" {size} onnavigate={onselect} />
@@ -1481,6 +1564,8 @@
         {/each}
       </NavGroup>
       </div>
+    {:else if containers.isLevelLoading(hub.id) && !reordering}
+      {@render waitingPart('touch', t('app.nav.collections'))}
     {:else if mayStructure && !reordering}
       <NavGroup label={t('app.nav.collections')} size="touch">
         <NavItem label={t('app.nav.create_first_collection')} icon="plus" tone="link" size="touch" onnavigate={() => { collectionHubId = hub.id; isCreatingCollection = true; }} />
@@ -1503,6 +1588,8 @@
         {/if}
       </NavGroup>
       </div>
+    {:else if !(isPagesRead && isBoardsRead) && !reordering}
+      {@render waitingPart('touch', t(contentsWord))}
     {:else if contentsAdd && !reordering}
       <NavGroup label={t(contentsWord)} size="touch">
         {@render firstOne('touch', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
@@ -1516,6 +1603,8 @@
         {/each}
         {#if postNodes.length > POSTS_SHOWN}{@render phoneMore(postNodes.length - POSTS_SHOWN, allPosts)}{/if}
       </NavGroup>
+    {:else if !isPostsRead && !reordering}
+      {@render waitingPart('touch', t('app.posts.nav_section'))}
     {:else if mayWritePosts && !reordering}
       <NavGroup label={t('app.posts.nav_section')} size="touch">
         {@render firstOne('touch', t('app.posts.create_first'), () => void writePost())}
@@ -1564,7 +1653,7 @@
       {#each stepRows as node (node.id)}
         <NavItem id={node.id} label={node.title} icon={node.kind === 'page' ? 'file-text' : 'frame'} href={contentPath(node)} size="touch" onnavigate={() => !reordering && onnavigate(contentPath(node))}
           isReordering={reordering === 'contents'} dropState={phoneDrop(node.id)} onpointerdown={(event) => beginReorder(event, node.id)} onmovekey={reordering ? (key) => reorderKey(node.id, key) : undefined}
-          waitingLabel={pendingContent?.isWaiting && pendingContent.id === node.id ? t('app.nav.waiting') : undefined}
+          waitingLabel={pendingContent?.isWaiting && pendingContent.id === node.id ? t('app.nav.waiting') : waitingOf(node.id).waitingLabel}
           descendLabel={node.children.length > 0 && !reordering ? t('app.nav.descend', { name: node.title }) : undefined}
           ondescend={node.children.length > 0 && !reordering ? () => onnavigate(contentsStep(hub.id, node.id)) : undefined} />
       {/each}
@@ -1766,12 +1855,14 @@
           bind:filter={collectionFilter}
         />
         </div>
+      {:else if containers.isLevelLoading(hub.id)}
+        {@render waitingPart('md', t('app.nav.collections'))}
       {:else if mayStructure}
         <NavGroup label={t('app.nav.collections')} add={{ label: t('app.nav.new_collection_short'), onselect: () => { collectionHubId = hub.id; isCreatingCollection = true; } }}>
           <NavItem label={t('app.nav.create_first_collection')} icon="plus" tone="link" onnavigate={() => { collectionHubId = hub.id; isCreatingCollection = true; }} />
         </NavGroup>
       {/if}
-      {#if rankFailure}<p class="failure">{rankFailure}</p>{/if}
+      {#if rankFailure?.part === 'collections'}<p class="failure">{rankFailure.text}</p>{/if}
 
       {#if contentTree.length > 0}
         <NavGroup
@@ -1805,11 +1896,14 @@
           bind:kind={contentsKind}
           kindLabel={t('app.nav.kind_label')}
         />
+      {:else if !(isPagesRead && isBoardsRead)}
+        {@render waitingPart('md', t(contentsWord))}
       {:else if contentsAdd}
         <NavGroup label={t(contentsWord)} add={contentsAdd}>
           {@render firstOne('md', t(isWiki ? 'app.nav.create_first_page' : 'app.nav.create_first_note'), () => hubId && onnavigate(createPath(hubId, 'page')))}
         </NavGroup>
       {/if}
+      {#if rankFailure?.part === 'contents'}<p class="failure">{rankFailure.text}</p>{/if}
       {#if postRows.length > 0}
         <NavGroup
           label={t('app.posts.nav_section')}
@@ -1825,6 +1919,8 @@
           limit={POSTS_SHOWN}
           moreLabel={(hidden) => t('app.nav.more_count', { count: hidden })}
         />
+      {:else if !isPostsRead}
+        {@render waitingPart('md', t('app.posts.nav_section'))}
       {:else if postsAdd}
         <NavGroup label={t('app.posts.nav_section')} add={postsAdd}>
           {@render firstOne('md', t('app.posts.create_first'), () => void writePost())}
@@ -1917,7 +2013,7 @@
           {/if}
         {/if}
       </NavGroup>
-      {#if rankFailure}<p class="failure">{rankFailure}</p>{/if}
+      {#if rankFailure?.part === 'workspace'}<p class="failure">{rankFailure.text}</p>{/if}
     </NavLevel>
   {/if}
 
@@ -1994,9 +2090,10 @@
   .foot { border-block-start: var(--bw-hairline) solid var(--border-subtle); }
   .grow { flex: 1; min-block-size: 0; overflow-y: auto; }
   .pad { padding: var(--sp-150); }
+  .waiting { list-style: none; padding: var(--sp-100) var(--sp-150); }
   .flyout { list-style: none; }
   .quiet { list-style: none; padding: var(--sp-050) var(--sp-100); color: var(--text-subtle); font-size: var(--fs-075); }
-  .failure { margin: 0; padding-inline: var(--sp-100); color: var(--text-danger); font-size: var(--fs-075); }
+  .failure { margin: var(--sp-050) var(--sp-100); color: var(--text-danger); font-size: var(--fs-075); }
 
   /* ---- The phone's Browse steps (§9): cards of 44 px rows, as the mockup's phone screens. ---- */
   .phone { display: flex; flex-direction: column; padding-block-end: calc(var(--density-control-md-min) + var(--sp-200)); }

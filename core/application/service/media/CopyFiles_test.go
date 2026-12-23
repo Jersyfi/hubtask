@@ -77,7 +77,8 @@ func TestOnlyAnOfficeFileIsCopiedAsTheCallersOwn(t *testing.T) {
 		t.Fatalf("the copy %+v", copied)
 	}
 	if copied.Status != domain.StatusReady || copied.Usage != domain.UsageAttachment || copied.CreatedBy != accountID ||
-		copied.FileName != "offer.docx" || copied.TenantID != tenantID || !copied.CreatedAt.Equal(now) {
+		copied.FileName != "offer.docx" || copied.TenantID != tenantID || !copied.CreatedAt.Equal(now) ||
+		copied.CopiedFrom != files["offer.docx"] {
 		t.Errorf("the copy's record %+v", copied)
 	}
 	if copied.StorageKey == records.stored[files["offer.docx"]].StorageKey || string(bytes.content[copied.StorageKey]) != "offer.docx" {

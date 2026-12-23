@@ -39,6 +39,21 @@ type MediaObjects interface {
 	Claim(ctx context.Context, id shared.ID) error
 }
 
+// HolderWriters is the media module's one answer to whether a person may change a place that holds
+// a file - an entry, a board, a page or an inventory object (media.WopiHost.WritesAHolder).
+type HolderWriters interface {
+	WritesAHolder(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (bool, error)
+}
+
+// FileCopier copies the ready office files among some uploads as the actor's own and answers each
+// copied file's copy (media.CopyFiles).
+type FileCopier interface {
+	CopyOfficeFiles(ctx context.Context, actor appshared.ActorContext, ids []shared.ID) (map[shared.ID]shared.ID, error)
+}
+
+// pageHolder names a page as the place a file is put (UC-MED-06).
+func pageHolder(pageID shared.ID) string { return "page:" + pageID.String() }
+
 func mediaNotFound() error { return shared.ErrNotFound.WithDetail("pages.media_not_found") }
 
 // AttachPageMedia makes a confirmed upload one of a page's pictures and files, so that the page's
@@ -46,23 +61,26 @@ func mediaNotFound() error { return shared.ErrNotFound.WithDetail("pages.media_n
 //
 // Holding is what grants reading, so it is judged here and not by the body: the object is one the
 // writer uploaded, or one a page they may read already holds - a picture copied from one page to
-// another. Anything else is not found, as GetMedia answers it (T-04).
+// another. Anything else is not found, as GetMedia answers it (T-04). An office file somebody else
+// uploaded, where the writer may change none of the places that hold it, is attached as the page's
+// own copy: an edit rewrites the file in place, and the page's writers would edit a file they may
+// only read (UC-DOC-14 check 5).
 type AttachPageMedia struct{ Space Space }
 
-// Execute attaches the object.
-func (h AttachPageMedia) Execute(ctx context.Context, actor appshared.ActorContext, pageID, mediaID shared.ID) error {
+// Execute attaches the object and answers the one the page holds: the object, or its copy.
+func (h AttachPageMedia) Execute(ctx context.Context, actor appshared.ActorContext, pageID, mediaID shared.ID) (shared.ID, error) {
 	if h.Space.Media == nil {
-		return mediaNotFound()
+		return "", mediaNotFound()
 	}
 	if err := actor.RequireScope(pagesWrite); err != nil {
-		return err
+		return "", err
 	}
 	page, err := h.Space.placeOf(ctx, actor, pageID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := h.Space.authorizeWrite(ctx, actor, page.HubID, page.ID, PageMediaAttachedAction, pageTarget); err != nil {
-		return err
+		return "", err
 	}
 	var object media.Object
 	var holders []shared.ID
@@ -75,26 +93,30 @@ func (h AttachPageMedia) Execute(ctx context.Context, actor appshared.ActorConte
 		return err
 	})
 	if errors.Is(err, shared.ErrNotFound) || (err == nil && (object.Status != media.StatusReady || object.DeletedAt != nil)) {
-		return mediaNotFound()
+		return "", mediaNotFound()
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 	// The page holds it already: a retry, answered as the first attach was, full page or not.
 	if slices.Contains(holders, page.ID) {
-		return nil
+		return mediaID, nil
 	}
 	if object.CreatedBy != actor.AccountID {
 		mayRead, err := h.Space.readsAnyPage(ctx, actor, holders)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if !mayRead {
-			return mediaNotFound()
+			return "", mediaNotFound()
 		}
 	}
+	attaching, err := h.ownCopy(ctx, actor, object)
+	if err != nil {
+		return "", err
+	}
 	now := h.Space.Clock.Now()
-	return h.Space.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+	return attaching, h.Space.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		if _, err := h.Space.find(ctx, page.ID, true); err != nil {
 			return err
 		}
@@ -106,16 +128,44 @@ func (h AttachPageMedia) Execute(ctx context.Context, actor appshared.ActorConte
 			return shared.ErrConflict.WithDetail("pages.media_full").
 				WithParams(map[string]string{"maximum": strconv.Itoa(MaxMediaPerPage)})
 		}
-		if err := h.Space.Pages.AttachMedia(ctx, page.ID, mediaID); err != nil {
+		if err := h.Space.Pages.AttachMedia(ctx, page.ID, attaching); err != nil {
 			return err
 		}
-		if err := mediarepo.ClaimInOrder(ctx, h.Space.Media, []shared.ID{mediaID}, nil); err != nil {
+		if err := mediarepo.ClaimPlaced(ctx, h.Space.Media, attaching, pageHolder(page.ID), nil); err != nil {
 			return err
 		}
 		return h.Space.record(ctx, actor, PageMediaAttachedAction, pageTarget, page.ID, []audit.Change{
-			{Field: "media_id", Classification: audit.Open, To: mediaID.String()},
+			{Field: "media_id", Classification: audit.Open, To: attaching.String()},
 		}, now)
 	})
+}
+
+// ownCopy answers the file the page attaches: the object, or for an office file somebody else
+// uploaded whose places the writer may change none of, a copy of the writer's own. Copied outside
+// any transaction, as storage is. Pictures and other files stay shared.
+func (h AttachPageMedia) ownCopy(ctx context.Context, actor appshared.ActorContext, object media.Object) (shared.ID, error) {
+	if object.CreatedBy == actor.AccountID || !media.IsOfficeFile(object.ContentType, object.FileName) {
+		return object.ID, nil
+	}
+	if h.Space.Writers != nil {
+		writes, err := h.Space.Writers.WritesAHolder(ctx, actor, object.ID)
+		if err != nil || writes {
+			return object.ID, err
+		}
+	}
+	if h.Space.Copier == nil {
+		return object.ID, nil
+	}
+	copies, err := h.Space.Copier.CopyOfficeFiles(ctx, actor, []shared.ID{object.ID})
+	if err != nil {
+		return "", err
+	}
+	// A file not copied - no longer ready - is not put as itself in the copy's place.
+	copied, ok := copies[object.ID]
+	if !ok {
+		return "", media.NotReady()
+	}
+	return copied, nil
 }
 
 // Descriptor is the catalogue entry.
@@ -123,9 +173,12 @@ func (h AttachPageMedia) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: AttachPageMediaName, Permission: service.PermissionWriteItems,
 		Summary: "Makes a confirmed upload one of a page's pictures and files, so that the page's body draws it " +
-			"and every reader of the page may read it: one the caller uploaded, or one a page they may read holds.",
-		SideEffects: "Writes the holding and an audit entry.",
-		TokenScope:  pagesWrite,
+			"and every reader of the page may read it: one the caller uploaded, or one a page they may read holds. An " +
+			"office file the caller may change at no place that holds it is attached as the page's own copy, which " +
+			"placed_media_id names.",
+		SideEffects: "Writes the holding and an audit entry; for an office file it attaches as a copy, stores the " +
+			"copy, which counts against the workspace's storage.",
+		TokenScope: pagesWrite,
 		Input: []usecase.Field{
 			{Name: "page_id", Kind: usecase.KindID, Required: true, Description: "The page."},
 			{Name: "media_id", Kind: usecase.KindID, Required: true, Description: "A confirmed upload."},
@@ -140,10 +193,11 @@ func (h AttachPageMedia) Descriptor() usecase.Descriptor {
 			if err != nil {
 				return nil, err
 			}
-			if err := h.Execute(ctx, actor, page, object); err != nil {
+			placed, err := h.Execute(ctx, actor, page, object)
+			if err != nil {
 				return nil, err
 			}
-			return usecase.Output{"media_id": object.String()}, nil
+			return usecase.Output{"media_id": object.String(), "placed_media_id": placed.String()}, nil
 		}),
 	}, base)
 }
@@ -221,7 +275,7 @@ func (s Space) placeCoverFile(ctx context.Context, pageID, mediaID shared.ID) er
 		return err
 	}
 	// Claimed before the write commits; a file marked meanwhile is refused at the cover's key.
-	return mediarepo.ClaimInOrder(ctx, s.Media, []shared.ID{mediaID}, func(shared.ID) string { return "/cover/key" })
+	return mediarepo.ClaimPlaced(ctx, s.Media, mediaID, pageHolder(pageID), func(shared.ID) string { return "/cover/key" })
 }
 
 // readsAnyPage answers, without a record, whether the actor reads one of the pages: admitted by

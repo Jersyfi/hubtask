@@ -42,11 +42,19 @@ type Files interface {
 	AdjustRefCount(ctx context.Context, id shared.ID, delta int) error
 }
 
+// FilePlacing is the media module's one answer to how a person puts a file they name at a place:
+// refused as not found where they neither uploaded it nor read it at a place that holds it, as
+// their own copy of an office file they may change at no place that holds it (UC-MED-06).
+type FilePlacing interface {
+	Place(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) (shared.ID, error)
+}
+
 // AttachCiMedia puts a confirmed upload on an object, so that every reader of its hub reads it.
 //
-// Holding is what grants reading, so it is judged here: the upload is one the writer made, or one
-// an object of a hub they read already holds. Anything else is not found, as GetMedia answers it
-// (T-04). The bytes are shared, never copied; the reference count moves with the link.
+// Holding is what grants reading, so it is judged here, by FilePlacing: the upload is one the
+// writer made, or one a place they read already holds. Anything else is not found, as GetMedia
+// answers it (T-04). The bytes are shared, but for the writer's own copy of an office file the
+// placing answers; the reference count moves with the link.
 type AttachCiMedia struct{ Inventory Inventory }
 
 // DetachCiMedia takes a file off an object. The upload stays - other things may hold it - and one
@@ -81,7 +89,19 @@ func (s Inventory) changeFiles(ctx context.Context, actor appshared.ActorContext
 		return nil, err
 	}
 	if attach {
-		if err := s.mayHold(ctx, actor, mediaID); err != nil {
+		admitted := false
+		// Outside the transaction, as storage is: a copy is written before the object holds it.
+		if s.Placing != nil {
+			placed, err := s.Placing.Place(ctx, actor, mediaID)
+			if errors.Is(err, shared.ErrNotFound) {
+				return nil, filesNotFound()
+			}
+			if err != nil {
+				return nil, err
+			}
+			mediaID, admitted = placed, true
+		}
+		if err := s.mayHold(ctx, actor, mediaID, admitted); err != nil {
 			return nil, err
 		}
 	}
@@ -143,12 +163,12 @@ func (s Inventory) linkFile(ctx context.Context, ciID, mediaID shared.ID, attach
 	if err != nil || !added {
 		return false, err
 	}
-	return true, mediarepo.ClaimInOrder(ctx, s.Files, []shared.ID{mediaID}, nil)
+	return true, mediarepo.ClaimPlaced(ctx, s.Files, mediaID, "ci:"+ciID.String(), nil)
 }
 
-// mayHold refuses an upload the media context does not stand behind, or one the writer neither
-// made nor reads on an object of a hub they read.
-func (s Inventory) mayHold(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID) error {
+// mayHold refuses an upload the media context does not stand behind, or, where the placing has not
+// admitted it, one the writer neither made nor reads on an object of a hub they read.
+func (s Inventory) mayHold(ctx context.Context, actor appshared.ActorContext, mediaID shared.ID, admitted bool) error {
 	var object media.Object
 	var hubs []shared.ID
 	err := s.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
@@ -165,7 +185,7 @@ func (s Inventory) mayHold(ctx context.Context, actor appshared.ActorContext, me
 	if err != nil {
 		return err
 	}
-	if object.DeletedAt != nil || (object.CreatedBy != actor.AccountID && !s.readsAnyHub(ctx, actor, hubs)) {
+	if object.DeletedAt != nil || (!admitted && object.CreatedBy != actor.AccountID && !s.readsAnyHub(ctx, actor, hubs)) {
 		return filesNotFound()
 	}
 	return object.Attachable(media.UsageAttachment)
@@ -235,13 +255,16 @@ func (h AttachCiMedia) Descriptor() usecase.Descriptor {
 	return descriptor(usecase.Descriptor{
 		Name: AttachCiMediaName, Permission: service.PermissionWriteItems,
 		Summary: "Puts a confirmed upload on a configuration item, so that every reader of its hub may read it: one " +
-			"the caller uploaded, or one an object of a hub they read holds. Idempotent. The bytes are shared, never " +
-			"copied - attaching raises the upload's reference count.",
-		SideEffects: "Writes the link, raises the reference count, a step of the object's history and an audit entry.",
-		TokenScope:  cisWrite,
-		Input:       filesInput("attach"),
-		Audit:       usecase.AuditDeclaration{Action: CIFileAttachedAction, TargetType: ciTarget, Severity: audit.SeverityInfo, Required: true},
-		Handler:     filesHandler(h.Execute),
+			"the caller uploaded, or one a place they read holds. Idempotent. An office file the caller may change " +
+			"at no place that holds it is put on as the caller's own copy; every other file is shared - attaching " +
+			"raises the upload's reference count.",
+		SideEffects: "Writes the link, raises the reference count, a step of the object's history and an audit " +
+			"entry; for an office file it puts on as a copy, stores the copy, which counts against the workspace's " +
+			"storage.",
+		TokenScope: cisWrite,
+		Input:      filesInput("attach"),
+		Audit:      usecase.AuditDeclaration{Action: CIFileAttachedAction, TargetType: ciTarget, Severity: audit.SeverityInfo, Required: true},
+		Handler:    filesHandler(h.Execute),
 	})
 }
 

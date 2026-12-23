@@ -25,7 +25,7 @@
 
   const { source, lock, value, atHub = false }: Props = $props();
 
-  const chip = $derived(chipCodes({ source, lock }, { operates: manifest.isInstanceReachable, atHub }));
+  const chip = $derived(chipCodes({ source, lock }, { operates: manifest.isInstanceReachable, atHub, single: manifest.isSingleTenant }));
 </script>
 
 {#if chip}

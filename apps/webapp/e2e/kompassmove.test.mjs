@@ -4,18 +4,22 @@
 // Moving in the navigation concept's sidebar (UC-WRK-38, UC-CNV-10 check 6, UC-WRK-37 check 6,
 // UC-WRK-39 checks 6-8): the contents dragged and keyed with their zones, refusals, Esc and Undo;
 // Move to… with its greyed places; hubs, stars and products ordered; a collection to another hub
-// through the pre-check. `SHOTS=<dir>` also writes the screenshots the mockup is compared with.
+// through the pre-check; offline a move waits and is sent (UC-WRK-38 check 8). `SHOTS=<dir>` also
+// writes the screenshots the mockup is compared with.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
 
-import { id, IT, PD, OTHERS, WEB, HUBS, COLLECTIONS, PD_PAGES, PD_BOARDS, ALL, served, open, side } from './kompassstub.mjs';
+import { copyHolds } from './fixture.mjs';
+import { id, ACCOUNT, IT, PD, OTHERS, WEB, MOBILE, DESIGN, HUBS, COLLECTIONS, PD_PAGES, PD_BOARDS, ALL, served, open, side } from './kompassstub.mjs';
 
 const SHOTS = process.env.SHOTS;
 const PEOPLE = OTHERS[1];
 const FINANCE = OTHERS[2];
+/** The hub list's `viewer` as the memberships below give it: no role at Finance. */
+const ROLES = { [FINANCE.id]: null };
 
 test.after(() => served.close());
 
@@ -94,7 +98,7 @@ async function expectLine(page, target, share) {
 test('UC-WRK-38 checks 1-5, UC-CNV-10 check 6: a page carried into a folded page, the reason on a board, Esc, Undo and Cmd/Ctrl+Z', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
   t.after(close);
   await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
   // Check 1: the grip only where ordering is allowed, and a short press stays a click.
@@ -147,7 +151,7 @@ test('UC-WRK-38 checks 1-5, UC-CNV-10 check 6: a page carried into a folded page
 test('UC-WRK-38 checks 6 and 8: Alt+arrows indent a page, M offers greyed places, a move shows waiting until answered', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
   t.after(close);
   await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
   // Check 8: the move stands at once with *waiting* until the server answers.
@@ -180,7 +184,7 @@ test('UC-WRK-38 checks 6 and 8: Alt+arrows indent a page, M offers greyed places
 test('UC-WRK-38 check 7, UC-WRK-37 check 6: hubs ordered in the shared order with Undo, stars and products personally', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, written, close } = await open(browser, { modulesOn: ALL, owner: true, extra: record.extra, stars: [{ kind: 'HUB', id: IT.id }, { kind: 'COLLECTION', id: WEB.id }] });
+  const { page, failures, written, close } = await open(browser, { roles: ROLES, modulesOn: ALL, owner: true, extra: record.extra, stars: [{ kind: 'HUB', id: IT.id }, { kind: 'COLLECTION', id: WEB.id }] });
   t.after(close);
   const hubs = side(page).getByRole('tree', { name: 'Hubs' });
   await hubs.getByRole('treeitem', { name: /^IT operations/ }).waitFor({ timeout: 10_000 });
@@ -285,7 +289,7 @@ async function walkMoveDialog(page, record, isPhone) {
 test('UC-WRK-39 checks 6-8: M on a collection row opens the move with its pre-check', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder({ preview: PREVIEW });
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
   t.after(close);
   const web = side(page).getByRole('tree', { name: 'Collections of Product development' }).getByRole('treeitem', { name: /^Web app/ });
   await web.waitFor({ timeout: 10_000 });
@@ -296,7 +300,7 @@ test('UC-WRK-39 checks 6-8: M on a collection row opens the move with its pre-ch
 });
 
 const phone = (browser, path, options) =>
-  open(browser, { path, modulesOn: ALL, owner: true, width: 390, height: 844, hasTouch: true, ready: (page) => page.locator('[data-phone-bar]'), ...options });
+  open(browser, { roles: ROLES, path, modulesOn: ALL, owner: true, width: 390, height: 844, hasTouch: true, ready: (page) => page.locator('[data-phone-bar]'), ...options });
 
 test('UC-WRK-38 check 9, UC-WRK-39 check 8: a long press opens the row\'s sheet; Move to… names the destination on its button', async (t) => {
   const browser = await sharedChromium(t);
@@ -344,24 +348,228 @@ test('UC-WRK-38 check 9: Change order opens reorder mode - grips at the end, Don
   await page.mouse.move(grip.x + grip.width / 2, first.y + 4, { steps: 6 });
   await page.mouse.up();
   await page.getByRole('button', { name: 'Undo' }).waitFor();
-  assert.match(record.moves.at(-1).path, /^\/containers\/[^/]+:move$/);
+  // Within its hub a collection is ranked, never moved: a reorder, which waits offline (C-97).
+  assert.match(record.moves.at(-1).path, /^\/containers\/[^/]+:reorder$/);
   assert.ok(lastName.length > 0);
   await page.getByRole('button', { name: 'Done' }).click();
   await page.locator('.reorder').first().waitFor({ state: 'detached' });
   assert.deepEqual(failures, []);
 });
 
-test('UC-WRK-38 check 8: offline a move is not kept to send later, and the sidebar says so', async (t) => {
+/**
+ * The server for an offline move: the device's pushes recorded, each move answered as `answer`
+ * says, and the contents read from what the pushes placed. `state.offline` cuts every request
+ * off, as a dropped network would, while the app itself stays loaded and can be reloaded.
+ */
+function pushing(record, answer) {
+  const pushes = [];
+  const placed = new Map();
+  const extra = async (route, request, url) => {
+    if (record.state.offline) return route.abort('internetdisconnected'), true;
+    const path = url.pathname.replace('/api/v1', '');
+    if (path === '/sync:push' && request.method() === 'POST') {
+      const sent = request.postDataJSON();
+      pushes.push(sent);
+      const results = sent.mutations.map((mutation) => {
+        const result = answer(mutation);
+        if (result.result === 'APPLIED') placed.set(mutation.entity_id, result.server_state);
+        return { op_id: mutation.op_id, entity_id: mutation.entity_id, ...result };
+      });
+      return route.fulfill({ json: { results, cursor: 'c-e2e' } }), true;
+    }
+    if (path === `/hubs/${PD.id}/pages` && request.method() === 'GET' && !url.searchParams.has('templates')) {
+      return route.fulfill({ json: { data: PD_PAGES.map((each) => placed.get(each.id) ?? each), page: { next_cursor: null, has_more: false } } }), true;
+    }
+    return record.extra(route, request, url);
+  };
+  return { pushes, extra };
+}
+
+const ONBOARDING = PD_PAGES.find((each) => each.title === 'Onboarding');
+const trigger = (page) => page.locator('.sync .trigger');
+const waitingSaid = (page, words) => page.waitForFunction((said) => document.querySelector('.sync .trigger')?.getAttribute('aria-label')?.includes(said), words, { timeout: 15_000 });
+
+test('UC-WRK-38 check 8: offline a page\'s and a collection\'s move stand at once, wait through a reload and are sent once on return', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const server = pushing(record, (mutation) => ({
+    result: 'APPLIED',
+    server_state: mutation.kind === 'PAGE_MOVE' ? { ...ONBOARDING, parent_id: id(316), position: 'a316V', version: 2 } : { ...DESIGN, order_key: 'a211V', version: 2 },
+  }));
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
   t.after(close);
   await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
+  await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
+  // The snapshot is complete once its cursor is held: before, the copy is still being filled.
+  await copyHolds(page, 'meta', 'position', ACCOUNT.id);
+  await page.locator('.sync .trigger[data-connection="connected"]').waitFor({ timeout: 15_000 });
+  await copyHolds(page, 'containers', DESIGN.id, ACCOUNT.id);
+  record.state.offline = true;
+
+  // The page indented by keys: it stands under Architecture decisions at once, marked waiting.
+  await row(page, 'Onboarding').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await row(page, 'Onboarding').locator('.waiting').waitFor({ state: 'attached', timeout: 10_000 });
+  assert.equal(await row(page, 'Onboarding').getAttribute('aria-level'), '2');
+  assert.equal(await side(page).locator('.failure').count(), 0, 'the sidebar said a move needs a connection');
+  // The announcer says the new place and that it waits to be sent (clients.md §4, keyboard).
+  await page.waitForFunction(() => /Moved\. Position .* Waiting to be sent\./.test(document.querySelector('.announcement')?.textContent ?? ''), null, { timeout: 10_000 });
+  // Queued before the next move is made: the order made is the order sent.
+  await waitingSaid(page, '1 change is waiting to be sent');
+  // A collection ranked by keys within its hub: Design above Mobile.
+  const design = () => side(page).getByRole('tree', { name: 'Collections of Product development' }).getByRole('treeitem', { name: /^Design/ });
+  await design().focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await design().locator('.waiting').waitFor({ state: 'attached', timeout: 10_000 })
+  await waitingSaid(page, '2 changes are waiting to be sent');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-move-offline-wait.png` });
+  await trigger(page).click();
+  const waiting = page.locator('.list.queued');
+  await waiting.waitFor({ timeout: 10_000 });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-queue-panel-wait.png` });
+  const listed = await waiting.innerText();
+  assert.ok(listed.includes('Page moved') && listed.includes('Onboarding'), listed);
+  assert.ok(listed.includes('Order in the sidebar changed') && listed.includes('Design'), listed);
+  await page.keyboard.press('Escape');
+
+  // A reload keeps both, drawn from the copy.
+  await page.reload();
+  await waitingSaid(page, '2 changes are waiting to be sent');
+  await design().locator('.waiting').waitFor({ state: 'attached', timeout: 15_000 });
+  assert.deepEqual(record.moves, [], 'a move left while the server was away');
+
+  // Back online: both sent once, in the order made, and the marks go.
+  record.state.offline = false;
+  await page.waitForFunction(() => !document.querySelector('.sync .trigger')?.getAttribute('aria-label')?.includes('waiting to be sent'), null, { timeout: 30_000 });
+  const sent = server.pushes.flatMap((push) => push.mutations).map(({ kind, entity_id: entityId, payload }) => ({ kind, entityId, payload }));
+  assert.deepEqual(sent, [
+    { kind: 'PAGE_MOVE', entityId: ONBOARDING.id, payload: { parent_id: id(316) } },
+    { kind: 'CONTAINER_REORDER', entityId: DESIGN.id, payload: { before_container_id: MOBILE.id } },
+  ]);
+  assert.deepEqual(record.moves, [], 'a move was also sent directly');
+  await design().locator('.waiting').waitFor({ state: 'detached', timeout: 10_000 });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-move-offline-sent.png` });
+  assert.deepEqual(failures, []);
+});
+
+test('UC-WRK-38 check 8: a move refused on its return goes back where the server keeps it and says why', async (t) => {
+  const browser = await sharedChromium(t);
+  const record = recorder();
+  const server = pushing(record, () => ({
+    result: 'REJECTED', error: { code: 'validation_failed', message_code: 'pages.parent_cycle' }, server_state: ONBOARDING,
+  }));
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
+  t.after(close);
+  await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
+  await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
+  // The snapshot is complete once its cursor is held: before, the copy is still being filled.
+  await copyHolds(page, 'meta', 'position', ACCOUNT.id);
+  await page.locator('.sync .trigger[data-connection="connected"]').waitFor({ timeout: 15_000 });
+  record.state.offline = true;
+  // The browser offline as well: its return is what sends the queue at once.
+  await page.context().setOffline(true);
+  await row(page, 'Onboarding').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await row(page, 'Onboarding').locator('.waiting').waitFor({ state: 'attached', timeout: 10_000 });
+  await waitingSaid(page, '1 change is waiting to be sent');
+
+  // Every sentence the announcer says, kept: a later one replaces it in the region.
+  await page.evaluate(() => {
+    const region = document.querySelector('.announcement');
+    window.said = [];
+    new MutationObserver(() => window.said.push(region.textContent)).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+  record.state.offline = false;
+  await page.context().setOffline(false);
+  const why = 'A page cannot sit under itself or one of its own pages.';
+  await page.waitForFunction((words) => window.said.some((each) => each.includes(words)), why, { timeout: 30_000 })
+  assert.equal(server.pushes.length, 1);
+  await row(page, 'Onboarding').locator('.waiting').waitFor({ state: 'detached', timeout: 10_000 });
+  assert.equal(await row(page, 'Onboarding').getAttribute('aria-level'), '1', 'the row is not back where the server keeps it');
+  // The scene draws no toast once refused: an *Undo* would move the row again.
+  assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0, 'the move\'s Undo outlived its refusal');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-move-offline-refused.png` });
+  await trigger(page).click();
+  await page.getByText('1 change not accepted').first().waitFor({ timeout: 10_000 });
+  await page.locator('.list').getByText(why).first().waitFor({ timeout: 10_000 });
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-queue-panel-refused.png` });
+
+  // Said once: after a reload the refusal is still listed and not said again.
+  await page.addInitScript(heard);
+  await page.reload();
+  await trigger(page).click();
+  await page.getByText('1 change not accepted').first().waitFor({ timeout: 15_000 });
+  await page.locator('.list').getByText(why).first().waitFor({ timeout: 10_000 });
+  await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
+  assert.ok(!(await page.evaluate(() => window.heard)).some((each) => each.includes(why)), 'the refusal was said again after a reload');
+  assert.deepEqual(record.moves, []);
+  assert.deepEqual(failures, []);
+});
+
+/** Before the app starts: every sentence the announcement region holds, kept in `window.heard`. */
+function heard() {
+  window.heard = [];
+  new MutationObserver(() => {
+    const said = document.querySelector('.announcement')?.textContent ?? '';
+    if (said && window.heard.at(-1) !== said) window.heard.push(said);
+  }).observe(document, { childList: true, characterData: true, subtree: true });
+}
+
+test('UC-WRK-38 check 8: a move refused while the phone shows Today, without the tree, is said', async (t) => {
+  const browser = await sharedChromium(t);
+  const record = recorder();
+  const server = pushing(record, () => ({
+    result: 'REJECTED', error: { code: 'validation_failed', message_code: 'pages.parent_cycle' }, server_state: ONBOARDING,
+  }));
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, features: { offline_moves: true }, extra: server.extra });
+  t.after(close);
+  await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
+  await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
+  await copyHolds(page, 'meta', 'position', ACCOUNT.id);
+  await page.locator('.sync .trigger[data-connection="connected"]').waitFor({ timeout: 15_000 });
   record.state.offline = true;
   await page.context().setOffline(true);
   await row(page, 'Onboarding').focus();
   await page.keyboard.press('Alt+ArrowRight');
-  await side(page).locator('.failure', { hasText: 'Moving needs a connection' }).waitFor({ timeout: 10_000 });
+  await row(page, 'Onboarding').locator('.waiting').waitFor({ state: 'attached', timeout: 10_000 });
+  await waitingSaid(page, '1 change is waiting to be sent');
+
+  // The phone's width, on Today: no tree is drawn.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Today' }).click();
+  await page.waitForFunction(() => !document.querySelector('[role="treeitem"]'), null, { timeout: 10_000 });
+  await page.evaluate(heard);
+
+  record.state.offline = false;
+  await page.context().setOffline(false);
+  const why = 'A page cannot sit under itself or one of its own pages.';
+  await page.waitForFunction((words) => window.heard.some((each) => each.includes(words)), why, { timeout: 30_000 });
+  assert.equal(server.pushes.length, 1);
+  assert.deepEqual(record.moves, []);
+  assert.deepEqual(failures, []);
+});
+
+test('UC-WRK-38 check 8: without the feature key, offline a move is not kept to send later, and the sidebar says so', async (t) => {
+  const browser = await sharedChromium(t);
+  const record = recorder();
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  t.after(close);
+  await row(page, 'Onboarding').waitFor({ timeout: 10_000 });
+  await copyHolds(page, 'pages', ONBOARDING.id, ACCOUNT.id);
+  // The snapshot is complete once its cursor is held: before, the copy is still being filled.
+  await copyHolds(page, 'meta', 'position', ACCOUNT.id);
+  await page.locator('.sync .trigger[data-connection="connected"]').waitFor({ timeout: 15_000 });
+  record.state.offline = true;
+  await page.context().setOffline(true);
+  await row(page, 'Onboarding').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  const failure = side(page).locator('.failure', { hasText: 'Moving needs a connection' });
+  await failure.waitFor({ timeout: 10_000 });
+  // Under the tree of the row that was moved, as the scene draws it.
+  const handle = await failure.elementHandle();
+  assert.ok(await row(page, 'Onboarding').evaluate((moved, sentence) => (moved.compareDocumentPosition(sentence) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0, handle),
+    'the sentence stands before the tree of the moved row');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/sync-move-offline-old.png` });
   // It springs back: still at the top, nothing sent.
   assert.equal(await row(page, 'Onboarding').getAttribute('aria-level'), '1');
   assert.equal(record.moves.length, 0);
@@ -373,7 +581,7 @@ test('UC-WRK-38 check 8: offline a move is not kept to send later, and the sideb
 test('UC-WRK-38: a page\'s ⋯ archives it or puts it in the trash, a board\'s only the trash, each with Undo', async (t) => {
   const browser = await sharedChromium(t);
   const record = recorder();
-  const { page, failures, close } = await open(browser, { path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+  const { page, failures, close } = await open(browser, { roles: ROLES, path: `/hubs/${PD.id}`, modulesOn: ALL, owner: true, extra: record.extra });
   t.after(close);
   await row(page, 'Meeting notes').waitFor({ timeout: 10_000 });
   await row(page, 'Meeting notes').hover();
@@ -420,7 +628,7 @@ for (const [kind, gone, name, toast, missing] of [
       if (path === `/${kind}/${gone.id}` && request.method() === 'DELETE') isGone = true;
       return record.extra(route, request, url);
     };
-    const { page, failures, close } = await open(browser, { width: 1280, path: `/${kind}/${gone.id}`, modulesOn: ALL, owner: true, extra });
+    const { page, failures, close } = await open(browser, { roles: ROLES, width: 1280, path: `/${kind}/${gone.id}`, modulesOn: ALL, owner: true, extra });
     t.after(close);
     const passed = [];
     page.on('framenavigated', (frame) => frame === page.mainFrame() && passed.push(new URL(frame.url()).pathname));
@@ -442,7 +650,7 @@ for (const [kind, gone, name, toast, missing] of [
   test(`1280 px: the open ${name} put in the trash from the sidebar does not pull away a reader who went on meanwhile`, async (t) => {
     const browser = await sharedChromium(t);
     const record = recorder();
-    const { page, failures, close } = await open(browser, { width: 1280, path: `/${kind}/${gone.id}`, modulesOn: ALL, owner: true, extra: record.extra });
+    const { page, failures, close } = await open(browser, { roles: ROLES, width: 1280, path: `/${kind}/${gone.id}`, modulesOn: ALL, owner: true, extra: record.extra });
     t.after(close);
     const onboarding = PD_PAGES.find((each) => each.title === 'Onboarding');
     await row(page, gone.title).waitFor({ timeout: 10_000 });

@@ -444,7 +444,9 @@ func TestAFloodingTenantDoesNotMonopoliseTheClaim(t *testing.T) {
 
 	// Its own kind alone: the package's other tests leave due jobs of their own tenants behind, and
 	// with enough of them their first-place rows fill a batch of ten before either tenant here.
-	claimed := claimOf(ctx, t, time.Now().UTC(), time.Minute, 10, queue.Kind("test.fairness"))
+	// Claimed at a moment after both, not the wall clock's: a host that slept between the enqueue
+	// and the claim would otherwise leave the modest tenant's jobs not yet due.
+	claimed := claimOf(ctx, t, moment.Add(2*time.Second), time.Minute, 10, queue.Kind("test.fairness"))
 	if len(claimed) != 10 {
 		t.Fatalf("claimed %d, want the full batch", len(claimed))
 	}
@@ -837,5 +839,33 @@ func TestTheShardsSplitTheOpenKeysByWorkspace(t *testing.T) {
 	}
 	if total != int64(2*len(tenants)) || len(seen) != len(tenants) {
 		t.Errorf("the shards answer %d keys of %d workspaces, want %d of %d", total, len(seen), 2*len(tenants), len(tenants))
+	}
+}
+
+// A request whose dedupe key names a RUNNING job is folded into it, and no job is written: a
+// privacy case started again while the job that set it waiting is still ending would be left
+// with no job. A start again therefore names the wait it answers in its key.
+func TestARequestForARunningJobsKeyIsFoldedIntoIt(t *testing.T) {
+	ctx := context.Background()
+	key := "dsr:" + freshID(t).String()
+	enqueue(ctx, t, queue.Request{Kind: testKind, DedupeKey: key})
+
+	admin := adminPool(ctx, t)
+	if _, err := admin.Exec(ctx, `UPDATE job SET state = 'RUNNING' WHERE kind = $1 AND dedupe_key = $2`,
+		string(testKind), key); err != nil {
+		t.Fatalf("running the job: %v", err)
+	}
+	enqueue(ctx, t, queue.Request{Kind: testKind, DedupeKey: key})
+	enqueue(ctx, t, queue.Request{Kind: testKind, DedupeKey: key + ":2027-01-09T14:02:00Z"})
+
+	var folded, own int
+	if err := admin.QueryRow(ctx,
+		`SELECT count(*) FILTER (WHERE dedupe_key = $2), count(*) FILTER (WHERE dedupe_key <> $2)
+		   FROM job WHERE kind = $1 AND dedupe_key LIKE $2 || '%'`,
+		string(testKind), key).Scan(&folded, &own); err != nil {
+		t.Fatalf("counting: %v", err)
+	}
+	if folded != 1 || own != 1 {
+		t.Errorf("%d jobs under the running key and %d under the wait's, want one each", folded, own)
 	}
 }

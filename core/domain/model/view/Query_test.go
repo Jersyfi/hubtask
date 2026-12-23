@@ -22,6 +22,25 @@ func TestATreeWithoutATextSpellingIsNotWritten(t *testing.T) {
 	}
 }
 
+// A backslash in a phrase escapes the next byte when read, so a phrase that holds one is written
+// with it doubled and reads back as the same query, free words and grouped words alike.
+func TestAPhraseWithABackslashReadsBack(t *testing.T) {
+	for _, text := range []string{`"\\"`, `"a\\b" c`, `-"\\"`, `x (y OR "\\")`, `"\\\\" who: me`} {
+		q, err := ParseQuery(text, "/q")
+		if err != nil {
+			t.Fatalf("%q refused: %v", text, err)
+		}
+		formatted, ok := FormatQuery(q)
+		if !ok {
+			t.Fatalf("%q not written", text)
+		}
+		again, err := ParseQuery(formatted, "/q")
+		if err != nil || !reflect.DeepEqual(again, q) {
+			t.Fatalf("%q written as %q reads otherwise: %#v (%v)", text, formatted, again, err)
+		}
+	}
+}
+
 // A line longer than the bound or not UTF-8 is refused before it is read.
 func TestAQueryOutsideItsBoundsIsRefused(t *testing.T) {
 	if _, err := ParseQuery(strings.Repeat("a ", MaxLineLength), "/q"); err == nil {
@@ -51,6 +70,41 @@ func FuzzParseQuery(f *testing.F) {
 			}
 		}
 	})
+}
+
+// A query that parses is written within the bound and reads back to itself, or it is not written:
+// the writer spells lists wider than the person typed them, so a text near MaxLineLength can grow
+// past it.
+func TestAWrittenQueryReadsBackOrIsNotWritten(t *testing.T) {
+	for name, c := range map[string]struct {
+		text    string
+		written bool
+	}{
+		"kinds written longer":  {"type:task" + strings.Repeat(",task", 789), false},
+		"people written longer": {"who:me" + strings.Repeat(",me", 1299), false},
+		"a short query":         {"who: me, none due: 2026-01-01..+2w sort: -due", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			text := c.text
+			q, err := ParseQuery(text, "/q")
+			if err != nil {
+				t.Fatalf("%d bytes are refused: %v", len(text), err)
+			}
+			formatted, ok := FormatQuery(q)
+			if ok != c.written {
+				t.Fatalf("%d bytes written: %v, want %v", len(text), ok, c.written)
+			}
+			if !ok {
+				return
+			}
+			if len(formatted) > MaxLineLength {
+				t.Fatalf("%d bytes are written as %d, past the bound of %d", len(text), len(formatted), MaxLineLength)
+			}
+			if again, err := ParseQuery(formatted, "/q"); err != nil || !reflect.DeepEqual(again, q) {
+				t.Fatalf("the written query reads otherwise: %v", err)
+			}
+		})
+	}
 }
 
 // UC-WRK-43 check 2: every key the catalogue serves is one the parser reads, with examples that

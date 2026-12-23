@@ -27,6 +27,10 @@ type Requests interface {
 	// there, which is a case somebody deleted under the caller rather than a failure to write.
 	Save(ctx context.Context, request domain.Request) (bool, error)
 
+	// Block sets a case waiting with its refusal, as the domain decided it, but only while it is
+	// still in progress. False means another writer moved it first, or it is not there.
+	Block(ctx context.Context, request domain.Request) (bool, error)
+
 	// Extend writes the extension the domain decided onto the case - the new deadline, the reason
 	// and the informed day; the stored deadline becomes the original - but only while the case is
 	// still open, unextended and before its deadline at now. False means one of those no longer
@@ -166,6 +170,22 @@ type RecoveredCases interface {
 	SubjectExists(ctx context.Context, accountID shared.ID) (bool, error)
 }
 
+// ReplacedCases is what writing again the cases of a rewound period needs beyond the ordinary case
+// store (backup-restore.md §8.5).
+type ReplacedCases interface {
+	// InsertCase writes a case of any kind as it stood at the end of the archive, with its own
+	// identifier, state, moments, deadline, extension and refusal; false when the identifier is
+	// taken.
+	InsertCase(ctx context.Context, request domain.Request) (bool, error)
+
+	// AdvanceCase moves a held case to the state and fields given, while it still stands in the
+	// state held; false when it no longer does.
+	AdvanceCase(ctx context.Context, request domain.Request, held domain.Status) (bool, error)
+
+	// SubjectExists answers whether the workspace has the account.
+	SubjectExists(ctx context.Context, accountID shared.ID) (bool, error)
+}
+
 // Subjects is what an erasure and a restriction reach for: the account behind the case.
 //
 // Its own port rather than a method on the identity repository, because these two writes are not
@@ -258,9 +278,15 @@ type Erasure interface {
 	IntegrationsNaming(ctx context.Context, accountID shared.ID) (IntegrationsAs, error)
 
 	// RevokeCredentials removes every token, calendar feed and sync device of the person, and ends
-	// an invitation nobody accepted at the given moment. Called in both modes: an anonymised account
-	// keeps its row and must not keep a credential that still works.
+	// an invitation nobody accepted at the given moment. Called in both modes and for a kept
+	// account: an anonymised account keeps its row and must not keep a credential that still works.
 	RevokeCredentials(ctx context.Context, accountID shared.ID, at time.Time) (int, error)
+	// EndSignIn removes the connections that act for the person on another server - file store
+	// connections, pending file store and calendar authorisations - in every erasure. Where the
+	// account ends it also removes every other way in: the second factor, the recovery codes, the
+	// earlier passwords, the provider links and the passkeys, and revokes the open sessions and the
+	// app grants at the given moment (data-protection.md §4.1).
+	EndSignIn(ctx context.Context, accountID shared.ID, accountEnds bool, at time.Time) (SignInEnded, error)
 
 	// DiscardNotifications removes what was sent to them and what was about to be.
 	DiscardNotifications(ctx context.Context, accountID shared.ID) (int, error)
@@ -489,3 +515,16 @@ type IntegrationsAs struct {
 
 // Any reports whether one of them acts as the account.
 func (i IntegrationsAs) Any() bool { return i.Connectors+i.Hooks+i.Agents > 0 }
+
+// SignInEnded is what EndSignIn removed or revoked, by kind. Connections counts the file store
+// connections with the pending file store and calendar authorisations.
+type SignInEnded struct {
+	SecondFactors int
+	RecoveryCodes int
+	Passwords     int
+	ProviderLinks int
+	Sessions      int
+	AppGrants     int
+	Passkeys      int
+	Connections   int
+}

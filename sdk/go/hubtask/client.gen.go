@@ -2389,6 +2389,36 @@ func (e CapabilitiesWorkspacePermissions) Valid() bool {
 	}
 }
 
+// Defines values for CaseReplaceResultCasesOutcome.
+const (
+	CaseReplaceResultCasesOutcomeADVANCED             CaseReplaceResultCasesOutcome = "ADVANCED"
+	CaseReplaceResultCasesOutcomeALREADYPRESENT       CaseReplaceResultCasesOutcome = "ALREADY_PRESENT"
+	CaseReplaceResultCasesOutcomeCASEMISMATCH         CaseReplaceResultCasesOutcome = "CASE_MISMATCH"
+	CaseReplaceResultCasesOutcomeREPLACED             CaseReplaceResultCasesOutcome = "REPLACED"
+	CaseReplaceResultCasesOutcomeRESTRICTIONREAPPLIED CaseReplaceResultCasesOutcome = "RESTRICTION_REAPPLIED"
+	CaseReplaceResultCasesOutcomeSUBJECTABSENT        CaseReplaceResultCasesOutcome = "SUBJECT_ABSENT"
+)
+
+// Valid indicates whether the value is a known member of the CaseReplaceResultCasesOutcome enum.
+func (e CaseReplaceResultCasesOutcome) Valid() bool {
+	switch e {
+	case CaseReplaceResultCasesOutcomeADVANCED:
+		return true
+	case CaseReplaceResultCasesOutcomeALREADYPRESENT:
+		return true
+	case CaseReplaceResultCasesOutcomeCASEMISMATCH:
+		return true
+	case CaseReplaceResultCasesOutcomeREPLACED:
+		return true
+	case CaseReplaceResultCasesOutcomeRESTRICTIONREAPPLIED:
+		return true
+	case CaseReplaceResultCasesOutcomeSUBJECTABSENT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatBotPlatform.
 const (
 	ChatBotPlatformMATRIX     ChatBotPlatform = "MATRIX"
@@ -4590,6 +4620,7 @@ func (e DataSubjectRequestScope) Valid() bool {
 
 // Defines values for DataSubjectRequestStatus.
 const (
+	DataSubjectRequestStatusBLOCKED    DataSubjectRequestStatus = "BLOCKED"
 	DataSubjectRequestStatusCOMPLETED  DataSubjectRequestStatus = "COMPLETED"
 	DataSubjectRequestStatusINPROGRESS DataSubjectRequestStatus = "IN_PROGRESS"
 	DataSubjectRequestStatusRECEIVED   DataSubjectRequestStatus = "RECEIVED"
@@ -4599,6 +4630,8 @@ const (
 // Valid indicates whether the value is a known member of the DataSubjectRequestStatus enum.
 func (e DataSubjectRequestStatus) Valid() bool {
 	switch e {
+	case DataSubjectRequestStatusBLOCKED:
+		return true
 	case DataSubjectRequestStatusCOMPLETED:
 		return true
 	case DataSubjectRequestStatusINPROGRESS:
@@ -4767,6 +4800,7 @@ const (
 	DroppedReferenceKindASSIGNEE    DroppedReferenceKind = "ASSIGNEE"
 	DroppedReferenceKindATTACHMENT  DroppedReferenceKind = "ATTACHMENT"
 	DroppedReferenceKindBUCKET      DroppedReferenceKind = "BUCKET"
+	DroppedReferenceKindCOVER       DroppedReferenceKind = "COVER"
 	DroppedReferenceKindCUSTOMFIELD DroppedReferenceKind = "CUSTOM_FIELD"
 	DroppedReferenceKindDUEDATE     DroppedReferenceKind = "DUE_DATE"
 	DroppedReferenceKindLABEL       DroppedReferenceKind = "LABEL"
@@ -4782,6 +4816,8 @@ func (e DroppedReferenceKind) Valid() bool {
 	case DroppedReferenceKindATTACHMENT:
 		return true
 	case DroppedReferenceKindBUCKET:
+		return true
+	case DroppedReferenceKindCOVER:
 		return true
 	case DroppedReferenceKindCUSTOMFIELD:
 		return true
@@ -5304,28 +5340,28 @@ func (e ErasureMode) Valid() bool {
 
 // Defines values for ErasureReapplyResultErasuresOutcome.
 const (
-	ALREADYCOMPLETED ErasureReapplyResultErasuresOutcome = "ALREADY_COMPLETED"
-	CASEMISMATCH     ErasureReapplyResultErasuresOutcome = "CASE_MISMATCH"
-	CASEREJECTED     ErasureReapplyResultErasuresOutcome = "CASE_REJECTED"
-	ERASUREBLOCKED   ErasureReapplyResultErasuresOutcome = "ERASURE_BLOCKED"
-	REAPPLIED        ErasureReapplyResultErasuresOutcome = "REAPPLIED"
-	SUBJECTABSENT    ErasureReapplyResultErasuresOutcome = "SUBJECT_ABSENT"
+	ErasureReapplyResultErasuresOutcomeALREADYCOMPLETED ErasureReapplyResultErasuresOutcome = "ALREADY_COMPLETED"
+	ErasureReapplyResultErasuresOutcomeCASEMISMATCH     ErasureReapplyResultErasuresOutcome = "CASE_MISMATCH"
+	ErasureReapplyResultErasuresOutcomeCASEREJECTED     ErasureReapplyResultErasuresOutcome = "CASE_REJECTED"
+	ErasureReapplyResultErasuresOutcomeERASUREBLOCKED   ErasureReapplyResultErasuresOutcome = "ERASURE_BLOCKED"
+	ErasureReapplyResultErasuresOutcomeREAPPLIED        ErasureReapplyResultErasuresOutcome = "REAPPLIED"
+	ErasureReapplyResultErasuresOutcomeSUBJECTABSENT    ErasureReapplyResultErasuresOutcome = "SUBJECT_ABSENT"
 )
 
 // Valid indicates whether the value is a known member of the ErasureReapplyResultErasuresOutcome enum.
 func (e ErasureReapplyResultErasuresOutcome) Valid() bool {
 	switch e {
-	case ALREADYCOMPLETED:
+	case ErasureReapplyResultErasuresOutcomeALREADYCOMPLETED:
 		return true
-	case CASEMISMATCH:
+	case ErasureReapplyResultErasuresOutcomeCASEMISMATCH:
 		return true
-	case CASEREJECTED:
+	case ErasureReapplyResultErasuresOutcomeCASEREJECTED:
 		return true
-	case ERASUREBLOCKED:
+	case ErasureReapplyResultErasuresOutcomeERASUREBLOCKED:
 		return true
-	case REAPPLIED:
+	case ErasureReapplyResultErasuresOutcomeREAPPLIED:
 		return true
-	case SUBJECTABSENT:
+	case ErasureReapplyResultErasuresOutcomeSUBJECTABSENT:
 		return true
 	default:
 		return false
@@ -9250,6 +9286,21 @@ func (e ReferenceTargetStatusCategory) Valid() bool {
 	}
 }
 
+// Defines values for ReferenceTargetUnavailableReason.
+const (
+	TRASHED ReferenceTargetUnavailableReason = "TRASHED"
+)
+
+// Valid indicates whether the value is a known member of the ReferenceTargetUnavailableReason enum.
+func (e ReferenceTargetUnavailableReason) Valid() bool {
+	switch e {
+	case TRASHED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReleaseState.
 const (
 	ReleaseStatePLANNED  ReleaseState = "PLANNED"
@@ -11152,6 +11203,7 @@ const (
 	CONTAINERCREATE  SyncMutationKind = "CONTAINER_CREATE"
 	CONTAINERDELETE  SyncMutationKind = "CONTAINER_DELETE"
 	CONTAINERPATCH   SyncMutationKind = "CONTAINER_PATCH"
+	CONTAINERREORDER SyncMutationKind = "CONTAINER_REORDER"
 	ENTITYDELETE     SyncMutationKind = "ENTITY_DELETE"
 	ENTITYPATCH      SyncMutationKind = "ENTITY_PATCH"
 	ENTITYUPSERT     SyncMutationKind = "ENTITY_UPSERT"
@@ -11162,6 +11214,7 @@ const (
 	LABELDELETE      SyncMutationKind = "LABEL_DELETE"
 	LABELPATCH       SyncMutationKind = "LABEL_PATCH"
 	MOVE             SyncMutationKind = "MOVE"
+	PAGEMOVE         SyncMutationKind = "PAGE_MOVE"
 	RECURRENCECREATE SyncMutationKind = "RECURRENCE_CREATE"
 	RECURRENCEDELETE SyncMutationKind = "RECURRENCE_DELETE"
 	RECURRENCEPATCH  SyncMutationKind = "RECURRENCE_PATCH"
@@ -11171,6 +11224,7 @@ const (
 	SETADD           SyncMutationKind = "SET_ADD"
 	SETREMOVE        SyncMutationKind = "SET_REMOVE"
 	TEMPLATEAPPLY    SyncMutationKind = "TEMPLATE_APPLY"
+	WHITEBOARDMOVE   SyncMutationKind = "WHITEBOARD_MOVE"
 )
 
 // Valid indicates whether the value is a known member of the SyncMutationKind enum.
@@ -11189,6 +11243,8 @@ func (e SyncMutationKind) Valid() bool {
 	case CONTAINERDELETE:
 		return true
 	case CONTAINERPATCH:
+		return true
+	case CONTAINERREORDER:
 		return true
 	case ENTITYDELETE:
 		return true
@@ -11210,6 +11266,8 @@ func (e SyncMutationKind) Valid() bool {
 		return true
 	case MOVE:
 		return true
+	case PAGEMOVE:
+		return true
 	case RECURRENCECREATE:
 		return true
 	case RECURRENCEDELETE:
@@ -11227,6 +11285,8 @@ func (e SyncMutationKind) Valid() bool {
 	case SETREMOVE:
 		return true
 	case TEMPLATEAPPLY:
+		return true
+	case WHITEBOARDMOVE:
 		return true
 	default:
 		return false
@@ -16254,10 +16314,12 @@ type Capabilities struct {
 	EventTypes   *[]string          `json:"event_types,omitempty"`
 
 	// Features Which optional parts of this installation are configured - what it *can* do, not what the build implements. A client decides from this whether to offer an action at all: offering "send by email" where there is no SMTP server, or "summarise this" where no AI provider is configured, is a dead end the manifest can prevent.
-	// The keys are open, and a key that is absent is not a promise in either direction - it is a part of the product that has not been asked to describe itself yet. The ones answered today are `mail`, `storage`, `tracing`, `web_ui`, `backup_encryption`, `backup_targets`, `ai_suggestions`, `query_from_words`, `semantic_search`, `natural_ordering`, `sign_in_rules`, `search_filter`, `structure`, `structure_enforced`, `setup_open`, `mail_domain` (the operator's receiving domain is set, so a workspace's mail intake has an address there) and `encryption` (the installation holds an encryption key, so a secret a workspace keeps - a webhook's signing secret, a backup target's or a connector's credentials - can be stored; without one, a client does not offer the form that would be refused).
+	// The keys are open, and a key that is absent is not a promise in either direction - it is a part of the product that has not been asked to describe itself yet. The ones answered today are `mail`, `storage`, `tracing`, `web_ui`, `backup_encryption`, `backup_targets`, `ai_suggestions`, `query_from_words`, `semantic_search`, `natural_ordering`, `sign_in_rules`, `search_filter`, `structure`, `structure_enforced`, `setup_open`, `offline_moves`, `whiteboard_restore_marker`, `mail_domain` (the operator's receiving domain is set, so a workspace's mail intake has an address there) and `encryption` (the installation holds an encryption key, so a secret a workspace keeps - a webhook's signing secret, a backup target's or a connector's credentials - can be stored; without one, a client does not offer the form that would be refused).
 	// `setup_open` is `true` exactly while the installation has no workspace and nobody in its operator register: then `POST /auth/installation:set-up` is offered, and a client shows the setup in place of the sign-in.
 	// Two of them describe this version rather than its configuration, and every installation of it answers them `true`: `sign_in_rules` (`GET /auth/sign-in-rules` is served) and `search_filter` (`POST /search` takes a `filter`, and answers one without `words`). They are here for a client that also talks to an older server, which does not answer them: it can tell rather than probe.
 	// `structure`, a property of this version as well, says that `/presets` is served, that every container read answers its `structure` and `GET /tenant` the workspace's, and that both can be written (`PATCH /containers/{containerId}/structure`, `PATCH /tenant/structure`). It does not say that entries already obey `levels` and `fields`; a client offers only what they allow either way.
+	// `offline_moves`, a property of this version as well, says that `POST /sync:push` applies `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER`; a client queues an offline move only where it is true.
+	// `whiteboard_restore_marker`, a property of this version as well, says that `PATCH /whiteboards/{whiteboardId}/versions/{seq}` takes `before_restore_of`; a client marks the version kept before a restore only where it is true, and names it elsewhere.
 	// `query_from_words` says that `POST /query:ask` can answer the caller: it follows `ai_suggestions`, and a client without it draws no question field beside the query.
 	// `ai_suggestions` and `semantic_search` are the same two names `degraded_features` uses in `/meta/health`, so a client reading either learns about one feature. Both are answered for the caller's workspace rather than for the installation, because an AI provider is configured per workspace; an anonymous caller, who can neither search nor ask, reads `false` for both, and so does a person who keeps their own content out of AI - no AI action is offered to them. `semantic_search` needs the store *and* a provider that embeds: a database carrying pgvector with nobody to produce vectors searches lexically, which is complete but is not the feature.
 	// `natural_ordering` says whether names sort under the ICU root collation here - the same order on every installation, `Ä` beside `A` - or under the database's own locale where PostgreSQL was built without ICU. Names sort either way; a client that orders a list itself with `Intl.Collator` reads here whether the server already ordered it the same way.
@@ -16380,6 +16442,79 @@ type Capacity struct {
 type CapacityList struct {
 	Data []Capacity `json:"data"`
 }
+
+// CaseReplaceRequest The data subject cases of this workspace that the rewind took or set back, as the cluster recovered to the end of the WAL archive holds them.
+type CaseReplaceRequest struct {
+	Cases []struct {
+		CompletedAt *time.Time `json:"completed_at,omitempty"`
+		DueAt       time.Time  `json:"due_at"`
+
+		// ErasureMode `ANONYMIZE` keeps the authorship as a former user and the workspace's content with it;
+		// `FULL_DELETE` takes the person's own contributions too. The choice rests with the
+		// controller, because tenant data touches third parties' rights.
+		//
+		// A case that names neither is started as `ANONYMIZE` — the workspace default. It is the
+		// answer that preserves the rights of
+		// the people who are not asking: a task somebody else depends on, a comment in a thread that
+		// stops making sense without it. A controller who owes maximal erasure names `FULL_DELETE`
+		// on the case, and does so knowingly.
+		ErasureMode *ErasureMode `json:"erasure_mode,omitempty"`
+
+		// ExtensionReason Why the deadline is extended: the request's complexity, or the number of requests the controller is handling.
+		ExtensionReason *DataSubjectRequestExtensionReason `json:"extension_reason,omitempty"`
+		HandledBy       *openapi_types.UUID                `json:"handled_by,omitempty"`
+		Id              openapi_types.UUID                 `json:"id"`
+		InformedOn      *openapi_types.Date                `json:"informed_on,omitempty"`
+
+		// Kind The right that was exercised. `RECTIFICATION` needs no special path - a correction is an
+		// ordinary write - and is a tracked case all the same, because the deadline is somebody's
+		// responsibility either way.
+		Kind          DataSubjectRequestKind `json:"kind"`
+		Notes         *string                `json:"notes,omitempty"`
+		OriginalDueAt *time.Time             `json:"original_due_at,omitempty"`
+		ReceivedAt    time.Time              `json:"received_at"`
+
+		// Refusal As `DataSubjectRequest.refusal`, for a case that waited.
+		Refusal *struct {
+			At     time.Time         `json:"at"`
+			Code   string            `json:"code"`
+			Params map[string]string `json:"params"`
+		} `json:"refusal,omitempty"`
+		RejectionReason *string `json:"rejection_reason,omitempty"`
+
+		// Scope How far the case reaches. `TENANT` is this workspace, which is what a controller answering
+		// for their own workspace means. `INSTALLATION` is every workspace of this installation in
+		// which the person is a member - the one operation in this system that legitimately crosses
+		// the tenant boundary, and it needs the `admin:tenants` scope, is audited in every workspace
+		// it touches, and is the provider's path rather than a tenant's. An `ERASURE` is never
+		// installation-wide: each workspace's owner carries it out, and the case is refused with
+		// `privacy.installation_erasure_refused`.
+		Scope DataSubjectRequestScope `json:"scope"`
+
+		// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
+		Status           DataSubjectRequestStatus `json:"status"`
+		SubjectAccountId *openapi_types.UUID      `json:"subject_account_id,omitempty"`
+		SubjectEmail     *string                  `json:"subject_email,omitempty"`
+	} `json:"cases"`
+
+	// RecoveryPoint The moment the installation was recovered to.
+	RecoveryPoint time.Time `json:"recovery_point"`
+}
+
+// CaseReplaceResult defines model for CaseReplaceResult.
+type CaseReplaceResult struct {
+	Cases []struct {
+		// Code The message code behind CASE_MISMATCH.
+		Code *string            `json:"code,omitempty"`
+		Id   openapi_types.UUID `json:"id"`
+
+		// Outcome REPLACED when the recovered workspace lacked the case and it was written; ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed restriction restricted its account again; SUBJECT_ABSENT when the case names an account the recovered workspace does not have - the case is written, nothing is restricted or queued; CASE_MISMATCH when the case contradicts what the workspace holds or could not have been lost, `code` saying why.
+		Outcome CaseReplaceResultCasesOutcome `json:"outcome"`
+	} `json:"cases"`
+}
+
+// CaseReplaceResultCasesOutcome REPLACED when the recovered workspace lacked the case and it was written; ALREADY_PRESENT when it holds the case in the same state; ADVANCED when it held it in an earlier state and it was moved on; RESTRICTION_REAPPLIED when a completed restriction restricted its account again; SUBJECT_ABSENT when the case names an account the recovered workspace does not have - the case is written, nothing is restricted or queued; CASE_MISMATCH when the case contradicts what the workspace holds or could not have been lost, `code` saying why.
+type CaseReplaceResultCasesOutcome string
 
 // ChatBot defines model for ChatBot.
 type ChatBot struct {
@@ -18418,6 +18553,17 @@ type Container struct {
 	Type      ContainerType       `json:"type"`
 	UpdatedAt *time.Time          `json:"updated_at,omitempty"`
 	Version   int                 `json:"version"`
+
+	// Viewer Only with `expand=viewer`, and only on a hub: the caller's view of the hub.
+	Viewer *struct {
+		ModulesOn []Module `json:"modules_on"`
+
+		// PagesToReview Pages of the hub the caller owns and may read whose verification ran out; 0 without the Wiki, and 0 for a token without `items:read`.
+		PagesToReview int `json:"pages_to_review"`
+
+		// Role The caller's role at the hub as the access service decides it; null where the caller reads it without a role of their own there.
+		Role *MembershipRole `json:"role"`
+	} `json:"viewer,omitempty"`
 }
 
 // ContainerCreate defines model for ContainerCreate.
@@ -19080,8 +19226,20 @@ type DataSubjectRequest struct {
 	ReceivedAt time.Time `json:"received_at"`
 
 	// ReceivedOn The day the request was received, in the workspace's time zone.
-	ReceivedOn      *openapi_types.Date `json:"received_on,omitempty"`
-	RejectionReason *string             `json:"rejection_reason,omitempty"`
+	ReceivedOn *openapi_types.Date `json:"received_on,omitempty"`
+
+	// Refusal Why the case waits: present while the case is BLOCKED, and kept on a case rejected while it waited; absent otherwise. Starting the case again clears it. A message code and its parameters, which a client words; never a name or content.
+	Refusal *struct {
+		// At When the case began to wait.
+		At time.Time `json:"at"`
+
+		// Code `privacy.erasure_blocked_by_rule`, `privacy.erasure_blocked_by_integration`, `memberships.last_owner`, `privacy.erasure_gave_up` or `privacy.export_gave_up`. A client words a code it does not know by the generic problem wording.
+		Code string `json:"code"`
+
+		// Params The code's parameters, as a problem carries them: each a count written as a string.
+		Params map[string]string `json:"params"`
+	} `json:"refusal,omitempty"`
+	RejectionReason *string `json:"rejection_reason,omitempty"`
 
 	// ResultArchive Where the export was written at the backup target, once an access or portability case has produced one.
 	ResultArchive  *string             `json:"result_archive,omitempty"`
@@ -19094,7 +19252,9 @@ type DataSubjectRequest struct {
 	// it touches, and is the provider's path rather than a tenant's. An `ERASURE` is never
 	// installation-wide: each workspace's owner carries it out, and the case is refused with
 	// `privacy.installation_erasure_refused`.
-	Scope  *DataSubjectRequestScope `json:"scope,omitempty"`
+	Scope *DataSubjectRequestScope `json:"scope,omitempty"`
+
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 	Status DataSubjectRequestStatus `json:"status"`
 
 	// SubjectAccountId The account the case is about, and null once a full deletion has taken it.
@@ -19165,7 +19325,7 @@ type DataSubjectRequestKind string
 // `privacy.installation_erasure_refused`.
 type DataSubjectRequestScope string
 
-// DataSubjectRequestStatus defines model for DataSubjectRequestStatus.
+// DataSubjectRequestStatus `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
 type DataSubjectRequestStatus string
 
 // DataSubjectRequestUpdate defines model for DataSubjectRequestUpdate.
@@ -19184,9 +19344,11 @@ type DataSubjectRequestUpdate struct {
 	Notes       *string             `json:"notes,omitempty"`
 
 	// RejectionReason Required when the case is rejected. A refusal without a reason is not an answer.
-	RejectionReason *string                   `json:"rejection_reason,omitempty"`
-	Status          *DataSubjectRequestStatus `json:"status,omitempty"`
-	TargetId        *openapi_types.UUID       `json:"target_id,omitempty"`
+	RejectionReason *string `json:"rejection_reason,omitempty"`
+
+	// Status `BLOCKED` is a case the job could not carry on: it waits with its `refusal` until an owner starts it again or it is rejected. It counts as open. Only the server moves a case into it.
+	Status   *DataSubjectRequestStatus `json:"status,omitempty"`
+	TargetId *openapi_types.UUID       `json:"target_id,omitempty"`
 }
 
 // DeadLetter A job that ran out of attempts, as an operator acts on it. Codes and moments only.
@@ -19388,7 +19550,7 @@ type DroppedReference struct {
 	// Code A stable message code saying why.
 	Code string `json:"code"`
 
-	// Id The reference that could not be carried over: an identifier for a label, a column or an account, and the key itself for a custom field, which has no identifier in a collection that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as values rather than references, the identifier of the entry created without them - never the value itself.
+	// Id The reference that could not be carried over: an identifier for a label, a column, an account or a file - a cover that is no picture is not copied - and the key itself for a custom field, which has no identifier in a collection that does not define it. For `NOTES` and `DUE_DATE`, which a template's node carries as values rather than references, the identifier of the entry created without them - never the value itself.
 	Id string `json:"id"`
 
 	// ItemId The entry that lost it. A move carries a whole subtree, so one operation can drop references from several entries at once.
@@ -19711,7 +19873,7 @@ type EntryLinks struct {
 	Backlinks []struct {
 		Anchor *string `json:"anchor"`
 
-		// Entry What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Entry What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Entry    ReferenceTarget    `json:"entry"`
 		SourceId openapi_types.UUID `json:"source_id"`
 
@@ -19733,7 +19895,7 @@ type EntryLinks struct {
 		// LagDays Working days between the two moments; negative is a lead.
 		LagDays *int `json:"lag_days,omitempty"`
 
-		// Other What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Other What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Other ReferenceTarget `json:"other"`
 
 		// Outward Whether this entry is the link's source.
@@ -19750,7 +19912,7 @@ type EntryLinks struct {
 
 	// PageBacklinks The pages that point at the entry, from hubs whose pages the reader may read.
 	PageBacklinks []struct {
-		// Page What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Page What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Page ReferenceTarget `json:"page"`
 
 		// Strength How a reference is drawn where it stands - inline, as a card, or as a live view.
@@ -19762,7 +19924,7 @@ type EntryLinks struct {
 		// Strength How a reference is drawn where it stands - inline, as a card, or as a live view.
 		Strength ReferenceStrength `json:"strength"`
 
-		// Whiteboard What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+		// Whiteboard What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 		Whiteboard ReferenceTarget `json:"whiteboard"`
 	} `json:"whiteboard_backlinks"`
 }
@@ -21551,6 +21713,9 @@ type ItemAggregateResult struct {
 type ItemAttachments struct {
 	ItemId   openapi_types.UUID   `json:"item_id"`
 	MediaIds []openapi_types.UUID `json:"media_ids"`
+
+	// PlacedMediaId On an attach, the file the entry now holds where it differs from the one named: the caller's own copy of an office file they may only read. Null otherwise.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // ItemExport What to render and how. The query decides which rows; the format decides what they become.
@@ -23908,10 +24073,13 @@ type PageChange struct {
 	ContentLanguage *string `json:"content_language,omitempty"`
 
 	// Cover The picture over the page's content; null takes it away. An image cover places its file on the page, as attaching a picture does: a file the caller may not use, one of another workspace or one deleted is refused `media.not_found` at `/cover/key`.
-	Cover    *PageCover `json:"cover,omitempty"`
-	Icon     *string    `json:"icon,omitempty"`
-	Template *bool      `json:"template,omitempty"`
-	Title    *string    `json:"title,omitempty"`
+	Cover *PageCover `json:"cover,omitempty"`
+	Icon  *string    `json:"icon,omitempty"`
+
+	// LiveGeneration The generation of the page's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A write of the body is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.
+	LiveGeneration *int64  `json:"live_generation,omitempty"`
+	Template       *bool   `json:"template,omitempty"`
+	Title          *string `json:"title,omitempty"`
 }
 
 // PageComment defines model for PageComment.
@@ -24118,6 +24286,9 @@ type PageList struct {
 type PageMediaAttachment struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
+
+	// PlacedMediaId The file the page now holds: the upload named, or the page's own copy of an office file the caller may only read. The page's body names this one.
+	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
 // PageMove defines model for PageMove.
@@ -26214,7 +26385,7 @@ type ReferenceKind string
 // ReferenceStrength How a reference is drawn where it stands - inline, as a card, or as a live view.
 type ReferenceStrength string
 
-// ReferenceTarget What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present.
+// ReferenceTarget What a reference shows the reader. Where the reader may not see the object, or it is not there, only `kind`, `id`, `anchor` and `available: false` are present, and `unavailable_reason` where it is in the trash.
 type ReferenceTarget struct {
 	Anchor   *string `json:"anchor"`
 	Archived *bool   `json:"archived,omitempty"`
@@ -26271,10 +26442,16 @@ type ReferenceTarget struct {
 
 	// Title The entry's, page's or goal's title, the container's, view's, dashboard's or object's name.
 	Title *string `json:"title,omitempty"`
+
+	// UnavailableReason Present where `available` is false and the reader may read the place the object was trashed from: it is in the trash. Absent for an object the reader may not see or that is not there.
+	UnavailableReason *ReferenceTargetUnavailableReason `json:"unavailable_reason,omitempty"`
 }
 
 // ReferenceTargetStatusCategory An entry's status's category; null where no workflow runs, where `completed` says done or to do.
 type ReferenceTargetStatusCategory string
+
+// ReferenceTargetUnavailableReason Present where `available` is false and the reader may read the place the object was trashed from: it is in the trash. Absent for an object the reader may not see or that is not there.
+type ReferenceTargetUnavailableReason string
 
 // Release defines model for Release.
 type Release struct {
@@ -28510,7 +28687,8 @@ type SyncMutation struct {
 	Entity *SyncMutationEntity `json:"entity,omitempty"`
 
 	// EntityId The reminder, recurrence rule, container, label or bucket the mutation is about,
-	// assigned by the client (UUIDv7) on its creation. Absent on the entry's kinds.
+	// assigned by the client (UUIDv7) on its creation; the page, board, hub or collection a
+	// move names. Absent on the entry's kinds.
 	EntityId *openapi_types.UUID `json:"entity_id,omitempty"`
 
 	// EntityKey The entity an `ENTITY_*` mutation names: its key, or for an `entry_link` the identifier the client assigned (UUIDv7).
@@ -28538,6 +28716,14 @@ type SyncMutation struct {
 	// ordinary creations. `ENTITY_UPSERT`, `ENTITY_PATCH` and `ENTITY_DELETE` are about an
 	// entity of the workspace's vocabulary, named by `entity` and `entity_key`. A kind this
 	// build does not know is `sync.kind_unknown`.
+	// `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` name their subject by
+	// `entity_id` and carry the online move's body as `payload`: a page's `parent_id` and
+	// `after_id`, a board's `parent_page_id` and `after_id`, a hub's or collection's
+	// `before_container_id`. The latest move wins on the place's own clock; a move older
+	// than the place's is answered MERGED with the subject as it stands. A move the online
+	// use case refuses is REJECTED with its code. Moving a collection to another hub has no
+	// kind: it stays online. A server answers these kinds where
+	// `Capabilities.features.offline_moves` is true.
 	Kind SyncMutationKind `json:"kind"`
 
 	// OpId The idempotency key. The server keeps it for the maximum offline window - the `tombstone_window_days` a pull answers, 90 days by default - so a mutation pushed again within that window takes effect exactly once.
@@ -28580,6 +28766,14 @@ type SyncMutationEntity string
 // ordinary creations. `ENTITY_UPSERT`, `ENTITY_PATCH` and `ENTITY_DELETE` are about an
 // entity of the workspace's vocabulary, named by `entity` and `entity_key`. A kind this
 // build does not know is `sync.kind_unknown`.
+// `PAGE_MOVE`, `WHITEBOARD_MOVE` and `CONTAINER_REORDER` name their subject by
+// `entity_id` and carry the online move's body as `payload`: a page's `parent_id` and
+// `after_id`, a board's `parent_page_id` and `after_id`, a hub's or collection's
+// `before_container_id`. The latest move wins on the place's own clock; a move older
+// than the place's is answered MERGED with the subject as it stands. A move the online
+// use case refuses is REJECTED with its code. Moving a collection to another hub has no
+// kind: it stays online. A server answers these kinds where
+// `Capabilities.features.offline_moves` is true.
 type SyncMutationKind string
 
 // SyncMutationSet Which set of the entry the element belongs to. For `attachments`, a device that
@@ -28612,9 +28806,14 @@ type SyncMutationResult struct {
 		// Params The values of the message, as a problem document's `params`.
 		Params *map[string]interface{} `json:"params,omitempty"`
 	} `json:"error,omitempty"`
-	OpId        openapi_types.UUID       `json:"op_id"`
-	Result      SyncMutationResultResult `json:"result"`
-	ServerState *map[string]interface{}  `json:"server_state,omitempty"`
+	OpId openapi_types.UUID `json:"op_id"`
+
+	// PlacedElement On APPLIED of a SET_ADD, the element the server put where it differs from the one sent: an office file the person may only read is attached as their own copy. The set holds this element, and not the one sent. Null where the two are the same.
+	PlacedElement *openapi_types.UUID      `json:"placed_element,omitempty"`
+	Result        SyncMutationResultResult `json:"result"`
+
+	// ServerState The subject as the server holds it, on APPLIED and MERGED, and on a move's REJECTED where the caller still reads the subject, so the device's copy returns to where it stands.
+	ServerState *map[string]interface{} `json:"server_state,omitempty"`
 }
 
 // SyncMutationResultResult defines model for SyncMutationResult.Result.
@@ -29725,6 +29924,9 @@ type WhiteboardChange struct {
 	// Elements The board's objects, sent whole in drawing order, the last on top.
 	Elements *[]WhiteboardElement `json:"elements,omitempty"`
 
+	// LiveGeneration The generation of the board's live document this save was written under, as the live document's connection named it (message `103` of `/realtime/documents/{kind}/{documentId}`). A save of the objects is refused with `realtime.generation_moved` (409) where the document no longer has that generation. Sent only by a client that received one.
+	LiveGeneration *int64 `json:"live_generation,omitempty"`
+
 	// SceneVersion The version of the scene the client writes; 1 when not sent. A save of objects that does not name version 2 is refused with whiteboards.scene_version_old while the board's saved objects hold tables, the new outlines, heads, lines, rotation, text sizes or page and board cards, since it would drop what it does not know.
 	SceneVersion *WhiteboardChangeSceneVersion `json:"scene_version,omitempty"`
 	Title        *string                       `json:"title,omitempty"`
@@ -30079,7 +30281,7 @@ type WhiteboardMediaPlacement struct {
 	// MediaId A confirmed upload.
 	MediaId openapi_types.UUID `json:"media_id"`
 
-	// PlacedMediaId The file the board now holds: the upload named, or for an office file a template of the workspace keeps, the board's own copy of it. Objects put on the board name this one.
+	// PlacedMediaId The file the board now holds: the upload named, or the board's own copy of an office file that a template of the workspace keeps or that the caller may only read. Objects put on the board name this one.
 	PlacedMediaId *openapi_types.UUID `json:"placed_media_id,omitempty"`
 }
 
@@ -30233,12 +30435,15 @@ type WhiteboardTemplateReadSceneVersion int
 // WhiteboardVersion defines model for WhiteboardVersion.
 type WhiteboardVersion struct {
 	// AuthorId Who saved the version last.
-	AuthorId     *openapi_types.UUID `json:"author_id"`
-	CreatedAt    time.Time           `json:"created_at"`
-	ElementCount int                 `json:"element_count"`
-	Name         *string             `json:"name"`
-	Seq          int                 `json:"seq"`
-	Title        string              `json:"title"`
+	AuthorId *openapi_types.UUID `json:"author_id"`
+
+	// BeforeRestoreOf The version brought back right after this one was kept; null for every other version. A marked version is never folded into and never thinned.
+	BeforeRestoreOf *int      `json:"before_restore_of,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	ElementCount    int       `json:"element_count"`
+	Name            *string   `json:"name"`
+	Seq             int       `json:"seq"`
+	Title           string    `json:"title"`
 }
 
 // WhiteboardVersionList defines model for WhiteboardVersionList.
@@ -30246,16 +30451,28 @@ type WhiteboardVersionList struct {
 	Data []WhiteboardVersion `json:"data"`
 }
 
+// WhiteboardVersionName A version's name, and the mark of a version kept before a restore. Without the mark, an absent name takes the name away, as before the mark existed.
+type WhiteboardVersionName struct {
+	// BeforeRestoreOf The version of the same board brought back right after this one was kept.
+	BeforeRestoreOf *int `json:"before_restore_of,omitempty"`
+
+	// Name Empty takes the name away.
+	Name *string `json:"name,omitempty"`
+}
+
 // WhiteboardVersionRead defines model for WhiteboardVersionRead.
 type WhiteboardVersionRead struct {
 	// AuthorId Who saved the version last.
-	AuthorId     *openapi_types.UUID `json:"author_id"`
-	CreatedAt    time.Time           `json:"created_at"`
-	ElementCount int                 `json:"element_count"`
-	Elements     []WhiteboardElement `json:"elements"`
-	Name         *string             `json:"name"`
-	Seq          int                 `json:"seq"`
-	Title        string              `json:"title"`
+	AuthorId *openapi_types.UUID `json:"author_id"`
+
+	// BeforeRestoreOf The version brought back right after this one was kept; null for every other version. A marked version is never folded into and never thinned.
+	BeforeRestoreOf *int                `json:"before_restore_of,omitempty"`
+	CreatedAt       time.Time           `json:"created_at"`
+	ElementCount    int                 `json:"element_count"`
+	Elements        []WhiteboardElement `json:"elements"`
+	Name            *string             `json:"name"`
+	Seq             int                 `json:"seq"`
+	Title           string              `json:"title"`
 }
 
 // WopiFileInfo defines model for WopiFileInfo.
@@ -31598,6 +31815,12 @@ type ReapplyErasuresParams struct {
 	XHubtaskStepUp *StepUpToken `json:"X-Hubtask-Step-Up,omitempty"`
 }
 
+// ReplaceCasesParams defines parameters for ReplaceCases.
+type ReplaceCasesParams struct {
+	// XHubtaskStepUp The proof a privileged operation demanded: the token `POST /auth/step-up` answered, consumed by this one call. Without it, an operation that needs one refuses with `auth.step_up_required`, naming in `params.methods` what this account can prove itself with (space-separated, from `PASSWORD`, `TOTP`, `RECOVERY` and `PROVIDER`; empty for an account with none), and in `params.provider` the name of the provider a `PROVIDER` proof goes to.
+	XHubtaskStepUp *StepUpToken `json:"X-Hubtask-Step-Up,omitempty"`
+}
+
 // ReadUsageParams defines parameters for ReadUsage.
 type ReadUsageParams struct {
 	From      openapi_types.Date  `form:"from" json:"from"`
@@ -32192,6 +32415,9 @@ type ListContainersParams struct {
 	Cursor          *Cursor              `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Size            *PageSize            `form:"size,omitempty" json:"size,omitempty"`
 	IncludeArchived *IncludeArchived     `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+
+	// Expand Relations to include, e.g. children:1, labels, assignee, cover. A relation this installation does not serve is refused by name rather than ignored: an entry that came back without its labels because they were not implemented is indistinguishable from one that carries none.
+	Expand *Expand `form:"expand,omitempty" json:"expand,omitempty"`
 }
 
 // CreateContainerParams defines parameters for CreateContainer.
@@ -33557,6 +33783,12 @@ type UploadMediaContentParams struct {
 	Token string `form:"token" json:"token"`
 }
 
+// StartMediaEditingParams defines parameters for StartMediaEditing.
+type StartMediaEditingParams struct {
+	// Holder Where the person opened the file: `item:<id>`, `whiteboard:<id>`, `page:<id>` or `ci:<id>`. Given, the right to change the file is asked at that holder alone, which must hold the file; absent, only at the place the file was first put, or at its one holder where no first place is recorded; a file with several holders and no first place opens read only.
+	Holder *string `form:"holder,omitempty" json:"holder,omitempty"`
+}
+
 // ConvertMediaToPdfJSONBody defines parameters for ConvertMediaToPdf.
 type ConvertMediaToPdfJSONBody = map[string]interface{}
 
@@ -34825,6 +35057,9 @@ type OpenTenantPasswordJSONRequestBody = PasswordOpeningRequest
 // ReapplyErasuresJSONRequestBody defines body for ReapplyErasures for application/json ContentType.
 type ReapplyErasuresJSONRequestBody = ErasureReapplyRequest
 
+// ReplaceCasesJSONRequestBody defines body for ReplaceCases for application/json ContentType.
+type ReplaceCasesJSONRequestBody = CaseReplaceRequest
+
 // ReplaceLegalHoldsJSONRequestBody defines body for ReplaceLegalHolds for application/json ContentType.
 type ReplaceLegalHoldsJSONRequestBody = LegalHoldReplaceRequest
 
@@ -35984,7 +36219,7 @@ type AddWhiteboardCommentJSONRequestBody = WhiteboardCommentCreate
 type AttachWhiteboardMediaJSONRequestBody = WhiteboardMediaPlacement
 
 // NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody defines body for NameWhiteboardVersion for application/merge-patch+json ContentType.
-type NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody = PageVersionName
+type NameWhiteboardVersionApplicationMergePatchPlusJSONRequestBody = WhiteboardVersionName
 
 // CopyWhiteboardJSONRequestBody defines body for CopyWhiteboard for application/json ContentType.
 type CopyWhiteboardJSONRequestBody CopyWhiteboardJSONBody
@@ -38149,6 +38384,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /admin/tenants/{tenantId}:reapply-erasures (the `ReapplyErasures` operationId).
 	ReapplyErasures(ctx context.Context, tenantId AdminTenantId, params *ReapplyErasuresParams, body ReapplyErasuresJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceCasesWithBody Write again the data subject cases of a rewound period
+	//
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+	ReplaceCasesWithBody(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceCases Write again the data subject cases of a rewound period
+	//
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+	ReplaceCases(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplaceLegalHoldsWithBody Place the legal holds of a rewound period again
 	//
@@ -40412,7 +40665,7 @@ type ClientInterface interface {
 
 	// AttachCiMedia Put a file on an object
 	//
-	// Idempotent: an object that already holds it succeeds. The media object has to be READY, of usage ATTACHMENT and of this workspace; it is one the caller uploaded or one an object of a hub they read already holds. Attaching raises the object's reference count; the bytes are shared, never copied. At most 500 files an object (`cmdb.files_full`, 409). Needs WRITE_ITEMS on the hub.
+	// Idempotent: an object that already holds it succeeds. The media object has to be READY, of usage ATTACHMENT and of this workspace; it is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is put on as the caller's own copy, which `media_ids` names; every other file is shared, and attaching raises its reference count. At most 500 files an object (`cmdb.files_full`, 409). Needs WRITE_ITEMS on the hub.
 	//
 	// Corresponds with PUT /cis/{ciId}/attachments/{mediaId} (the `AttachCiMedia` operationId).
 	AttachCiMedia(ctx context.Context, ciId openapi_types.UUID, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -41040,6 +41293,8 @@ type ClientInterface interface {
 	ValidateConfig(ctx context.Context, body ValidateConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListContainers performs a GET /containers (the `ListContainers` operationId) request.
+	//
+	// One level of the workspace tree in its manual order: the hubs the caller may read when no parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub row, the caller's view of that hub: their role there, the modules they see on and how many pages there they own whose verification ran out. Rows of collections carry none.
 	ListContainers(ctx context.Context, params *ListContainersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateContainerWithBody performs a POST /containers (the `CreateContainer` operationId) request,
@@ -43277,7 +43532,7 @@ type ClientInterface interface {
 
 	// AttachMedia performs a PUT /items/{itemId}/attachments/{mediaId} (the `AttachMedia` operationId) request.
 	//
-	// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. Attaching raises the object's reference count; the bytes are shared, never copied.
+	// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference count.
 	AttachMedia(ctx context.Context, itemId ItemId, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListEntryCis The objects an entry names as affected
@@ -43344,13 +43599,13 @@ type ClientInterface interface {
 	// SetCoverWithBody performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 	SetCoverWithBody(ctx context.Context, itemId ItemId, params *SetCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCover performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 	SetCover(ctx context.Context, itemId ItemId, params *SetCoverParams, body SetCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetCustomFieldWithBody performs a PUT /items/{itemId}/custom-fields/{key} (the `SetCustomField` operationId) request,
@@ -44746,7 +45001,7 @@ type ClientInterface interface {
 
 	// ConfirmMediaUpload performs a POST /media/{mediaId}:confirm (the `ConfirmMediaUpload` operationId) request.
 	//
-	// Seals the upload: the server reads the object's head back from storage, sniffs it, checks the size against what was declared and against the installation's limit, and marks the object READY with the judged content type - never the claim. Where the installation scans uploads, the bytes are scanned too: a malicious file is refused with `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and scanned again until it answers. A refusal removes the staged bytes. Idempotent: confirming a READY or held object succeeds and changes nothing, which is what makes an upload confirmed twice one media object.
+	// Seals the upload: the server reads the object's head back from storage, sniffs it, checks the size against what was declared and against the installation's limit, and marks the object READY with the judged content type - never the claim. Where the installation scans uploads, the bytes are scanned too: a malicious file is refused with `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and scanned again until it answers. A picture staged as AVATAR, DESK_LOGO or WORKSPACE_LOGO has its size read here, once, and never on a download: one wider or higher than the bound, or larger in pixels, is refused with `media.picture_too_large`; one whose size cannot be read is refused as not a picture. A refusal removes the staged bytes. Idempotent: confirming a READY or held object succeeds and changes nothing, which is what makes an upload confirmed twice one media object.
 	ConfirmMediaUpload(ctx context.Context, mediaId MediaId, params *ConfirmMediaUploadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DownloadMediaContent performs a GET /media/{mediaId}:content (the `DownloadMediaContent` operationId) request.
@@ -44762,8 +45017,8 @@ type ClientInterface interface {
 
 	// StartMediaEditing performs a POST /media/{mediaId}:edit (the `StartMediaEditing` operationId) request.
 	//
-	// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change an entry, a board or a page holding the file; refused with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file.
-	StartMediaEditing(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change the place the file was opened from, `holder`, or without it the place the file was first put; refused with `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file and asks the right at the same place again.
+	StartMediaEditing(ctx context.Context, mediaId MediaId, params *StartMediaEditingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ConvertMediaToPdfWithBody performs a POST /media/{mediaId}:pdf (the `ConvertMediaToPdf` operationId) request,
 	// with any type of body and a specified content type.
@@ -45109,7 +45364,7 @@ type ClientInterface interface {
 
 	// UpdatePageWithBody Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45118,7 +45373,7 @@ type ClientInterface interface {
 
 	// UpdatePageWithApplicationMergePatchPlusJSONBody Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -45251,7 +45506,7 @@ type ClientInterface interface {
 
 	// AttachPageMediaWithBody Attach an uploaded picture or file to a page
 	//
-	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -45260,7 +45515,7 @@ type ClientInterface interface {
 
 	// AttachPageMedia Attach an uploaded picture or file to a page
 	//
-	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -46213,9 +46468,10 @@ type ClientInterface interface {
 
 	// ListDataSubjectRequests The data subject requests this workspace is handling
 	//
-	// Soonest deadline first, the open ones by default. A right somebody exercised is a case
-	// with a statutory deadline, and this is the list whoever answers for it reads - which is why
-	// the overdue ones can be asked for on their own.
+	// Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open
+	// and listed. A right somebody exercised is a case with a statutory deadline, and this is the
+	// list whoever answers for it reads - which is why the overdue ones can be asked for on their
+	// own.
 	//
 	// Corresponds with GET /privacy/requests (the `ListDataSubjectRequests` operationId).
 	ListDataSubjectRequests(ctx context.Context, params *ListDataSubjectRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -46256,10 +46512,13 @@ type ClientInterface interface {
 
 	// UpdateDataSubjectRequestWithBody Move a case along
 	//
-	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-	// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
-	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-	// a job, and the case is completed by that job rather than by a second call.
+	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+	// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+	// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+	// case is completed by that job rather than by a second call.
 	//
 	// An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 	// former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -46273,10 +46532,13 @@ type ClientInterface interface {
 
 	// UpdateDataSubjectRequestWithApplicationMergePatchPlusJSONBody Move a case along
 	//
-	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-	// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
-	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-	// a job, and the case is completed by that job rather than by a second call.
+	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+	// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+	// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+	// case is completed by that job rather than by a second call.
 	//
 	// An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 	// former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -46511,6 +46773,45 @@ type ClientInterface interface {
 	// snapshot the server asks a writer for a new one, and the history behind a snapshot is
 	// removed after the workspace's `DOCUMENT_HISTORY` period.
 	//
+	// Beyond the editors' protocol the server speaks a message of its own, `102`, a
+	// variable-length unsigned integer naming it, then the last place handed out: it goes to
+	// every connection after the snapshot, the log and the catch-up, and marks the end of the
+	// hand-out. The server owns each connection's awareness client identifiers, at most 32 a
+	// connection: it stamps `account` on every awareness state, and keeps `writes` only from a
+	// connection that may write, capped at the scene version it saves.
+	//
+	// A document has generations. A page brought back to an earlier version, its draft thrown
+	// away, restored from a backup or stripped of personal data starts a new one, and so does a
+	// whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+	// and nothing written under it is stored. A client says what its document holds with one more
+	// offered subprotocol: `hubtask.generation.none` for an empty document,
+	// `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+	// `hubtask.generation.legacy` for one filled while no generation was told. A client that
+	// offers none of them reads every document and writes only documents of generation 0.
+	//
+	// Four more messages of the server's own, each beginning with the variable-length unsigned
+	// integer that names it:
+	//
+	// - `103`, server to client, the first message of a connection to a server that keeps
+	//   generations: the generation (0 to 9007199254740991), then flags, both variable-length
+	//   unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+	//   length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+	//   follow; a client ignores what it does not know. A server that sends no `103` keeps no
+	//   generations and takes no `live_generation`.
+	// - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+	//   from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+	//   one stored is the generation's snapshot.
+	// - `105`, server to client: this client's seed was stored.
+	// - `106`, client to server: the size in bytes of a seed the client did not send because it
+	//   is larger than that.
+	//
+	// A connection whose generation is not the document's, at its opening or later, is closed
+	// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+	// `restore`, `discard`, `import` or `erasure`, or nothing for a document's first
+	// generation; the client opens again with an empty
+	// document. A connection that offered no generation is closed with code 4403 and the same
+	// reason when the document's generation moves under it.
+	//
 	// Who may read and write a document is decided by what it belongs to, at the moment the
 	// connection opens and again before every update is handed out: access ended while
 	// connected closes the connection with code 4403. A reader who may not write is handed
@@ -46537,7 +46838,7 @@ type ClientInterface interface {
 
 	// ResolveReferencesWithBody Resolve references for the caller
 	//
-	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -46546,7 +46847,7 @@ type ClientInterface interface {
 
 	// ResolveReferences Resolve references for the caller
 	//
-	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -48849,7 +49150,7 @@ type ClientInterface interface {
 
 	// UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -48858,7 +49159,7 @@ type ClientInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 	//
-	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -48906,7 +49207,7 @@ type ClientInterface interface {
 
 	// AttachWhiteboardMediaWithBody Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -48915,7 +49216,7 @@ type ClientInterface interface {
 
 	// AttachWhiteboardMedia Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -48938,7 +49239,7 @@ type ClientInterface interface {
 
 	// NameWhiteboardVersionWithBody Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -48947,7 +49248,7 @@ type ClientInterface interface {
 
 	// NameWhiteboardVersionWithApplicationMergePatchPlusJSONBody Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -52181,6 +52482,44 @@ func (c *Client) ReapplyErasuresWithBody(ctx context.Context, tenantId AdminTena
 // Corresponds with POST /admin/tenants/{tenantId}:reapply-erasures (the `ReapplyErasures` operationId).
 func (c *Client) ReapplyErasures(ctx context.Context, tenantId AdminTenantId, params *ReapplyErasuresParams, body ReapplyErasuresJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReapplyErasuresRequest(c.Server, tenantId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceCasesWithBody Write again the data subject cases of a rewound period
+//
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+func (c *Client) ReplaceCasesWithBody(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceCasesRequestWithBody(c.Server, tenantId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReplaceCases Write again the data subject cases of a rewound period
+//
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+func (c *Client) ReplaceCases(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceCasesRequest(c.Server, tenantId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -56823,7 +57162,7 @@ func (c *Client) DetachCiMedia(ctx context.Context, ciId openapi_types.UUID, med
 
 // AttachCiMedia Put a file on an object
 //
-// Idempotent: an object that already holds it succeeds. The media object has to be READY, of usage ATTACHMENT and of this workspace; it is one the caller uploaded or one an object of a hub they read already holds. Attaching raises the object's reference count; the bytes are shared, never copied. At most 500 files an object (`cmdb.files_full`, 409). Needs WRITE_ITEMS on the hub.
+// Idempotent: an object that already holds it succeeds. The media object has to be READY, of usage ATTACHMENT and of this workspace; it is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is put on as the caller's own copy, which `media_ids` names; every other file is shared, and attaching raises its reference count. At most 500 files an object (`cmdb.files_full`, 409). Needs WRITE_ITEMS on the hub.
 //
 // Corresponds with PUT /cis/{ciId}/attachments/{mediaId} (the `AttachCiMedia` operationId).
 func (c *Client) AttachCiMedia(ctx context.Context, ciId openapi_types.UUID, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -58201,6 +58540,8 @@ func (c *Client) ValidateConfig(ctx context.Context, body ValidateConfigJSONRequ
 }
 
 // ListContainers performs a GET /containers (the `ListContainers` operationId) request.
+//
+// One level of the workspace tree in its manual order: the hubs the caller may read when no parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub row, the caller's view of that hub: their role there, the modules they see on and how many pages there they own whose verification ran out. Rows of collections carry none.
 func (c *Client) ListContainers(ctx context.Context, params *ListContainersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListContainersRequest(c.Server, params)
 	if err != nil {
@@ -63157,7 +63498,7 @@ func (c *Client) DetachMedia(ctx context.Context, itemId ItemId, mediaId MediaId
 
 // AttachMedia performs a PUT /items/{itemId}/attachments/{mediaId} (the `AttachMedia` operationId) request.
 //
-// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. Attaching raises the object's reference count; the bytes are shared, never copied.
+// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference count.
 func (c *Client) AttachMedia(ctx context.Context, itemId ItemId, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAttachMediaRequest(c.Server, itemId, mediaId)
 	if err != nil {
@@ -63344,7 +63685,7 @@ func (c *Client) ClearCover(ctx context.Context, itemId ItemId, params *ClearCov
 // SetCoverWithBody performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request,
 // with any type of body and a specified content type.
 //
-// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 func (c *Client) SetCoverWithBody(ctx context.Context, itemId ItemId, params *SetCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetCoverRequestWithBody(c.Server, itemId, params, contentType, body)
 	if err != nil {
@@ -63360,7 +63701,7 @@ func (c *Client) SetCoverWithBody(ctx context.Context, itemId ItemId, params *Se
 // SetCover performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 func (c *Client) SetCover(ctx context.Context, itemId ItemId, params *SetCoverParams, body SetCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetCoverRequest(c.Server, itemId, params, body)
 	if err != nil {
@@ -66436,7 +66777,7 @@ func (c *Client) GetMedia(ctx context.Context, mediaId MediaId, reqEditors ...Re
 
 // ConfirmMediaUpload performs a POST /media/{mediaId}:confirm (the `ConfirmMediaUpload` operationId) request.
 //
-// Seals the upload: the server reads the object's head back from storage, sniffs it, checks the size against what was declared and against the installation's limit, and marks the object READY with the judged content type - never the claim. Where the installation scans uploads, the bytes are scanned too: a malicious file is refused with `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and scanned again until it answers. A refusal removes the staged bytes. Idempotent: confirming a READY or held object succeeds and changes nothing, which is what makes an upload confirmed twice one media object.
+// Seals the upload: the server reads the object's head back from storage, sniffs it, checks the size against what was declared and against the installation's limit, and marks the object READY with the judged content type - never the claim. Where the installation scans uploads, the bytes are scanned too: a malicious file is refused with `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and scanned again until it answers. A picture staged as AVATAR, DESK_LOGO or WORKSPACE_LOGO has its size read here, once, and never on a download: one wider or higher than the bound, or larger in pixels, is refused with `media.picture_too_large`; one whose size cannot be read is refused as not a picture. A refusal removes the staged bytes. Idempotent: confirming a READY or held object succeeds and changes nothing, which is what makes an upload confirmed twice one media object.
 func (c *Client) ConfirmMediaUpload(ctx context.Context, mediaId MediaId, params *ConfirmMediaUploadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewConfirmMediaUploadRequest(c.Server, mediaId, params)
 	if err != nil {
@@ -66482,9 +66823,9 @@ func (c *Client) UploadMediaContentWithBody(ctx context.Context, mediaId MediaId
 
 // StartMediaEditing performs a POST /media/{mediaId}:edit (the `StartMediaEditing` operationId) request.
 //
-// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change an entry, a board or a page holding the file; refused with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file.
-func (c *Client) StartMediaEditing(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStartMediaEditingRequest(c.Server, mediaId)
+// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change the place the file was opened from, `holder`, or without it the place the file was first put; refused with `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file and asks the right at the same place again.
+func (c *Client) StartMediaEditing(ctx context.Context, mediaId MediaId, params *StartMediaEditingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartMediaEditingRequest(c.Server, mediaId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -67179,7 +67520,7 @@ func (c *Client) ReadPage(ctx context.Context, pageId PageId, reqEditors ...Requ
 
 // UpdatePageWithBody Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 //
 // Takes any type of body and a specified content type.
 //
@@ -67198,7 +67539,7 @@ func (c *Client) UpdatePageWithBody(ctx context.Context, pageId PageId, params *
 
 // UpdatePageWithApplicationMergePatchPlusJSONBody Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -67501,7 +67842,7 @@ func (c *Client) ListPageLanguageVariants(ctx context.Context, pageId PageId, re
 
 // AttachPageMediaWithBody Attach an uploaded picture or file to a page
 //
-// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -67520,7 +67861,7 @@ func (c *Client) AttachPageMediaWithBody(ctx context.Context, pageId PageId, con
 
 // AttachPageMedia Attach an uploaded picture or file to a page
 //
-// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -69613,9 +69954,10 @@ func (c *Client) WithdrawConsent(ctx context.Context, body WithdrawConsentJSONRe
 
 // ListDataSubjectRequests The data subject requests this workspace is handling
 //
-// Soonest deadline first, the open ones by default. A right somebody exercised is a case
-// with a statutory deadline, and this is the list whoever answers for it reads - which is why
-// the overdue ones can be asked for on their own.
+// Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open
+// and listed. A right somebody exercised is a case with a statutory deadline, and this is the
+// list whoever answers for it reads - which is why the overdue ones can be asked for on their
+// own.
 //
 // Corresponds with GET /privacy/requests (the `ListDataSubjectRequests` operationId).
 func (c *Client) ListDataSubjectRequests(ctx context.Context, params *ListDataSubjectRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -69686,10 +70028,13 @@ func (c *Client) CreateDataSubjectRequest(ctx context.Context, params *CreateDat
 
 // UpdateDataSubjectRequestWithBody Move a case along
 //
-// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
-// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-// a job, and the case is completed by that job rather than by a second call.
+// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+// case is completed by that job rather than by a second call.
 //
 // An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 // former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -69713,10 +70058,13 @@ func (c *Client) UpdateDataSubjectRequestWithBody(ctx context.Context, requestId
 
 // UpdateDataSubjectRequestWithApplicationMergePatchPlusJSONBody Move a case along
 //
-// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
-// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-// a job, and the case is completed by that job rather than by a second call.
+// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+// case is completed by that job rather than by a second call.
 //
 // An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 // former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -70171,6 +70519,45 @@ func (c *Client) ReadQuotas(ctx context.Context, reqEditors ...RequestEditorFn) 
 // snapshot the server asks a writer for a new one, and the history behind a snapshot is
 // removed after the workspace's `DOCUMENT_HISTORY` period.
 //
+// Beyond the editors' protocol the server speaks a message of its own, `102`, a
+// variable-length unsigned integer naming it, then the last place handed out: it goes to
+// every connection after the snapshot, the log and the catch-up, and marks the end of the
+// hand-out. The server owns each connection's awareness client identifiers, at most 32 a
+// connection: it stamps `account` on every awareness state, and keeps `writes` only from a
+// connection that may write, capped at the scene version it saves.
+//
+// A document has generations. A page brought back to an earlier version, its draft thrown
+// away, restored from a backup or stripped of personal data starts a new one, and so does a
+// whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+// and nothing written under it is stored. A client says what its document holds with one more
+// offered subprotocol: `hubtask.generation.none` for an empty document,
+// `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+// `hubtask.generation.legacy` for one filled while no generation was told. A client that
+// offers none of them reads every document and writes only documents of generation 0.
+//
+// Four more messages of the server's own, each beginning with the variable-length unsigned
+// integer that names it:
+//
+//   - `103`, server to client, the first message of a connection to a server that keeps
+//     generations: the generation (0 to 9007199254740991), then flags, both variable-length
+//     unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+//     length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+//     follow; a client ignores what it does not know. A server that sends no `103` keeps no
+//     generations and takes no `live_generation`.
+//   - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+//     from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+//     one stored is the generation's snapshot.
+//   - `105`, server to client: this client's seed was stored.
+//   - `106`, client to server: the size in bytes of a seed the client did not send because it
+//     is larger than that.
+//
+// A connection whose generation is not the document's, at its opening or later, is closed
+// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+// `restore`, `discard`, `import` or `erasure`, or nothing for a document's first
+// generation; the client opens again with an empty
+// document. A connection that offered no generation is closed with code 4403 and the same
+// reason when the document's generation moves under it.
+//
 // Who may read and write a document is decided by what it belongs to, at the moment the
 // connection opens and again before every update is handed out: access ended while
 // connected closes the connection with code 4403. A reader who may not write is handed
@@ -70217,7 +70604,7 @@ func (c *Client) ProbeRealtime(ctx context.Context, reqEditors ...RequestEditorF
 
 // ResolveReferencesWithBody Resolve references for the caller
 //
-// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 //
 // Takes any type of body and a specified content type.
 //
@@ -70236,7 +70623,7 @@ func (c *Client) ResolveReferencesWithBody(ctx context.Context, contentType stri
 
 // ResolveReferences Resolve references for the caller
 //
-// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -75049,7 +75436,7 @@ func (c *Client) ReadWhiteboard(ctx context.Context, whiteboardId WhiteboardId, 
 
 // UpdateWhiteboardWithBody Rename a whiteboard or save its objects
 //
-// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -75068,7 +75455,7 @@ func (c *Client) UpdateWhiteboardWithBody(ctx context.Context, whiteboardId Whit
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBody Rename a whiteboard or save its objects
 //
-// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -75176,7 +75563,7 @@ func (c *Client) ListWhiteboardMedia(ctx context.Context, whiteboardId Whiteboar
 
 // AttachWhiteboardMediaWithBody Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -75195,7 +75582,7 @@ func (c *Client) AttachWhiteboardMediaWithBody(ctx context.Context, whiteboardId
 
 // AttachWhiteboardMedia Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -75248,7 +75635,7 @@ func (c *Client) ReadWhiteboardVersion(ctx context.Context, whiteboardId Whitebo
 
 // NameWhiteboardVersionWithBody Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type.
 //
@@ -75267,7 +75654,7 @@ func (c *Client) NameWhiteboardVersionWithBody(ctx context.Context, whiteboardId
 
 // NameWhiteboardVersionWithApplicationMergePatchPlusJSONBody Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -80094,6 +80481,68 @@ func NewReapplyErasuresRequestWithBody(server string, tenantId AdminTenantId, pa
 	}
 
 	operationPath := fmt.Sprintf("/admin/tenants/%s:reapply-erasures", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XHubtaskStepUp != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Hubtask-Step-Up", *params.XHubtaskStepUp, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Hubtask-Step-Up", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewReplaceCasesRequest calls the generic ReplaceCases builder with application/json body
+func NewReplaceCasesRequest(server string, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReplaceCasesRequestWithBody(server, tenantId, params, "application/json", bodyReader)
+}
+
+// NewReplaceCasesRequestWithBody constructs an http.Request for the ReplaceCases method, with any body, and a specified content type
+func NewReplaceCasesRequestWithBody(server string, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "tenantId", tenantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/tenants/%s:replace-cases", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -89760,6 +90209,18 @@ func NewListContainersRequest(server string, params *ListContainersParams) (*htt
 		if params.IncludeArchived != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_archived", *params.IncludeArchived, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Expand != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "expand", *params.Expand, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -105376,7 +105837,7 @@ func NewUploadMediaContentRequestWithBody(server string, mediaId MediaId, params
 }
 
 // NewStartMediaEditingRequest constructs an http.Request for the StartMediaEditing method
-func NewStartMediaEditingRequest(server string, mediaId MediaId) (*http.Request, error) {
+func NewStartMediaEditingRequest(server string, mediaId MediaId, params *StartMediaEditingParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -105399,6 +105860,33 @@ func NewStartMediaEditingRequest(server string, mediaId MediaId) (*http.Request,
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Holder != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "holder", *params.Holder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
@@ -122864,6 +123352,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /admin/tenants/{tenantId}:reapply-erasures (the `ReapplyErasures` operationId).
 	ReapplyErasuresWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReapplyErasuresParams, body ReapplyErasuresJSONRequestBody, reqEditors ...RequestEditorFn) (*ReapplyErasuresResult, error)
 
+	// ReplaceCasesWithBodyWithResponse Write again the data subject cases of a rewound period
+	//
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+	ReplaceCasesWithBodyWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error)
+
+	// ReplaceCasesWithResponse Write again the data subject cases of a rewound period
+	//
+	// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+	ReplaceCasesWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error)
+
 	// ReplaceLegalHoldsWithBodyWithResponse Place the legal holds of a rewound period again
 	//
 	// After a point-in-time recovery of the installation, before traffic is admitted, the operator places again the legal holds the rewind removed from this workspace. Each hold keeps its identifier, scope, reason, placer and moment; one released in the rewound period is placed in force all the same, and its owner releases it again. A hold the workspace already has is left as it is, so a second run changes nothing. A hold whose target the recovery removed is placed and reported. Demands `admin:tenants`. Each hold placed writes `lifecycle.hold_replaced` into the workspace's trail.
@@ -125294,7 +125800,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachCiMediaWithResponse Put a file on an object
 	//
-	// Idempotent: an object that already holds it succeeds. The media object has to be READY, of usage ATTACHMENT and of this workspace; it is one the caller uploaded or one an object of a hub they read already holds. Attaching raises the object's reference count; the bytes are shared, never copied. At most 500 files an object (`cmdb.files_full`, 409). Needs WRITE_ITEMS on the hub.
+	// Idempotent: an object that already holds it succeeds. The media object has to be READY, of usage ATTACHMENT and of this workspace; it is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is put on as the caller's own copy, which `media_ids` names; every other file is shared, and attaching raises its reference count. At most 500 files an object (`cmdb.files_full`, 409). Needs WRITE_ITEMS on the hub.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -125972,6 +126478,8 @@ type ClientWithResponsesInterface interface {
 	ValidateConfigWithResponse(ctx context.Context, body ValidateConfigJSONRequestBody, reqEditors ...RequestEditorFn) (*ValidateConfigResult, error)
 
 	// ListContainersWithResponse performs a GET /containers (the `ListContainers` operationId) request.
+	//
+	// One level of the workspace tree in its manual order: the hubs the caller may read when no parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub row, the caller's view of that hub: their role there, the modules they see on and how many pages there they own whose verification ran out. Rows of collections carry none.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ListContainersWithResponse(ctx context.Context, params *ListContainersParams, reqEditors ...RequestEditorFn) (*ListContainersResult, error)
@@ -128449,7 +128957,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachMediaWithResponse performs a PUT /items/{itemId}/attachments/{mediaId} (the `AttachMedia` operationId) request.
 	//
-	// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. Attaching raises the object's reference count; the bytes are shared, never copied.
+	// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference count.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	AttachMediaWithResponse(ctx context.Context, itemId ItemId, mediaId MediaId, reqEditors ...RequestEditorFn) (*AttachMediaResult, error)
@@ -128536,7 +129044,7 @@ type ClientWithResponsesInterface interface {
 	// SetCoverWithBodyWithResponse performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	SetCoverWithBodyWithResponse(ctx context.Context, itemId ItemId, params *SetCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoverResult, error)
@@ -128544,7 +129052,7 @@ type ClientWithResponsesInterface interface {
 	// SetCoverWithResponse performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+	// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 	SetCoverWithResponse(ctx context.Context, itemId ItemId, params *SetCoverParams, body SetCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoverResult, error)
 
 	// SetCustomFieldWithBodyWithResponse performs a PUT /items/{itemId}/custom-fields/{key} (the `SetCustomField` operationId) request,
@@ -130074,7 +130582,7 @@ type ClientWithResponsesInterface interface {
 
 	// ConfirmMediaUploadWithResponse performs a POST /media/{mediaId}:confirm (the `ConfirmMediaUpload` operationId) request.
 	//
-	// Seals the upload: the server reads the object's head back from storage, sniffs it, checks the size against what was declared and against the installation's limit, and marks the object READY with the judged content type - never the claim. Where the installation scans uploads, the bytes are scanned too: a malicious file is refused with `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and scanned again until it answers. A refusal removes the staged bytes. Idempotent: confirming a READY or held object succeeds and changes nothing, which is what makes an upload confirmed twice one media object.
+	// Seals the upload: the server reads the object's head back from storage, sniffs it, checks the size against what was declared and against the installation's limit, and marks the object READY with the judged content type - never the claim. Where the installation scans uploads, the bytes are scanned too: a malicious file is refused with `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and scanned again until it answers. A picture staged as AVATAR, DESK_LOGO or WORKSPACE_LOGO has its size read here, once, and never on a download: one wider or higher than the bound, or larger in pixels, is refused with `media.picture_too_large`; one whose size cannot be read is refused as not a picture. A refusal removes the staged bytes. Idempotent: confirming a READY or held object succeeds and changes nothing, which is what makes an upload confirmed twice one media object.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ConfirmMediaUploadWithResponse(ctx context.Context, mediaId MediaId, params *ConfirmMediaUploadParams, reqEditors ...RequestEditorFn) (*ConfirmMediaUploadResult, error)
@@ -130096,10 +130604,10 @@ type ClientWithResponsesInterface interface {
 
 	// StartMediaEditingWithResponse performs a POST /media/{mediaId}:edit (the `StartMediaEditing` operationId) request.
 	//
-	// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change an entry, a board or a page holding the file; refused with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file.
+	// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change the place the file was opened from, `holder`, or without it the place the file was first put; refused with `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file and asks the right at the same place again.
 	//
 	// Returns a wrapper object for the known response body format(s).
-	StartMediaEditingWithResponse(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*StartMediaEditingResult, error)
+	StartMediaEditingWithResponse(ctx context.Context, mediaId MediaId, params *StartMediaEditingParams, reqEditors ...RequestEditorFn) (*StartMediaEditingResult, error)
 
 	// ConvertMediaToPdfWithBodyWithResponse performs a POST /media/{mediaId}:pdf (the `ConvertMediaToPdf` operationId) request,
 	// with any type of body and a specified content type.
@@ -130481,7 +130989,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePageWithBodyWithResponse Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -130490,7 +130998,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePageWithApplicationMergePatchPlusJSONBodyWithResponse Change a page
 	//
-	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+	// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -130643,7 +131151,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachPageMediaWithBodyWithResponse Attach an uploaded picture or file to a page
 	//
-	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -130652,7 +131160,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachPageMediaWithResponse Attach an uploaded picture or file to a page
 	//
-	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -131703,9 +132211,10 @@ type ClientWithResponsesInterface interface {
 
 	// ListDataSubjectRequestsWithResponse The data subject requests this workspace is handling
 	//
-	// Soonest deadline first, the open ones by default. A right somebody exercised is a case
-	// with a statutory deadline, and this is the list whoever answers for it reads - which is why
-	// the overdue ones can be asked for on their own.
+	// Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open
+	// and listed. A right somebody exercised is a case with a statutory deadline, and this is the
+	// list whoever answers for it reads - which is why the overdue ones can be asked for on their
+	// own.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -131748,10 +132257,13 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateDataSubjectRequestWithBodyWithResponse Move a case along
 	//
-	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-	// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
-	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-	// a job, and the case is completed by that job rather than by a second call.
+	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+	// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+	// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+	// case is completed by that job rather than by a second call.
 	//
 	// An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 	// former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -131765,10 +132277,13 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateDataSubjectRequestWithApplicationMergePatchPlusJSONBodyWithResponse Move a case along
 	//
-	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-	// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
-	// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-	// a job, and the case is completed by that job rather than by a second call.
+	// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+	// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+	// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+	// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+	// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+	// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+	// case is completed by that job rather than by a second call.
 	//
 	// An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 	// former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -132021,6 +132536,45 @@ type ClientWithResponsesInterface interface {
 	// snapshot the server asks a writer for a new one, and the history behind a snapshot is
 	// removed after the workspace's `DOCUMENT_HISTORY` period.
 	//
+	// Beyond the editors' protocol the server speaks a message of its own, `102`, a
+	// variable-length unsigned integer naming it, then the last place handed out: it goes to
+	// every connection after the snapshot, the log and the catch-up, and marks the end of the
+	// hand-out. The server owns each connection's awareness client identifiers, at most 32 a
+	// connection: it stamps `account` on every awareness state, and keeps `writes` only from a
+	// connection that may write, capped at the scene version it saves.
+	//
+	// A document has generations. A page brought back to an earlier version, its draft thrown
+	// away, restored from a backup or stripped of personal data starts a new one, and so does a
+	// whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+	// and nothing written under it is stored. A client says what its document holds with one more
+	// offered subprotocol: `hubtask.generation.none` for an empty document,
+	// `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+	// `hubtask.generation.legacy` for one filled while no generation was told. A client that
+	// offers none of them reads every document and writes only documents of generation 0.
+	//
+	// Four more messages of the server's own, each beginning with the variable-length unsigned
+	// integer that names it:
+	//
+	// - `103`, server to client, the first message of a connection to a server that keeps
+	//   generations: the generation (0 to 9007199254740991), then flags, both variable-length
+	//   unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+	//   length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+	//   follow; a client ignores what it does not know. A server that sends no `103` keeps no
+	//   generations and takes no `live_generation`.
+	// - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+	//   from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+	//   one stored is the generation's snapshot.
+	// - `105`, server to client: this client's seed was stored.
+	// - `106`, client to server: the size in bytes of a seed the client did not send because it
+	//   is larger than that.
+	//
+	// A connection whose generation is not the document's, at its opening or later, is closed
+	// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+	// `restore`, `discard`, `import` or `erasure`, or nothing for a document's first
+	// generation; the client opens again with an empty
+	// document. A connection that offered no generation is closed with code 4403 and the same
+	// reason when the document's generation moves under it.
+	//
 	// Who may read and write a document is decided by what it belongs to, at the moment the
 	// connection opens and again before every update is handed out: access ended while
 	// connected closes the connection with code 4403. A reader who may not write is handed
@@ -132051,7 +132605,7 @@ type ClientWithResponsesInterface interface {
 
 	// ResolveReferencesWithBodyWithResponse Resolve references for the caller
 	//
-	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -132060,7 +132614,7 @@ type ClientWithResponsesInterface interface {
 
 	// ResolveReferencesWithResponse Resolve references for the caller
 	//
-	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+	// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134563,7 +135117,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134572,7 +135126,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 	//
-	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+	// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134626,7 +135180,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134635,7 +135189,7 @@ type ClientWithResponsesInterface interface {
 
 	// AttachWhiteboardMediaWithResponse Place an uploaded file on a whiteboard
 	//
-	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+	// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134662,7 +135216,7 @@ type ClientWithResponsesInterface interface {
 
 	// NameWhiteboardVersionWithBodyWithResponse Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134671,7 +135225,7 @@ type ClientWithResponsesInterface interface {
 
 	// NameWhiteboardVersionWithApplicationMergePatchPlusJSONBodyWithResponse Name a version of a whiteboard
 	//
-	// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+	// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -139532,6 +140086,54 @@ func (r ReapplyErasuresResult) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReapplyErasuresResult) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReplaceCasesResult struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CaseReplaceResult
+	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
+	ApplicationproblemJSON4XX *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReplaceCasesResult) GetJSON200() *CaseReplaceResult {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
+func (r ReplaceCasesResult) GetApplicationproblemJSON4XX() *Problem {
+	return r.ApplicationproblemJSON4XX
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceCasesResult) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceCasesResult) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceCasesResult) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceCasesResult) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -166406,6 +167008,8 @@ type UpdatePageResult struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Page
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
 	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
 	ApplicationproblemJSON4XX *Problem
 }
@@ -166413,6 +167017,11 @@ type UpdatePageResult struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r UpdatePageResult) GetJSON200() *Page {
 	return r.JSON200
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r UpdatePageResult) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
@@ -180107,6 +180716,8 @@ type UpdateWhiteboardResult struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *WhiteboardRead
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
 	// ApplicationproblemJSON4XX the response for an HTTP 4XX `application/problem+json` response
 	ApplicationproblemJSON4XX *Problem
 }
@@ -180114,6 +180725,11 @@ type UpdateWhiteboardResult struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r UpdateWhiteboardResult) GetJSON200() *WhiteboardRead {
 	return r.JSON200
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r UpdateWhiteboardResult) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
 }
 
 // GetApplicationproblemJSON4XX returns the response for an HTTP 4XX `application/problem+json` response
@@ -183984,6 +184600,36 @@ func (c *ClientWithResponses) ReapplyErasuresWithResponse(ctx context.Context, t
 	return ParseReapplyErasuresResult(rsp)
 }
 
+// ReplaceCasesWithBodyWithResponse Write again the data subject cases of a rewound period
+//
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+func (c *ClientWithResponses) ReplaceCasesWithBodyWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error) {
+	rsp, err := c.ReplaceCasesWithBody(ctx, tenantId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceCasesResult(rsp)
+}
+
+// ReplaceCasesWithResponse Write again the data subject cases of a rewound period
+//
+// After a point-in-time recovery of the installation, once the legal holds of the rewound period are placed again and before the erasures are carried out again, the operator writes again the data subject cases this workspace received or moved after the recovery point, each as it stood at the end of the archive. A case the recovered workspace lacks is written with its own identifier, state, deadline and extension; a case it holds in an earlier state is moved to the later one; a completed restriction restricts its account again; an access, portability or erasure case in progress is queued again. A case the workspace contradicts, or could not have lost, is answered `CASE_MISMATCH` and left alone; so is an erasure completed after the recovery point, which carrying out the erasures again writes and completes. Each case written writes `dsr.case_replaced` into the workspace's trail. A second run changes nothing. Demands `admin:tenants` and a fresh step-up in the `X-Hubtask-Step-Up` header: an erasure in progress, queued again, deletes data for good.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /admin/tenants/{tenantId}:replace-cases (the `ReplaceCases` operationId).
+func (c *ClientWithResponses) ReplaceCasesWithResponse(ctx context.Context, tenantId AdminTenantId, params *ReplaceCasesParams, body ReplaceCasesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceCasesResult, error) {
+	rsp, err := c.ReplaceCases(ctx, tenantId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceCasesResult(rsp)
+}
+
 // ReplaceLegalHoldsWithBodyWithResponse Place the legal holds of a rewound period again
 //
 // After a point-in-time recovery of the installation, before traffic is admitted, the operator places again the legal holds the rewind removed from this workspace. Each hold keeps its identifier, scope, reason, placer and moment; one released in the rewound period is placed in force all the same, and its owner releases it again. A hold the workspace already has is left as it is, so a second run changes nothing. A hold whose target the recovery removed is placed and reported. Demands `admin:tenants`. Each hold placed writes `lifecycle.hold_replaced` into the workspace's trail.
@@ -187836,7 +188482,7 @@ func (c *ClientWithResponses) DetachCiMediaWithResponse(ctx context.Context, ciI
 
 // AttachCiMediaWithResponse Put a file on an object
 //
-// Idempotent: an object that already holds it succeeds. The media object has to be READY, of usage ATTACHMENT and of this workspace; it is one the caller uploaded or one an object of a hub they read already holds. Attaching raises the object's reference count; the bytes are shared, never copied. At most 500 files an object (`cmdb.files_full`, 409). Needs WRITE_ITEMS on the hub.
+// Idempotent: an object that already holds it succeeds. The media object has to be READY, of usage ATTACHMENT and of this workspace; it is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is put on as the caller's own copy, which `media_ids` names; every other file is shared, and attaching raises its reference count. At most 500 files an object (`cmdb.files_full`, 409). Needs WRITE_ITEMS on the hub.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -188964,6 +189610,8 @@ func (c *ClientWithResponses) ValidateConfigWithResponse(ctx context.Context, bo
 }
 
 // ListContainersWithResponse performs a GET /containers (the `ListContainers` operationId) request.
+//
+// One level of the workspace tree in its manual order: the hubs the caller may read when no parent is named, that hub's collections when one is. `expand=viewer` answers, on each hub row, the caller's view of that hub: their role there, the modules they see on and how many pages there they own whose verification ran out. Rows of collections carry none.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) ListContainersWithResponse(ctx context.Context, params *ListContainersParams, reqEditors ...RequestEditorFn) (*ListContainersResult, error) {
@@ -193073,7 +193721,7 @@ func (c *ClientWithResponses) DetachMediaWithResponse(ctx context.Context, itemI
 
 // AttachMediaWithResponse performs a PUT /items/{itemId}/attachments/{mediaId} (the `AttachMedia` operationId) request.
 //
-// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. Attaching raises the object's reference count; the bytes are shared, never copied.
+// Attaches a media object to the entry. Idempotent: an entry that already carries it succeeds. The object has to be READY, of usage ATTACHMENT and of this workspace, and the entry's type has to carry the ATTACHMENTS capability - an activity does not. It is one the caller uploaded or one a place they read already holds; any other is not found. An office file the caller may change at no place that holds it is attached as the caller's own copy, which `media_ids` and `placed_media_id` name; every other file is shared, and attaching raises its reference count.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) AttachMediaWithResponse(ctx context.Context, itemId ItemId, mediaId MediaId, reqEditors ...RequestEditorFn) (*AttachMediaResult, error) {
@@ -193232,7 +193880,7 @@ func (c *ClientWithResponses) ClearCoverWithResponse(ctx context.Context, itemId
 // SetCoverWithBodyWithResponse performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request,
 // with any type of body and a specified content type.
 //
-// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) SetCoverWithBodyWithResponse(ctx context.Context, itemId ItemId, params *SetCoverParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoverResult, error) {
@@ -193246,7 +193894,7 @@ func (c *ClientWithResponses) SetCoverWithBodyWithResponse(ctx context.Context, 
 // SetCoverWithResponse performs a PUT /items/{itemId}/cover (the `SetCover` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace. Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
+// Puts a cover on the entry: a colour token, or an image by its media identifier. Only a type whose profile carries the COVER capability has one - by default a task, and neither a work package nor an activity. An image has to be a READY media object of usage COVER in this workspace and a PNG, JPEG, GIF or WebP picture (`media.cover_not_an_image` otherwise). Replacing a cover is this call again; the displaced image loses a reference and is cleaned up by the reconciliation job once nothing points at it.
 func (c *ClientWithResponses) SetCoverWithResponse(ctx context.Context, itemId ItemId, params *SetCoverParams, body SetCoverJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoverResult, error) {
 	rsp, err := c.SetCover(ctx, itemId, params, body, reqEditors...)
 	if err != nil {
@@ -195784,7 +196432,7 @@ func (c *ClientWithResponses) GetMediaWithResponse(ctx context.Context, mediaId 
 
 // ConfirmMediaUploadWithResponse performs a POST /media/{mediaId}:confirm (the `ConfirmMediaUpload` operationId) request.
 //
-// Seals the upload: the server reads the object's head back from storage, sniffs it, checks the size against what was declared and against the installation's limit, and marks the object READY with the judged content type - never the claim. Where the installation scans uploads, the bytes are scanned too: a malicious file is refused with `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and scanned again until it answers. A refusal removes the staged bytes. Idempotent: confirming a READY or held object succeeds and changes nothing, which is what makes an upload confirmed twice one media object.
+// Seals the upload: the server reads the object's head back from storage, sniffs it, checks the size against what was declared and against the installation's limit, and marks the object READY with the judged content type - never the claim. Where the installation scans uploads, the bytes are scanned too: a malicious file is refused with `media.infected`, and a file the scanner could not answer for is held PENDING_SCAN and scanned again until it answers. A picture staged as AVATAR, DESK_LOGO or WORKSPACE_LOGO has its size read here, once, and never on a download: one wider or higher than the bound, or larger in pixels, is refused with `media.picture_too_large`; one whose size cannot be read is refused as not a picture. A refusal removes the staged bytes. Idempotent: confirming a READY or held object succeeds and changes nothing, which is what makes an upload confirmed twice one media object.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) ConfirmMediaUploadWithResponse(ctx context.Context, mediaId MediaId, params *ConfirmMediaUploadParams, reqEditors ...RequestEditorFn) (*ConfirmMediaUploadResult, error) {
@@ -195824,11 +196472,11 @@ func (c *ClientWithResponses) UploadMediaContentWithBodyWithResponse(ctx context
 
 // StartMediaEditingWithResponse performs a POST /media/{mediaId}:edit (the `StartMediaEditing` operationId) request.
 //
-// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change an entry, a board or a page holding the file; refused with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file.
+// Opens an office file for editing in the workspace's document server: a short-lived access token for this person and this file, and the WOPI source the server reads and saves it through. Needs a right to change the place the file was opened from, `holder`, or without it the place the file was first put; refused with `media.edit_forbidden` otherwise, and with `media.document_server_none` where the workspace has chosen none. Saving in the server makes a new version of the file and asks the right at the same place again.
 //
 // Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) StartMediaEditingWithResponse(ctx context.Context, mediaId MediaId, reqEditors ...RequestEditorFn) (*StartMediaEditingResult, error) {
-	rsp, err := c.StartMediaEditing(ctx, mediaId, reqEditors...)
+func (c *ClientWithResponses) StartMediaEditingWithResponse(ctx context.Context, mediaId MediaId, params *StartMediaEditingParams, reqEditors ...RequestEditorFn) (*StartMediaEditingResult, error) {
+	rsp, err := c.StartMediaEditing(ctx, mediaId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -196419,7 +197067,7 @@ func (c *ClientWithResponses) ReadPageWithResponse(ctx context.Context, pageId P
 
 // UpdatePageWithBodyWithResponse Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196434,7 +197082,7 @@ func (c *ClientWithResponses) UpdatePageWithBodyWithResponse(ctx context.Context
 
 // UpdatePageWithApplicationMergePatchPlusJSONBodyWithResponse Change a page
 //
-// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub.
+// Writes the title, the whole Markdown body, the icon, the template mark or the content language, or archives or brings the page back. A write of the title or body is kept in the page's history: one person's writes within ten minutes are one version. Without `If-Match` the write lands on what stands, as live co-editing saves. Needs WRITE_ITEMS on the hub. The template mark and the cover are the Wiki's, refused `module.off` at their path where the Wiki is off at the page's hub. A page brought back to an earlier version, its draft thrown away, restored from a backup or stripped of personal data starts a new generation of its live document: a write of the body that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`: `restore`, `discard`, `import` or `erasure`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the page has one. Any other caller's write without it lands on what stands.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196689,7 +197337,7 @@ func (c *ClientWithResponses) ListPageLanguageVariantsWithResponse(ctx context.C
 
 // AttachPageMediaWithBodyWithResponse Attach an uploaded picture or file to a page
 //
-// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -196704,7 +197352,7 @@ func (c *ClientWithResponses) AttachPageMediaWithBodyWithResponse(ctx context.Co
 
 // AttachPageMediaWithResponse Attach an uploaded picture or file to a page
 //
-// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the page's pictures and files, so that its body can draw it (an image of `hubtask:media/<id>` on a line of its own) and every reader of the page can read it. The file is one the caller uploaded, or one another page they may read already holds. An office file the caller may only read, because they may change none of the places that hold it, is not attached itself: the page gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the page; attaching it twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -198439,9 +199087,10 @@ func (c *ClientWithResponses) WithdrawConsentWithResponse(ctx context.Context, b
 
 // ListDataSubjectRequestsWithResponse The data subject requests this workspace is handling
 //
-// Soonest deadline first, the open ones by default. A right somebody exercised is a case
-// with a statutory deadline, and this is the list whoever answers for it reads - which is why
-// the overdue ones can be asked for on their own.
+// Soonest deadline first, the open ones by default; a case that waits (`BLOCKED`) is open
+// and listed. A right somebody exercised is a case with a statutory deadline, and this is the
+// list whoever answers for it reads - which is why the overdue ones can be asked for on their
+// own.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -198502,10 +199151,13 @@ func (c *ClientWithResponses) CreateDataSubjectRequestWithResponse(ctx context.C
 
 // UpdateDataSubjectRequestWithBodyWithResponse Move a case along
 //
-// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
-// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-// a job, and the case is completed by that job rather than by a second call.
+// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+// case is completed by that job rather than by a second call.
 //
 // An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 // former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -198525,10 +199177,13 @@ func (c *ClientWithResponses) UpdateDataSubjectRequestWithBodyWithResponse(ctx c
 
 // UpdateDataSubjectRequestWithApplicationMergePatchPlusJSONBodyWithResponse Move a case along
 //
-// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, and an illegitimate
-// transition is refused by name rather than ignored. Moving an `ACCESS`, `PORTABILITY` or
-// `ERASURE` case to `IN_PROGRESS` is what starts the work: the archive or the erasure runs as
-// a job, and the case is completed by that job rather than by a second call.
+// The state machine is `RECEIVED → IN_PROGRESS → COMPLETED | REJECTED`, with one wait: an
+// erasure the job cannot carry on moves from `IN_PROGRESS` to `BLOCKED`, by the job only, and
+// from there an owner starts it again (`IN_PROGRESS`) or it is `REJECTED`. An illegitimate
+// transition is refused by name rather than ignored, and so is a client naming `BLOCKED`,
+// with `privacy.transition_refused`. Moving an `ACCESS`, `PORTABILITY` or `ERASURE` case to
+// `IN_PROGRESS` is what starts the work: the archive or the erasure runs as a job, and the
+// case is completed by that job rather than by a second call.
 //
 // An erasure needs its mode before it can start - `ANONYMIZE` keeps the authorship as a
 // former user and the workspace's content with it, `FULL_DELETE` takes the person's own
@@ -198913,6 +199568,45 @@ func (c *ClientWithResponses) ReadQuotasWithResponse(ctx context.Context, reqEdi
 // snapshot the server asks a writer for a new one, and the history behind a snapshot is
 // removed after the workspace's `DOCUMENT_HISTORY` period.
 //
+// Beyond the editors' protocol the server speaks a message of its own, `102`, a
+// variable-length unsigned integer naming it, then the last place handed out: it goes to
+// every connection after the snapshot, the log and the catch-up, and marks the end of the
+// hand-out. The server owns each connection's awareness client identifiers, at most 32 a
+// connection: it stamps `account` on every awareness state, and keeps `writes` only from a
+// connection that may write, capped at the scene version it saves.
+//
+// A document has generations. A page brought back to an earlier version, its draft thrown
+// away, restored from a backup or stripped of personal data starts a new one, and so does a
+// whiteboard restored from a backup: nothing of an earlier generation is handed out again,
+// and nothing written under it is stored. A client says what its document holds with one more
+// offered subprotocol: `hubtask.generation.none` for an empty document,
+// `hubtask.generation.<n>` (decimal) for one the server handed out at generation n,
+// `hubtask.generation.legacy` for one filled while no generation was told. A client that
+// offers none of them reads every document and writes only documents of generation 0.
+//
+// Four more messages of the server's own, each beginning with the variable-length unsigned
+// integer that names it:
+//
+//   - `103`, server to client, the first message of a connection to a server that keeps
+//     generations: the generation (0 to 9007199254740991), then flags, both variable-length
+//     unsigned integers. Bit 0: the generation owes its seed. Bit 1: a text follows,
+//     length-prefixed UTF-8 of at most 1 MiB, the page's saved Markdown. Further fields may
+//     follow; a client ignores what it does not know. A server that sends no `103` keeps no
+//     generations and takes no `live_generation`.
+//   - `104`, client to server: the seed, length-prefixed, the whole state of a document filled
+//     from that text, at most 32 MiB. A writer sends it once, where the seed is owed; the first
+//     one stored is the generation's snapshot.
+//   - `105`, server to client: this client's seed was stored.
+//   - `106`, client to server: the size in bytes of a seed the client did not send because it
+//     is larger than that.
+//
+// A connection whose generation is not the document's, at its opening or later, is closed
+// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
+// `restore`, `discard`, `import` or `erasure`, or nothing for a document's first
+// generation; the client opens again with an empty
+// document. A connection that offered no generation is closed with code 4403 and the same
+// reason when the document's generation moves under it.
+//
 // Who may read and write a document is decided by what it belongs to, at the moment the
 // connection opens and again before every update is handed out: access ended while
 // connected closes the connection with code 4403. A reader who may not write is handed
@@ -198955,7 +199649,7 @@ func (c *ClientWithResponses) ProbeRealtimeWithResponse(ctx context.Context, req
 
 // ResolveReferencesWithBodyWithResponse Resolve references for the caller
 //
-// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -198970,7 +199664,7 @@ func (c *ClientWithResponses) ResolveReferencesWithBodyWithResponse(ctx context.
 
 // ResolveReferencesWithResponse Resolve references for the caller
 //
-// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
+// Resolves up to 100 references to what a mention, a card or a live view shows of each: the title, key and state the caller may see. One the caller may not see, one that is not there, and one of a module that does not exist yet all answer only their address and `available: false` - never a title. One in the trash that the caller may read the place it was trashed from adds `unavailable_reason: TRASHED`, and nothing more. Text writes a reference as a Markdown link to `hubtask:<kind>/<id>#<anchor>`; an image of the link draws a card or a live view.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -202979,7 +203673,7 @@ func (c *ClientWithResponses) ReadWhiteboardWithResponse(ctx context.Context, wh
 
 // UpdateWhiteboardWithBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -202994,7 +203688,7 @@ func (c *ClientWithResponses) UpdateWhiteboardWithBodyWithResponse(ctx context.C
 
 // UpdateWhiteboardWithApplicationMergePatchPlusJSONBodyWithResponse Rename a whiteboard or save its objects
 //
-// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. Needs WRITE_ITEMS on the hub.
+// Writes the title, the background, the colour, or the board's objects sent whole in drawing order - what the editors of the live document save beside it. Without `If-Match` the write lands on what stands. A background other than `DOTS`, `LINES` or `NONE` is refused with `whiteboards.background_invalid` (422), a colour other than `DEFAULT`, `AMBER`, `BLUE`, `GREEN` or `VIOLET` with `whiteboards.background_color_invalid` (422); a change of the background or the colour alone makes no version of the board's history. Objects whose stored form is larger than max_board_scene_bytes (/meta/capabilities) are refused with `whiteboards.scene_too_large`, its params `maximum` and `size`. A save of objects that does not name `scene_version` 2 is refused with `whiteboards.scene_version_old` (409, param `version`) while the board's saved objects hold anything of version 2, and nothing is stored; a rename is not refused. The caller's own uploads staged as attachments that the objects name are placed on the board; any other file they name is answered in `unplaced_media`, not refused. A board restored from a backup starts a new generation of its live document: a save of objects that names an earlier `live_generation` is refused with `realtime.generation_moved` (409, param `cause`), and so is one of a first-party client (`X-Hubtask-Client-Build`) that names none where the board has one; any other caller's save without it lands on what stands. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -203084,7 +203778,7 @@ func (c *ClientWithResponses) ListWhiteboardMediaWithResponse(ctx context.Contex
 
 // AttachWhiteboardMediaWithBodyWithResponse Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -203099,7 +203793,7 @@ func (c *ClientWithResponses) AttachWhiteboardMediaWithBodyWithResponse(ctx cont
 
 // AttachWhiteboardMediaWithResponse Place an uploaded file on a whiteboard
 //
-// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
+// Makes a confirmed upload one of the board's files, so that its pictures and file objects can draw it and every reader of the board can read it. The file is one the caller uploaded, or one another board they may read or a template of the workspace already holds. An office file a template keeps, or one the caller may only read because they may change none of the places that hold it, is not placed itself: the board gets a copy of its own, stored and counted against the workspace's storage like an upload, and `placed_media_id` names it. Kept as long as the board; placing an upload twice is once. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -203144,7 +203838,7 @@ func (c *ClientWithResponses) ReadWhiteboardVersionWithResponse(ctx context.Cont
 
 // NameWhiteboardVersionWithBodyWithResponse Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -203159,7 +203853,7 @@ func (c *ClientWithResponses) NameWhiteboardVersionWithBodyWithResponse(ctx cont
 
 // NameWhiteboardVersionWithApplicationMergePatchPlusJSONBodyWithResponse Name a version of a whiteboard
 //
-// Names the version, or takes its name away with an empty name. A named version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
+// Names the version, or takes its name away with an empty, null or absent name; or marks it as the version kept right before a restore, by the version brought back. A body with the mark and no name leaves the name as it is. A named or marked version stays as it is: the next save starts a new one. Needs WRITE_ITEMS on the hub.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -206880,6 +207574,39 @@ func ParseReapplyErasuresResult(rsp *http.Response) (*ReapplyErasuresResult, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ErasureReapplyResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON4XX = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReplaceCasesResult parses an HTTP response from a ReplaceCasesWithResponse call
+func ParseReplaceCasesResult(rsp *http.Response) (*ReplaceCasesResult, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceCasesResult{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CaseReplaceResult
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -226078,6 +226805,13 @@ func ParseUpdatePageResult(rsp *http.Response) (*UpdatePageResult, error) {
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -235675,6 +236409,13 @@ func ParseUpdateWhiteboardResult(rsp *http.Response) (*UpdateWhiteboardResult, e
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode/100 == 4:
 		var dest Problem

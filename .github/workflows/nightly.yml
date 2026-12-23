@@ -49,12 +49,48 @@ jobs:
       # The dataset is the scaled one. Two million rows is the per-release capacity ramp's figure,
       # seeded by scripts/seed-load-dataset.sh against a real stack on named hardware; carrying
       # them into a container on a shared runner would spend the whole nightly on the COPY.
-      - run: make gate-load
+      - run: make gate-load LOAD_SKIP=Storm
         env:
           HUBTASK_LOAD_HARDWARE: github-ubuntu-latest
           HUBTASK_LOAD_TENANTS: "20"
           HUBTASK_LOAD_ITEMS: "40000"
           HUBTASK_LOAD_EVIDENCE_DIR: ${{ github.workspace }}/load-evidence
+      # The automation storm reports and does not fail the nightly until load tests run on the
+      # integration server (ci-cd.md §3.2): a step of its own that may fail, its numbers in the
+      # job summary, and a warning when it is red. Every other load test above still fails the job.
+      # Its evidence has a directory of its own: every `go test` run writes errors-<items>.json, and
+      # the storm's would replace the other load tests'. Its limit, well under the job's, cuts a
+      # hung storm so that the report still runs.
+      - id: storm
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: make gate-load LOAD_RUN=Storm
+        env:
+          HUBTASK_LOAD_HARDWARE: github-ubuntu-latest
+          HUBTASK_LOAD_TENANTS: "20"
+          HUBTASK_LOAD_ITEMS: "40000"
+          HUBTASK_LOAD_EVIDENCE_DIR: ${{ github.workspace }}/load-evidence/storm
+      # An unreadable evidence file must not fail the job: the step only reports.
+      - name: Report the storm
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          OUTCOME: ${{ steps.storm.outcome }}
+        run: |
+          {
+            echo "### The automation storm: ${OUTCOME} (reports, does not fail the nightly)"
+            for f in storm-latest.json storm-tokens-latest.json; do
+              if [ -f "load-evidence/storm/$f" ]; then
+                jq -r '"- \(.test): accepted by third \(.bulk_requests_accepted_by_third_of_the_storm), shed \(.bulk_requests_shed); quiet P95 \(.quiet_tenant_interactive_latency_ms_by_window.before.p95) -> \(.quiet_tenant_interactive_latency_ms_by_window.storm.p95) -> \(.quiet_tenant_interactive_latency_ms_by_window.after.p95) ms"' "load-evidence/storm/$f"
+              else
+                echo "- $f: not written"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$OUTCOME" != success ]; then
+            echo "::warning title=Automation storm::the storm ended ${OUTCOME}; it reports and does not fail the nightly (ci-cd.md §3.2). The step's log names the failed assertion; the numbers are in the job summary and the load-evidence artifact."
+          fi
       # Uploaded whether or not the gate passed: the numbers are the finding either way, and a
       # red load test is read from its timeline rather than from the assertion that failed.
       - if: always()
@@ -218,8 +254,10 @@ jobs:
         include:
           - platform: Linux arm64
             runner: ubuntu-24.04-arm
+          # GitHub retires a pinned macOS image yearly, and a retired label cancels the job at
+          # its start; the floating label is arm64 too.
           - platform: macOS arm64
-            runner: macos-14
+            runner: macos-latest
           - platform: Windows amd64
             runner: windows-2022
     steps:
@@ -366,7 +404,9 @@ jobs:
       [deep, fuzz-targets, fuzz, matrix-arm64, matrix-postgres, matrix-podman, matrix-hubctl,
        matrix-kind, pitr, vulnerabilities, action-pins]
     # Not `always()`: a cancelled run says nothing about any job, and closing an issue on the
-    # strength of a job that never finished would be the pessimistic lie's mirror image.
+    # strength of a job that never finished would be the pessimistic lie's mirror image. What it
+    # does for each job, a branch's run included, is decided by scripts/ci/nightly-report.mjs,
+    # which its test holds: only `main`'s runs file and close.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -374,35 +414,21 @@ jobs:
       contents: read
       issues: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ci
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const { decide } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/nightly-report.mjs`);
 
-            // `needs` is a map of job id to `{ result, outputs }`, so the outcome is `.result` and
-            // not the entry itself. Read as a string, every comparison against 'failure' and
-            // 'success' is false, nothing is filed, nothing is closed, and the job goes green while
-            // nightly jobs are red.
-            //
-            // So the outcome is read, and anything that is not an outcome stops the job. That
-            // is the whole lesson: this job's failure mode is silence, and a reporter that cannot
-            // report has to say so rather than pass. If GitHub ever changes the shape of `needs`
-            // again, the nightly turns red on the reporter instead of quietly forgetting its job.
-            const OUTCOMES = ['success', 'failure', 'cancelled', 'skipped'];
-            const results = Object.entries(${{ toJSON(needs) }}).map(([job, outcome]) => {
-              const result = outcome?.result;
-              if (!OUTCOMES.includes(result)) {
-                throw new Error(
-                  `the nightly's reporter cannot read an outcome for '${job}': ` +
-                  `${JSON.stringify(outcome)} - it expected one of ${OUTCOMES.join(', ')} under .result`
-                );
-              }
-              return [job, result];
-            });
-
-            if (results.length === 0) {
-              throw new Error('the nightly\'s reporter was handed no jobs at all - its `needs` list is empty');
-            }
+            // `needs` maps a job to `{ result, outputs }`, so the outcome is `.result`; anything
+            // else reaches decide as no outcome and stops the job rather than filing nothing.
+            const acts = decide(
+              Object.fromEntries(Object.entries(${{ toJSON(needs) }}).map(([job, outcome]) => [job, outcome?.result])),
+              context.ref,
+            );
 
             // The title is the identity of the thread, so it is also how one is found again. The
             // search is a phrase match rather than an exact one, so every hit is compared against
@@ -416,12 +442,14 @@ jobs:
               return found.data.items.find((issue) => issue.title === title);
             };
 
-            for (const [job, result] of results) {
+            for (const [job, act] of Object.entries(acts)) {
               const title = `Nightly: ${job} is failing`;
 
-              if (result === 'failure') {
+              if (act === 'file-failed' || act === 'file-cancelled') {
                 const body = [
-                  `The nightly job \`${job}\` failed.`,
+                  act === 'file-failed'
+                    ? `The nightly job \`${job}\` failed.`
+                    : `The nightly job \`${job}\` did not run to its end (cancelled).`,
                   ``,
                   `* Run: ${run}`,
                   `* Commit: ${context.sha}`,
@@ -452,10 +480,9 @@ jobs:
                 continue;
               }
 
-              // Only a job that actually ran and passed closes its thread. A skipped one proves
-              // nothing - and neither does a job whose issue somebody opened by hand, which is why
-              // the label this workflow files under has to be on it.
-              if (result !== 'success') {
+              // Only a job that ran and passed closes its thread - and not one whose issue somebody
+              // opened by hand, which is why the label this workflow files under has to be on it.
+              if (act !== 'close') {
                 continue;
               }
               const issue = await threadFor(title);

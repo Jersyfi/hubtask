@@ -55,10 +55,9 @@ person falls back to recovery codes or a local recovery (see *Where it ends*).
 
 ## Where it ends
 
-* No reset by an administrator — an administrator removes and re-invites
-  ([NG-weaker-recovery](../../vision/non-goals.md)).
+* No reset by an administrator in the web app. Where no mail goes out, `hubtask account reset-link
+  --workspace <short name> --email <address>` on the server's machine prints the reset link the
+  mail would carry.
 * No reset that skips the second factor: somebody who lost both the authenticator and the recovery
-  codes needs an administrator to re-invite them.
+  codes asks an administrator to reset their second factor, and enrols again.
 * No security questions, no hints, no SMS.
-* A household without a mail server is not served by this use case; that is a separate use case
-  for local recovery.

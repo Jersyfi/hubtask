@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
+	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/activity"
 	media "github.com/Jersyfi/hubtask/core/domain/model/media"
@@ -360,4 +362,187 @@ func sweptAttachment() media.Object {
 	sweptAt := now
 	object.DeletedAt = &sweptAt
 	return object
+}
+
+// placer is the media module's answer to how a file is put (media.Placing).
+type placer struct {
+	answer shared.ID
+	err    error
+	// readErr refuses the read question alone; err refuses both.
+	readErr error
+	asked   []shared.ID
+	read    []shared.ID
+}
+
+// Copies answers that the placing would copy where it answers another file than the one named.
+func (p *placer) Copies(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) (bool, error) {
+	p.read = append(p.read, mediaID)
+	if p.readErr != nil {
+		return false, p.readErr
+	}
+	return !p.answer.IsZero() && p.answer != mediaID, p.err
+}
+
+func (p *placer) Place(_ context.Context, _ appshared.ActorContext, mediaID shared.ID) (shared.ID, error) {
+	p.asked = append(p.asked, mediaID)
+	if p.err != nil || !p.answer.IsZero() {
+		return p.answer, p.err
+	}
+	return mediaID, nil
+}
+
+// An entry holds what the media module answers for the file named: the file itself, the placer's
+// own copy of an office file they may change at no place that holds it, or nothing - a file they
+// neither uploaded nor read anywhere is not found, as an unknown one is (UC-MED-06, T-04).
+func TestAnEntryHoldsTheFileThePlacingAnswers(t *testing.T) {
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	for name, tc := range map[string]struct {
+		placer *placer
+		want   []shared.ID
+	}{
+		"its own upload, as itself": {placer: &placer{}, want: []shared.ID{receiptID}},
+		"somebody else's office file, as the own copy": {
+			placer: &placer{answer: copied}, want: []shared.ID{copied},
+		},
+		"a file read at no place that holds it": {placer: &placer{err: shared.ErrNotFound}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newAttachmentHarness(t)
+			h.withItem(domain.ItemTask)
+			h.media.stored[copied] = readyAttachment(copied)
+			h.attach.Writer.Placing = tc.placer
+
+			set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+			if !slices.Equal(tc.placer.read, []shared.ID{receiptID}) {
+				t.Errorf("the placing was asked about %v", tc.placer.read)
+			}
+			if tc.want == nil {
+				if err == nil || shared.AsError(err).DetailCode != "media.not_found" ||
+					len(h.attachments.carried[attachedItem]) != 0 {
+					t.Fatalf("attached %v, %v; want media.not_found", set, err)
+				}
+				if len(h.audit.entries) != 0 || len(h.events.appended) != 0 {
+					t.Errorf("a refused attach wrote %v", h.audit.entries)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(set.MediaIDs, tc.want) {
+				t.Fatalf("the entry carries %v, %v; want %v", set.MediaIDs, err, tc.want)
+			}
+			if h.media.deltas[tc.want[0]] != 1 {
+				t.Errorf("the counts moved %v", h.media.deltas)
+			}
+		})
+	}
+}
+
+// The capability before the placing: an entry that takes no files copies nothing for the attach
+// it refuses.
+func TestAnAttachAsksTheCapabilityBeforeItCopies(t *testing.T) {
+	h := newAttachmentHarness(t)
+	h.withItem(domain.ItemActivity)
+	places := &placer{answer: shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")}
+	h.attach.Writer.Placing = places
+
+	_, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+	if detail := shared.AsError(err).DetailCode; detail != "items.capability_not_supported" {
+		t.Fatalf("detail %q, want items.capability_not_supported", detail)
+	}
+	if len(places.asked) != 0 {
+		t.Errorf("the placing was asked about %v", places.asked)
+	}
+}
+
+// heldCopies answers the copy an entry holds of each source.
+type heldCopies map[shared.ID]shared.ID
+
+func (c heldCopies) CopyHeld(_ context.Context, _ shared.ID, source shared.ID) (shared.ID, bool, error) {
+	copied, found := c[source]
+	return copied, found, nil
+}
+
+// A retried attach or a replayed push of somebody else's office file finds the entry holding its
+// copy already: it is answered that copy and copies nothing again (UC-MED-06). The read question
+// is asked all the same.
+func TestAnAttachOfAFileTheEntryHoldsACopyOfCopiesNothing(t *testing.T) {
+	h := newAttachmentHarness(t)
+	h.withItem(domain.ItemTask)
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	h.media.stored[copied] = readyAttachment(copied)
+	h.attachments.carried[attachedItem] = []shared.ID{copied}
+	places := &placer{answer: shared.MustParseID("0192f000-0000-7000-8000-0000000000c2")}
+	h.attach.Writer.Placing = places
+	h.attach.Writer.Copies = heldCopies{receiptID: copied}
+
+	set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+	if err != nil || !slices.Equal(set.MediaIDs, []shared.ID{copied}) {
+		t.Fatalf("the entry carries %v, %v; want its copy alone", set.MediaIDs, err)
+	}
+	if len(places.asked) != 0 || !slices.Equal(places.read, []shared.ID{receiptID}) {
+		t.Errorf("placed %v, read %v; want the read question alone", places.asked, places.read)
+	}
+	if len(h.audit.entries) != 0 || len(h.events.appended) != 0 {
+		t.Errorf("a repeated attach wrote %v", h.audit.entries)
+	}
+}
+
+// A file the person may not read is not found, though the entry holds a copy of it (T-04).
+func TestAnAttachOfAFileTheEntryHoldsACopyOfAsksTheRead(t *testing.T) {
+	h := newAttachmentHarness(t)
+	h.withItem(domain.ItemTask)
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	// The entry holds the copy and the placing would answer it: only the read question refuses.
+	h.media.stored[copied] = readyAttachment(copied)
+	h.attachments.carried[attachedItem] = []shared.ID{copied}
+	h.attach.Writer.Placing = &placer{answer: copied, readErr: shared.ErrNotFound}
+	h.attach.Writer.Copies = heldCopies{receiptID: copied}
+
+	set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+	if err == nil || shared.AsError(err).DetailCode != "media.not_found" {
+		t.Fatalf("answered %v, %v; want media.not_found", set.MediaIDs, err)
+	}
+}
+
+// The held copy answers only an attach that would copy: the uploader attaching their own original
+// to an entry that holds somebody's copy of it gets the original (UC-MED-06).
+func TestTheUploaderAttachingTheOriginalGetsTheOriginal(t *testing.T) {
+	h := newAttachmentHarness(t)
+	h.withItem(domain.ItemTask)
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	h.media.stored[copied] = readyAttachment(copied)
+	h.attachments.carried[attachedItem] = []shared.ID{copied}
+	h.attach.Writer.Placing = &placer{}
+	h.attach.Writer.Copies = heldCopies{receiptID: copied}
+
+	set, err := h.attach.Execute(t.Context(), actor(), attachCmd())
+	if err != nil || !slices.Contains(set.MediaIDs, receiptID) {
+		t.Fatalf("the entry carries %v, %v; want the original", set.MediaIDs, err)
+	}
+}
+
+// The attach's answer names the file it put, so that a push can tell the device which element
+// the entry holds when it differs from the one sent.
+func TestAnAttachAnswersTheFileItPut(t *testing.T) {
+	copied := shared.MustParseID("0192f000-0000-7000-8000-0000000000c1")
+	for name, tc := range map[string]struct {
+		placer *placer
+		want   shared.ID
+	}{
+		"the file itself": {placer: &placer{}, want: receiptID},
+		"the own copy":    {placer: &placer{answer: copied}, want: copied},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newAttachmentHarness(t)
+			h.withItem(domain.ItemTask)
+			h.media.stored[copied] = readyAttachment(copied)
+			h.attach.Writer.Placing = tc.placer
+
+			out, err := h.attach.invoke(t.Context(), actor(), usecase.Input{
+				"item_id": attachedItem.String(), "media_id": receiptID.String(),
+			})
+			if err != nil || out["placed_media_id"] != tc.want.String() {
+				t.Fatalf("answered %v, %v; want placed_media_id %s", out, err, tc.want)
+			}
+		})
+	}
 }

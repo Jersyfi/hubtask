@@ -17,6 +17,7 @@
 
 import { actor } from './data/account.svelte.ts';
 import { engine } from './data/engine.ts';
+import { HUBS } from './data/containers.svelte.ts';
 import { holdsHere } from './data/capability.svelte.ts';
 import { manifest } from './data/capabilities.svelte.ts';
 import { products } from './navigation.ts';
@@ -218,7 +219,7 @@ class TourStore {
     try {
       // A collection is listed under its hub, so the hubs come first and the first hub with one
       // wins - the starter's before the workspace's default, which every workspace holds.
-      const hubs = await engine.refresh<{ data?: readonly Document[] }>({ path: '/containers?type=HUB&page_size=200' });
+      const hubs = await engine.refresh<{ data?: readonly Document[] }>({ path: HUBS });
       const listed = (hubs.status === 'ready' ? (hubs.data.data ?? []) : []).flatMap((hub) => (typeof hub.id === 'string' ? [hub.id] : []));
       let collection: Document | undefined;
       for (const hub of hubsInTourOrder(listed, session()?.getItem(STARTER_HUB_SESSION_KEY) ?? undefined)) {

@@ -25,6 +25,14 @@ export function formatDateTime(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 }
 
+/** As `formatDateTime`, with seconds where another moment of `among` reads the same minute. */
+export function formatDateTimeAmong(iso: string, among: readonly string[], locale: string): string {
+  const shown = formatDateTime(iso, locale);
+  const at = Date.parse(iso);
+  if (Number.isNaN(at) || !among.some((other) => other !== iso && formatDateTime(other, locale) === shown)) return shown;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(at);
+}
+
 /** The reader's day of an instant - when a thing was added, not the minute - or the raw text. */
 export function formatDay(iso: string, locale: string): string {
   const at = Date.parse(iso);

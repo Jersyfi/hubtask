@@ -23,17 +23,17 @@
   import { BlockHandle, BoxPopover, Button, FloatingToolbar, IconButton, InsertList, Menu, Toolbar, UploadField } from '@hubtask/design-system/components';
   import {
     Doc, LiveDocument, actOnLine, createPageEditor, lineAt, insertReference, insertWikiBlock, linkLineToEntry, markdownOf, mirrorCompletion, parseAddress, passageTops,
-    replaceFromMarkdown, revealBlock, seedFromMarkdown, setPassages, taskLineOf, type Editor, type LiveSocket, type LiveStatus, type Passage,
+    replaceFromMarkdown, revealBlock, seedFromMarkdown, setPassages, taskLineOf, type Editor, type LiveRefusal, type LiveSocket, type LiveStatus, type Passage,
     type ReferenceAttrs, type ReferenceDrawing, type SelectedBlock, type TaskLine, type WikiBlock,
   } from '@hubtask/editor';
-  import type { PageRead, ReferenceTarget } from '@hubtask/sync-engine';
+  import type { PageRead, Reference } from '@hubtask/sync-engine';
 
   import { actor } from '../data/account.svelte.ts';
   import { manifest } from '../data/capabilities.svelte.ts';
-  import { referencesIn, resolveAll, targetLabel } from '../data/links.svelte.ts';
+  import { referencesIn, resolveAll, targetLabel, unavailableWords } from '../data/links.svelte.ts';
   import { items } from '../data/items.svelte.ts';
   import { media } from '../data/media.svelte.ts';
-  import { caretOf, pages, writersHere, writtenBody } from '../data/pages.svelte.ts';
+  import { caretOf, pages, placedMediaOf, writersHere, writtenBody } from '../data/pages.svelte.ts';
   import { unsentDocuments } from '../data/unsentdocs.ts';
   import { liveKeeper } from '../data/unsentkeeper.ts';
   import { toast } from '../frame/toasts.svelte.ts';
@@ -41,8 +41,10 @@
   import { page as frame } from '../frame/page.svelte.ts';
   import { live } from '../data/live.svelte.ts';
   import { isLiveUnreachable } from '../data/liveunreachable.ts';
+  import { pageStatus } from './pagestatus.ts';
   import MentionDialog from '../entries/MentionDialog.svelte';
   import LiveEmbed from './LiveEmbed.svelte';
+  import { Resolved } from './resolved.ts';
   import { boardOfPaste } from './boardpaste.ts';
   import BoardEmbedDialog from './BoardEmbedDialog.svelte';
   import PagePicture from './PagePicture.svelte';
@@ -92,7 +94,11 @@
   let status = $state<LiveStatus | 'reading'>('reading');
   // Local changes the server has not had yet, kept on the device meanwhile (unsentdocs.ts).
   let unsent = $state(0);
+  let keepFailed = $state(false);
   let failedAttempts = $state(0);
+  let refusedFor = $state<LiveRefusal | undefined>(undefined);
+  /** The live document, for *Try again* after a change too large to send. */
+  let liveDoc = $state<LiveDocument | undefined>(undefined);
   let isLive = $state(false);
   let saving = $state<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   let saveRefusal = $state<string | undefined>(undefined);
@@ -113,18 +119,16 @@
 
   // --- References, resolved for the reader ------------------------------------------------------
 
-  const targets = new Map<string, ReferenceTarget>();
-  const listeners = new Set<() => void>();
-  const keyOf = (ref: { kind: string; id: string }) => `${ref.kind.toUpperCase()}/${ref.id.toLowerCase()}`;
+  const resolved = new Resolved<Reference>();
 
   const drawing: ReferenceDrawing = {
     label: (ref: ReferenceAttrs) => {
-      const target = targets.get(keyOf(ref));
+      const target = resolved.get(ref);
       if (!target) return undefined;
-      return targetLabel(target) ?? t('app.pages.reference_unavailable');
+      return targetLabel(target) ?? unavailableWords(target, 'app.pages.reference_unavailable', t).words;
     },
     open: (ref: ReferenceAttrs) => {
-      const target = targets.get(keyOf(ref));
+      const target = resolved.get(ref);
       if (!target?.available) return;
       const kind = ref.kind.toUpperCase();
       if (kind === 'ENTRY') onnavigate(`/items/${ref.id}`);
@@ -135,8 +139,7 @@
       else if (kind === 'VIEW' && target.collection_id) onnavigate(`/collections/${target.collection_id}?view=${ref.id}`);
     },
     subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      return resolved.subscribe(listener);
     },
     // A whiteboard, or one frame of it, is drawn live where the page embeds it (research §4.5).
     // A picture or a file the page holds is drawn as itself (UC-DOC-14).
@@ -144,7 +147,7 @@
       const kind = ref.kind.toUpperCase();
       if (kind === 'MEDIA') {
         held.push(ref.id);
-        const view = mount(PagePicture, { target: into, props: { mediaId: ref.id, siblings: () => [...new Set(held)], owner: () => ({ title: page.title }) } });
+        const view = mount(PagePicture, { target: into, props: { mediaId: ref.id, siblings: () => [...new Set(held)], owner: () => ({ title: page.title, holder: `page:${page.id}` }) } });
         return () => {
           held.splice(held.indexOf(ref.id), 1);
           void unmount(view);
@@ -152,7 +155,7 @@
       }
       // A view and a whiteboard live in the page under one head (S-4).
       if (kind !== 'WHITEBOARD' && kind !== 'VIEW') return undefined;
-      const view = mount(LiveEmbed, { target: into, props: { ref, drawing, canOpen: () => targets.get(keyOf(ref))?.available === true, onnavigate } });
+      const view = mount(LiveEmbed, { target: into, props: { ref, drawing, canOpen: () => resolved.get(ref)?.available === true, isFailed: () => resolved.isFailed(ref), onretry: retryResolve, onnavigate } });
       return () => void unmount(view);
     },
     // A child-pages block lists the pages under this one in the space, as the tree holds them.
@@ -187,16 +190,25 @@
     const found = referencesIn(markdown).map((each) => each.reference);
     if (found.length === 0) return;
     const mine = (resolving += 1);
+    await resolveSome(found, () => mine !== resolving);
+  }
+
+  /** *Try again* on an embed whose read failed: the failed references only. */
+  function retryResolve() {
+    const failed = resolved.failedReferences();
+    if (failed.length > 0) void resolveSome(failed, () => false);
+  }
+
+  async function resolveSome(found: readonly Reference[], isStale: () => boolean) {
     await resolveAll(found, (answered) => {
-      for (const target of answered) targets.set(keyOf(target), target);
-      for (const listener of listeners) listener();
+      resolved.answered(answered);
       // A line made a task is ticked as its entry stands (UC-DOC-03).
       const completed = new Map<string, boolean>();
       for (const target of answered) {
         if (target.kind === 'ENTRY' && target.available && target.completed !== undefined) completed.set(target.id.toLowerCase(), target.completed);
       }
       if (editor && completed.size > 0) mirrorCompletion(editor, completed);
-    }, () => mine !== resolving);
+    }, isStale, (chunk) => resolved.failedChunk(chunk));
   }
 
   // --- A checklist line made a task (UC-DOC-03) --------------------------------------------------
@@ -696,16 +708,20 @@
       const doc = new Doc();
       const account = actor.account;
       const connection: LiveDocument = new LiveDocument(doc, {
-        open: () => pages.liveSocket(page.id) as unknown as LiveSocket,
+        open: (stated) => pages.liveSocket(page.id, stated) as unknown as LiveSocket,
         writable: true,
         onStatus: (next) => {
           status = next;
           failedAttempts = connection.failedAttempts;
+          refusedFor = connection.refusedFor;
         },
         keep: liveKeeper('page', page.id),
         onUnsent: (count) => {
           unsent = count;
           unsentDocuments.set(`page:${page.id}`, count);
+        },
+        onKeepFailed: (failed) => {
+          keepFailed = failed;
         },
         onSynced: () => {
           if (isLive) return;
@@ -736,8 +752,10 @@
         if (!leaving) onpresent?.(writersHere(connection.awareness.getStates(), doc.clientID));
       });
       connection.awareness.on('change', present);
+      liveDoc = connection;
       return () => {
         leaving = true;
+        liveDoc = undefined;
         connection.awareness.off('change', present);
         clearTimeout(timer);
         // What was typed in the last moment is saved on the way out, read while the editor stands.
@@ -811,9 +829,9 @@
     isUploading = true;
     try {
       const object = await media.upload(file, 'ATTACHMENT', { idempotencyKey: crypto.randomUUID() });
-      await pages.attachMedia(page.id, object.id);
+      const attached = await pages.attachMedia(page.id, object.id);
       if (!editor) return;
-      insertReference(editor, { kind: 'media', id: object.id, anchor: null }, true);
+      insertReference(editor, { kind: 'media', id: placedMediaOf(attached, object.id), anchor: null }, true);
       changed(markdownOf(editor));
     } catch (error) {
       toast.show({ text: renderProblem(error as never, messages).message, tone: 'danger' });
@@ -851,15 +869,10 @@
     changed(markdownOf(editor));
   }
 
-  const statusWords = $derived(
-    !page.writable ? t('app.pages.status_reading')
-    : status === 'connected' && isLive ? (saving === 'saving' ? t('app.pages.status_saving') : t('app.pages.status_live'))
-    : status === 'refused' ? t('app.pages.status_refused')
-    : unsent > 0 ? t('app.pages.status_unsent', { count: String(unsent) })
-    : isLiveUnreachable(status, failedAttempts, live.state) ? t('app.pages.status_unreachable')
-    : status === 'offline' ? t('app.pages.status_offline')
-    : t('app.pages.status_connecting'),
-  );
+  const lineState = $derived(pageStatus({
+    writable: page.writable, status, refusedFor, isLive, isSaving: saving === 'saving', unsent, keepFailed,
+    isUnreachable: isLiveUnreachable(status, failedAttempts, live.state),
+  }));
 </script>
 
 <!-- The handle follows the pointer; a hover only moves it, nothing is acted on. -->
@@ -1011,7 +1024,13 @@
 
 <div class="editor page-text" bind:this={host}></div>
 <!-- Under the text, never before its first sentence nor under the floating bar (M-2, §2.1). -->
-{#if page.writable && (isWriting || !isQuiet)}<p class="status" aria-live="polite">{statusWords}</p>{/if}
+{#if page.writable && (isWriting || !isQuiet)}
+  <!-- A change too large is said once, as the line changes to it; *Try again* follows it in Tab order. -->
+  <div class="status-line">
+    <p class="status" class:danger={lineState.isRetry || lineState.isDanger} aria-live="polite">{t(lineState.code, lineState.params)}</p>
+    {#if lineState.isRetry}<Button size="sm" tone="secondary" icon="rotate-cw" onclick={() => liveDoc?.retry()}>{t('app.retry')}</Button>{/if}
+  </div>
+{/if}
 <div class="chooser"><UploadField bind:this={fileChooser} variant="icon" size="sm" label={t('app.pages.tool_file')} chooseLabel={t('app.pages.tool_file')} onChoose={(file) => void putFile(file)} /></div>
 </div>
 
@@ -1047,7 +1066,10 @@
     .tools :global([role='toolbar']) { display: flex; flex-wrap: nowrap; align-items: center; gap: 0; }
     .tools-end { margin-inline-start: auto; }
   }
-  .status { margin: 0; color: var(--text-subtle); font-size: var(--fs-075); }
+  .status-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
+  /* A status, not running text: it takes the line, not the paragraph's measure (live-too-large-page). */
+  .status { margin: 0; max-width: none; color: var(--text-subtle); font-size: var(--fs-075); }
+  .status.danger { color: var(--text-danger); }
   .refusal { margin: 0; color: var(--text-danger); }
   .choices {
     margin: 0;

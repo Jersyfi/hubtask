@@ -126,6 +126,34 @@ FROM container c
 WHERE c.tenant_id = current_tenant_id() AND c.id = ANY(sqlc.arg('ids')::uuid[])
   AND c.deleted_at IS NULL;
 
+-- name: TrashedReferenceTargets :many
+-- The objects among the identifiers that are in the trash: trashed themselves, a page or a
+-- whiteboard of a trashed hub, which carry no mark of their own (Trash.sql), or an entry of a
+-- trashed collection. Each with the hub and the collection the trash's rights are judged at.
+SELECT 'ENTRY'::text AS kind, wi.id, c.parent_id AS hub_id, c.id AS collection_id
+FROM work_item wi
+JOIN container c ON c.tenant_id = wi.tenant_id AND c.id = wi.collection_id
+WHERE wi.tenant_id = current_tenant_id() AND wi.id = ANY(sqlc.arg('ids')::uuid[])
+  AND (wi.deleted_at IS NOT NULL OR c.deleted_at IS NOT NULL)
+UNION ALL
+SELECT c.type::text, c.id, c.parent_id, NULL::uuid
+FROM container c
+LEFT JOIN container h ON h.tenant_id = c.tenant_id AND h.id = c.parent_id
+WHERE c.tenant_id = current_tenant_id() AND c.id = ANY(sqlc.arg('ids')::uuid[])
+  AND (c.deleted_at IS NOT NULL OR h.deleted_at IS NOT NULL)
+UNION ALL
+SELECT 'PAGE'::text, p.id, p.hub_id, NULL::uuid
+FROM page p
+JOIN container h ON h.tenant_id = p.tenant_id AND h.id = p.hub_id
+WHERE p.tenant_id = current_tenant_id() AND p.id = ANY(sqlc.arg('ids')::uuid[])
+  AND (p.deleted_at IS NOT NULL OR h.deleted_at IS NOT NULL)
+UNION ALL
+SELECT 'WHITEBOARD'::text, b.id, b.hub_id, NULL::uuid
+FROM whiteboard b
+JOIN container h ON h.tenant_id = b.tenant_id AND h.id = b.hub_id
+WHERE b.tenant_id = current_tenant_id() AND b.id = ANY(sqlc.arg('ids')::uuid[])
+  AND (b.deleted_at IS NOT NULL OR h.deleted_at IS NOT NULL);
+
 -- name: ListBacklinkReferences :many
 -- The texts that point at an object, with the entry each belongs to, bounded.
 SELECT source_kind, source_id, entry_id, anchor, strength

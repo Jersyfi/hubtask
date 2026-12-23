@@ -1334,9 +1334,10 @@ var generatedCommands = []door{
 			{Name: "version", Kind: "integer", Help: "", Required: true},
 		},
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"version"}},
-	{Group: "container", Verb: "ls", OperationID: "listContainers", Method: "GET", Path: "/containers", Summary: "",
+	{Group: "container", Verb: "ls", OperationID: "listContainers", Method: "GET", Path: "/containers", Summary: "One level of the workspace tree in its manual order: the hubs the caller may read when no parent is …",
 		Query: []doorParam{
 			{Name: "cursor", Kind: "string", Help: "", Required: false},
+			{Name: "expand", Kind: "strings", Help: "Relations to include, e.g", Required: false},
 			{Name: "include_archived", Kind: "boolean", Help: "", Required: false},
 			{Name: "parent_id", Kind: "uuid", Help: "", Required: false},
 			{Name: "size", Kind: "integer", Help: "", Required: false},
@@ -2059,7 +2060,7 @@ var generatedCommands = []door{
 			{Name: "itemId", Kind: "uuid", Help: "", Required: true},
 			{Name: "mediaId", Kind: "uuid", Help: "", Required: true},
 		},
-		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"item_id"}},
+		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"item_id", "placed_media_id"}},
 	{Group: "media", Verb: "document-server", OperationID: "readDocumentServer", Method: "GET", Path: "/media:document-server", Summary: "The workspace's document server",
 		HasBody: false, BodyRequired: false, IfMatch: false, StepUp: false, List: false, Columns: []string{"kind"}},
 	{Group: "media", Verb: "document-server check", OperationID: "checkDocumentServer", Method: "POST", Path: "/media:document-server-check", Summary: "Test a document server before choosing it",
@@ -2175,7 +2176,7 @@ var generatedCommands = []door{
 		Body: []doorParam{
 			{Name: "media_id", Kind: "uuid", Help: "A confirmed upload", Required: true},
 		},
-		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"media_id"}},
+		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"media_id", "placed_media_id"}},
 	{Group: "page", Verb: "backlinks", OperationID: "listPageBacklinks", Method: "GET", Path: "/pages/{pageId}/backlinks", Summary: "What links to a page",
 		PathParams: []doorParam{
 			{Name: "pageId", Kind: "uuid", Help: "", Required: true},
@@ -2418,6 +2419,7 @@ var generatedCommands = []door{
 			{Name: "content_language", Kind: "string", Help: "", Required: false},
 			{Name: "cover", Kind: "json", Help: "The picture over the page's content; null takes it away", Required: false},
 			{Name: "icon", Kind: "string", Help: "", Required: false},
+			{Name: "live_generation", Kind: "integer", Help: "The generation of the page's live document this save was written under, as the live document's …", Required: false},
 			{Name: "template", Kind: "boolean", Help: "", Required: false},
 			{Name: "title", Kind: "string", Help: "", Required: false},
 		},
@@ -3810,6 +3812,7 @@ var generatedCommands = []door{
 			{Name: "background", Kind: "string", Help: "Sets the board's background; only whoever may write the board", Required: false},
 			{Name: "background_color", Kind: "string", Help: "Sets the board's colour; only whoever may write the board", Required: false},
 			{Name: "elements", Kind: "json", Help: "The board's objects, sent whole in drawing order, the last on top", Required: false},
+			{Name: "live_generation", Kind: "integer", Help: "The generation of the board's live document this save was written under, as the live document's …", Required: false},
 			{Name: "scene_version", Kind: "integer", Help: "The version of the scene the client writes; 1 when not sent", Required: false},
 			{Name: "title", Kind: "string", Help: "", Required: false},
 		},
@@ -3861,6 +3864,7 @@ var generatedCommands = []door{
 			{Name: "seq", Kind: "integer", Help: "", Required: true},
 		},
 		Body: []doorParam{
+			{Name: "before_restore_of", Kind: "integer", Help: "The version of the same board brought back right after this one was kept", Required: false},
 			{Name: "name", Kind: "string", Help: "Empty takes the name away", Required: false},
 		},
 		HasBody: true, BodyRequired: true, IfMatch: false, StepUp: false, List: false, Columns: []string{"name"}},

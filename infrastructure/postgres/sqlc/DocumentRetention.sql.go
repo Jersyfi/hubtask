@@ -49,7 +49,7 @@ const countAgedWhiteboardVersions = `-- name: CountAgedWhiteboardVersions :one
 SELECT count(*) FROM (
   SELECT 1 FROM whiteboard_version d
   JOIN whiteboard b ON b.tenant_id = d.tenant_id AND b.id = d.whiteboard_id
-  WHERE d.tenant_id = current_tenant_id() AND d.name = ''
+  WHERE d.tenant_id = current_tenant_id() AND d.name = '' AND d.before_restore_of = 0
     AND d.created_at < $1::timestamptz
     AND NOT (b.hub_id = ANY(coalesce($2::uuid[], '{}')))
     AND (d.author_id IS NULL OR NOT (d.author_id = ANY(coalesce($3::uuid[], '{}'))))
@@ -158,7 +158,7 @@ DELETE FROM whiteboard_version v
 WHERE (v.tenant_id, v.whiteboard_id, v.seq) IN (
   SELECT d.tenant_id, d.whiteboard_id, d.seq FROM whiteboard_version d
   JOIN whiteboard b ON b.tenant_id = d.tenant_id AND b.id = d.whiteboard_id
-  WHERE d.tenant_id = current_tenant_id() AND d.name = ''
+  WHERE d.tenant_id = current_tenant_id() AND d.name = '' AND d.before_restore_of = 0
     AND d.created_at < $1::timestamptz
     AND NOT (b.hub_id = ANY(coalesce($2::uuid[], '{}')))
     AND (d.author_id IS NULL OR NOT (d.author_id = ANY(coalesce($3::uuid[], '{}'))))
@@ -179,9 +179,10 @@ type DeleteAgedWhiteboardVersionsParams struct {
 }
 
 // A whiteboard's history past the WHITEBOARD_HISTORY period (UC-CNV-06, UC-CNV-09): unnamed
-// versions that are not the newest of their day (UTC), oldest first, as a page's are thinned, and
-// threads resolved before the cutoff, whose replies go by the parent's cascade. A board in a held hub stays, and so does a
-// version by a held or restricted author or a thread one of them wrote in.
+// versions not kept before a restore that are not the newest of their day (UTC), oldest first,
+// as a page's are thinned, and threads resolved before the cutoff, whose replies go by the
+// parent's cascade. A board in a held hub stays, and so does a version by a held or restricted
+// author or a thread one of them wrote in.
 func (q *Queries) DeleteAgedWhiteboardVersions(ctx context.Context, arg DeleteAgedWhiteboardVersionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteAgedWhiteboardVersions,
 		arg.Cutoff,
@@ -733,4 +734,29 @@ func (q *Queries) ExpiredTrashedWhiteboards(ctx context.Context, arg ExpiredTras
 		return nil, err
 	}
 	return items, nil
+}
+
+const purgeClocksOfDeletedPages = `-- name: PurgeClocksOfDeletedPages :exec
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id() AND f.entity = 'page' AND f.entity_id = ANY($1::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM page p WHERE p.tenant_id = f.tenant_id AND p.id = f.entity_id)
+`
+
+// After DeleteTrashedPages, in its transaction: the clocks of the pages that went (a move stamps a
+// page's parent with the device's reading). A page the delete kept keeps its clocks.
+func (q *Queries) PurgeClocksOfDeletedPages(ctx context.Context, ids []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, purgeClocksOfDeletedPages, ids)
+	return err
+}
+
+const purgeClocksOfDeletedWhiteboards = `-- name: PurgeClocksOfDeletedWhiteboards :exec
+DELETE FROM field_clock f
+WHERE f.tenant_id = current_tenant_id() AND f.entity = 'whiteboard' AND f.entity_id = ANY($1::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM whiteboard w WHERE w.tenant_id = f.tenant_id AND w.id = f.entity_id)
+`
+
+// After DeleteTrashedWhiteboards, as PurgeClocksOfDeletedPages.
+func (q *Queries) PurgeClocksOfDeletedWhiteboards(ctx context.Context, ids []pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, purgeClocksOfDeletedWhiteboards, ids)
+	return err
 }

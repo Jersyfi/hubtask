@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -263,5 +264,74 @@ func TestAWorkspaceOverItsShareIsShedAlone(t *testing.T) {
 		if response.Code != http.StatusOK {
 			t.Errorf("%s answered %d, want 200", request.URL.Path, response.Code)
 		}
+	}
+}
+
+// A bearer TenantShedding refused is refused again in front of authentication until its
+// Retry-After has passed, with the time that remains; its interactive calls pass, and a refusal
+// costs no second sign-in check (observability-reliability.md §6; test/load/storm_test.go).
+func TestARefusedBearerIsRefusedAgainBeforeAuthentication(t *testing.T) {
+	const noisy = "0192f000-0000-7000-8000-00000000000a"
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	refused := NewRefusedBearers(func() time.Time { return now })
+	served := 0
+	routes := shedRoutes(&served)
+	tenantRefuses := true
+	admitTenant := func(string) (func(), error) {
+		if tenantRefuses {
+			return func() {}, shared.ErrUnavailable.WithDetail("capacity.shed").
+				WithParams(map[string]string{"class": "deferrable", "retry_after_seconds": "5"})
+		}
+		return func() {}, nil
+	}
+	authenticated := 0
+	signIn := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authenticated++
+		ctx := appshared.ContextWithActor(r.Context(), appshared.ActorContext{
+			Kind: appshared.ActorUser, TenantID: shared.MustParseID(noisy),
+		})
+		TenantShedding{Next: routes, Routes: routes, Admit: admitTenant, Refused: refused}.ServeHTTP(w, r.WithContext(ctx))
+	})
+	signals := &shedSignal{}
+	middleware := Shedding{
+		Next: signIn, Routes: routes, Signals: signals, Refused: refused,
+		Admit: func(bool) (func(), error) { return func() {}, nil },
+	}
+	call := func(path, bearer string) *httptest.ResponseRecorder {
+		request := shedRequest(t, path)
+		request.Header.Set("Authorization", "Bearer "+bearer)
+		response := httptest.NewRecorder()
+		middleware.ServeHTTP(response, request)
+		return response
+	}
+
+	if first := call(APIBasePath+"/items:query", "noisy-token"); first.Code != http.StatusServiceUnavailable {
+		t.Fatalf("the first query answered %d, want 503", first.Code)
+	}
+	now = now.Add(2 * time.Second)
+	again := call(APIBasePath+"/items:query", "noisy-token")
+	if again.Code != http.StatusServiceUnavailable || again.Header().Get("Retry-After") != "3" {
+		t.Fatalf("the query again answered %d, Retry-After %q, want 503 and 3", again.Code, again.Header().Get("Retry-After"))
+	}
+	var problem map[string]any
+	if err := json.Unmarshal(again.Body.Bytes(), &problem); err != nil || problem["detail_code"] != "capacity.shed" {
+		t.Fatalf("the refusal's problem is %s (%v)", again.Body.String(), err)
+	}
+	if authenticated != 1 {
+		t.Fatalf("authentication ran %d times for two refused queries, want 1", authenticated)
+	}
+	if got := signals.scopes; len(got) != 1 || got[0] != "load_shed_tenant" {
+		t.Fatalf("scopes = %v, want the refusal counted once, as the workspace's", got)
+	}
+	if interactive := call(APIBasePath+"/items", "noisy-token"); interactive.Code != http.StatusOK {
+		t.Fatalf("the bearer's interactive call answered %d, want 200", interactive.Code)
+	}
+	if other := call(APIBasePath+"/items:query", "another-token"); other.Code != http.StatusServiceUnavailable || authenticated != 3 {
+		t.Fatalf("another bearer answered %d after %d sign-in checks, want its own check", other.Code, authenticated)
+	}
+	now = now.Add(3 * time.Second)
+	tenantRefuses = false
+	if later := call(APIBasePath+"/items:query", "noisy-token"); later.Code != http.StatusOK {
+		t.Fatalf("after its Retry-After the query answered %d, want 200", later.Code)
 	}
 }

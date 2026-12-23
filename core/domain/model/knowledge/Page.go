@@ -45,6 +45,9 @@ const (
 // DocumentKind is the live document kind a page registers (realtime.Kind).
 const DocumentKind = "page"
 
+// FieldParentID is a page's place: the field whose clock a move is merged on.
+const FieldParentID = "parent_id"
+
 // Page is one page of a hub's space.
 type Page struct {
 	ID       shared.ID

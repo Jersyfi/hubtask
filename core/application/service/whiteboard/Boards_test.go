@@ -19,6 +19,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
@@ -196,14 +197,19 @@ func (s *store) FoldVersion(_ context.Context, version domain.Version) error {
 	return nil
 }
 
-func (s *store) NameVersion(_ context.Context, id shared.ID, seq int, name string) error {
+func (s *store) NameVersion(_ context.Context, id shared.ID, seq int, mark repository.VersionMark) (string, error) {
 	for i := range s.versions[id] {
 		if s.versions[id][i].Seq == seq {
-			s.versions[id][i].Name = name
-			return nil
+			if mark.Name != nil {
+				s.versions[id][i].Name = *mark.Name
+			}
+			if mark.BeforeRestoreOf > 0 {
+				s.versions[id][i].BeforeRestoreOf = mark.BeforeRestoreOf
+			}
+			return s.versions[id][i].Name, nil
 		}
 	}
-	return shared.ErrNotFound.WithDetail("whiteboards.version_not_found")
+	return "", shared.ErrNotFound.WithDetail("whiteboards.version_not_found")
 }
 
 func (s *store) Versions(_ context.Context, id shared.ID, _, _ int) ([]repository.VersionRow, error) {
@@ -211,7 +217,7 @@ func (s *store) Versions(_ context.Context, id shared.ID, _, _ int) ([]repositor
 	list := s.versions[id]
 	for i := len(list) - 1; i >= 0; i-- {
 		v := list[i]
-		out = append(out, repository.VersionRow{Seq: v.Seq, Title: v.Title, AuthorID: v.AuthorID, Name: v.Name, CreatedAt: v.CreatedAt, Elements: len(v.Scene.Elements)})
+		out = append(out, repository.VersionRow{Seq: v.Seq, Title: v.Title, AuthorID: v.AuthorID, Name: v.Name, BeforeRestoreOf: v.BeforeRestoreOf, CreatedAt: v.CreatedAt, Elements: len(v.Scene.Elements)})
 	}
 	return out, nil
 }
@@ -554,6 +560,94 @@ func TestABoardKeepsItsHistory(t *testing.T) {
 	}
 }
 
+// UC-CNV-06 check 3: the version kept before a restore is marked with the version brought back;
+// the mark leaves its name alone, is read in the history, and must name a version of the board.
+func TestTheVersionKeptBeforeARestoreIsMarked(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	at := start
+	s.Clock = movingClock{at: &at}
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor().Handler
+	for _, elements := range [][]any{sent()[:1], sent()[:2]} {
+		if _, err := update.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "elements": elements}); err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(domain.SessionGap)
+	}
+	naming := NameWhiteboardVersion{Studio: s}.Descriptor()
+	if _, err := naming.Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "seq": 1, "name": "Kickoff"}); err != nil {
+		t.Fatal(err)
+	}
+	marking := usecase.Input{"whiteboard_id": id, "seq": 1, "before_restore_of": 2}
+	if err := naming.ValidateInput(marking); err != nil {
+		t.Fatalf("the mark was refused as input: %v", err)
+	}
+	marked, err := naming.Handler.Invoke(context.Background(), actor(anna), marking)
+	kept := boards.versions[shared.MustParseID(id)][0]
+	if err != nil || kept.BeforeRestoreOf != 2 || kept.Name != "Kickoff" || marked["name"] != "Kickoff" {
+		t.Fatalf("marked %+v, %v; version %+v", marked, err, kept)
+	}
+	list, err := ListWhiteboardVersions{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id})
+	rows, _ := list["data"].([]usecase.Output)
+	if err != nil || len(rows) != 2 || rows[1]["before_restore_of"] != 2 || rows[0]["before_restore_of"] != nil {
+		t.Fatalf("history %+v, %v", rows, err)
+	}
+	_, err = naming.Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "seq": 1, "before_restore_of": 9})
+	if detail(err) != "whiteboards.version_not_found" {
+		t.Fatalf("a mark naming no version of the board: %v", err)
+	}
+}
+
+// A body that names neither the name nor the mark takes the name away, as it did before the mark
+// existed (a released client sends `{}` for that), and a null name takes it away as merge-patch
+// says, with or without the mark.
+func TestABodyWithoutANameStillTakesTheNameAway(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	at := start
+	s.Clock = movingClock{at: &at}
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(context.Background(), actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["id"].(string)
+	update := UpdateWhiteboard{Studio: s}.Descriptor().Handler
+	for _, elements := range [][]any{sent()[:1], sent()[:2]} {
+		if _, err := update.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "elements": elements}); err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(domain.SessionGap)
+	}
+	naming := NameWhiteboardVersion{Studio: s}.Descriptor()
+	for _, tc := range []struct {
+		body     usecase.Input
+		wantMark int
+	}{
+		{usecase.Input{}, 0},
+		{usecase.Input{"name": nil}, 0},
+		{usecase.Input{"name": nil, "before_restore_of": 2}, 2},
+	} {
+		if _, err := naming.Handler.Invoke(context.Background(), actor(anna), usecase.Input{"whiteboard_id": id, "seq": 1, "name": "Kickoff"}); err != nil {
+			t.Fatal(err)
+		}
+		in := usecase.Input{"whiteboard_id": id, "seq": 1}
+		for key, value := range tc.body {
+			in[key] = value
+		}
+		if err := naming.ValidateInput(in); err != nil {
+			t.Fatalf("%v was refused as input: %v", tc.body, err)
+		}
+		answered, err := naming.Handler.Invoke(context.Background(), actor(anna), in)
+		kept := boards.versions[shared.MustParseID(id)][0]
+		if err != nil || kept.Name != "" || answered["name"] != nil || kept.BeforeRestoreOf != tc.wantMark {
+			t.Fatalf("%v: answered %+v, %v; version %+v", tc.body, answered, err, kept)
+		}
+	}
+}
+
 func (s *store) AttachMedia(_ context.Context, boardID, mediaID shared.ID) error {
 	if s.media == nil {
 		s.media = map[shared.ID][]shared.ID{}
@@ -846,5 +940,54 @@ func TestABackgroundColorChangeMakesNoVersion(t *testing.T) {
 	}
 	if got := len(boards.versions[shared.MustParseID(id)]); got != len(before)+1 {
 		t.Fatalf("a rename with a colour made %d versions, want %d", got, len(before)+1)
+	}
+}
+
+// liveBoard is a board's live document as it stands.
+type liveBoard struct{ head realtime.Head }
+
+func (l *liveBoard) Generation(context.Context, realtime.Ref) (realtime.Head, error) {
+	return l.head, nil
+}
+
+// The objects are saved under the generation the drawing holds: a save of one that has ended, or of
+// none from a client that would name one, writes nothing. A script's objects, a title and a
+// background are held to nothing.
+func TestASceneSaveIsHeldToItsGeneration(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Live = &liveBoard{head: realtime.Head{Exists: true, Generation: 7, Seq: 9, BaseSeq: 8, Cause: realtime.CauseImport}}
+	ctx := context.Background()
+	out, err := CreateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), usecase.Input{"hub_id": hub.String(), "title": "Retro"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := out["id"].(string)
+	for _, step := range []struct {
+		name    string
+		in      usecase.Input
+		refused bool
+		objects int
+	}{
+		{"the generation before", usecase.Input{"elements": sent(), "live_generation": 6, "client_build": "b1"}, true, 0},
+		{"no generation from a first-party client", usecase.Input{"elements": sent(), "client_build": "b1"}, true, 0},
+		{"a title from a first-party client", usecase.Input{"title": "Review", "client_build": "b1"}, false, 0},
+		{"a background from a first-party client", usecase.Input{"background": "LINES", "client_build": "b1"}, false, 0},
+		{"its own generation", usecase.Input{"elements": sent(), "live_generation": 7, "client_build": "b1"}, false, len(sent())},
+		{"a script", usecase.Input{"elements": sent()[:2], "client_build": ""}, false, 2},
+	} {
+		step.in["whiteboard_id"] = id
+		_, err := UpdateWhiteboard{Studio: s}.Descriptor().Handler.Invoke(ctx, actor(anna), step.in)
+		if step.refused != (detail(err) == "realtime.generation_moved") || (!step.refused && err != nil) {
+			t.Errorf("%s: %v", step.name, err)
+		}
+		if step.refused {
+			var refusal *shared.Error
+			if !errors.As(err, &refusal) || refusal.Params["cause"] != "import" {
+				t.Errorf("%s: the refusal says %+v, want its cause", step.name, refusal)
+			}
+		}
+		if got := len(boards.boards[shared.MustParseID(id)].Scene.Elements); got != step.objects {
+			t.Errorf("%s: the board holds %d objects, want %d", step.name, got, step.objects)
+		}
 	}
 }

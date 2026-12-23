@@ -225,7 +225,8 @@ test('chromium: an installation lock shows the switch with who set it, and offer
   await toggle.waitFor({ timeout: 10_000 });
   assert.equal(await toggle.isChecked(), false);
   assert.equal(await toggle.isDisabled(), true);
-  assert.ok((await page.textContent('[data-policy-switch="private_hubs"]')).includes('Set by the installation for every workspace.'));
+  // A single installation, as the fixture's: the lock applies to every workspace (UC-INS-09 check 5).
+  assert.ok((await page.textContent('[data-policy-switch="private_hubs"]')).includes('Applies to every workspace.'));
   assert.equal(await page.locator('[data-policy-switch="private_hubs"] [data-source]').getAttribute('data-source'), 'INSTANCE-locked');
   assert.deepEqual(failures, []);
 });

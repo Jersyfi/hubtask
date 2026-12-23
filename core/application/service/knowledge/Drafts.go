@@ -13,6 +13,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
@@ -275,6 +276,10 @@ func (h DiscardPageDraft) Execute(ctx context.Context, actor appshared.ActorCont
 		return err
 	}
 	return h.Space.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		// The page's lock orders the discard with an editor's save, which would write the draft back.
+		if _, err := h.Space.find(ctx, pageID, true); err != nil {
+			return err
+		}
 		draft, err := h.Space.draftOf(ctx, pageID)
 		if err != nil {
 			return err
@@ -283,6 +288,9 @@ func (h DiscardPageDraft) Execute(ctx context.Context, actor appshared.ActorCont
 			return shared.ErrConflict.WithDetail("pages.nothing_to_discard")
 		}
 		if _, err := h.Space.Drafting.Drafts.Delete(ctx, pageID); err != nil {
+			return err
+		}
+		if err := h.Space.resetLive(ctx, pageID, realtime.CauseDiscard); err != nil {
 			return err
 		}
 		return h.Space.record(ctx, actor, PageDraftDiscardedAction, pageTarget, pageID, nil, h.Space.Clock.Now())
@@ -295,7 +303,7 @@ func (h DiscardPageDraft) Descriptor() usecase.Descriptor {
 		Name: DiscardPageDraftName, Permission: service.PermissionWriteItems,
 		Summary: "Throws away the draft waiting on a page of a space with drafts; the page stays as " +
 			"published. A page never published is trashed instead.",
-		SideEffects: "Removes the draft and writes an audit entry.",
+		SideEffects: "Removes the draft, starts the page's live document anew and writes an audit entry.",
 		TokenScope:  pagesWrite,
 		Input:       []usecase.Field{{Name: "page_id", Kind: usecase.KindID, Required: true, Description: "The page."}},
 		Audit:       usecase.AuditDeclaration{Action: PageDraftDiscardedAction, TargetType: pageTarget, Severity: audit.SeverityInfo, Required: true},

@@ -436,12 +436,15 @@ func (h UpdateDataSubjectRequest) execute(
 		}
 		extendable = daysOf(moved, now, zone)
 
-		if moved.Status == domain.StatusInProgress && needsWork(moved.Kind) {
+		// Only a move into progress queues: a note on a case started again would queue a second job
+		// under the plain key beside the start's own (jobKey).
+		if moved.Status == domain.StatusInProgress && current.Status != domain.StatusInProgress &&
+			needsWork(moved.Kind) {
 			if _, err := h.Cases.Jobs.Enqueue(ctx, queue.Request{
 				Kind:      queue.KindPrivacyRequest,
 				TenantID:  actor.TenantID,
 				Payload:   map[string]any{"request_id": moved.ID.String()},
-				DedupeKey: "dsr:" + moved.ID.String(),
+				DedupeKey: jobKey(current),
 			}); err != nil {
 				return err
 			}
@@ -538,6 +541,18 @@ func (h UpdateDataSubjectRequest) apply(
 	}
 }
 
+// jobKey is the dedupe key of the job a start queues. A start again answers a wait, and the job
+// that set the case waiting may still be running under the case's key until the queue records its
+// end: a request with that key would be folded into the dying job and the case left with none
+// (job_dedupe_uq). The wait's moment makes the key the start's own, and two starts of one wait one.
+func jobKey(current domain.Request) string {
+	key := "dsr:" + current.ID.String()
+	if current.Status == domain.StatusBlocked && !current.Refusal.IsZero() {
+		key += ":" + current.Refusal.At.UTC().Format(time.RFC3339Nano)
+	}
+	return key
+}
+
 // needsWork reports whether starting the case sets a job going. Restriction, objection and
 // rectification are answered by other use cases or by an ordinary write, and a job for them would
 // be a job with nothing to do.
@@ -560,7 +575,7 @@ func requireInstanceScope(actor appshared.ActorContext) error {
 
 func statusKnown(status domain.Status) bool {
 	switch status {
-	case domain.StatusReceived, domain.StatusInProgress,
+	case domain.StatusReceived, domain.StatusInProgress, domain.StatusBlocked,
 		domain.StatusCompleted, domain.StatusRejected:
 		return true
 	default:
@@ -741,7 +756,8 @@ func (h ListDataSubjectRequests) Descriptor() usecase.Descriptor {
 				Name: "status", Kind: usecase.KindString,
 				Enum: []string{
 					string(domain.StatusReceived), string(domain.StatusInProgress),
-					string(domain.StatusCompleted), string(domain.StatusRejected),
+					string(domain.StatusBlocked), string(domain.StatusCompleted),
+					string(domain.StatusRejected),
 				},
 				Description: "Only the cases in that state.",
 			},
@@ -811,15 +827,17 @@ func (h UpdateDataSubjectRequest) Descriptor() usecase.Descriptor {
 			{Name: "request_id", Kind: usecase.KindID, Required: true, Description: "Which case."},
 			{
 				Name: "status", Kind: usecase.KindString,
-				// RECEIVED is where a case starts and nothing moves back to it. It is in the set
-				// anyway, because refusing it here would answer a generic validation code where
-				// `privacy.transition_refused` names both ends of the step somebody tried to take.
+				// RECEIVED is where a case starts and nothing moves back to it; BLOCKED is set by the
+				// job alone. Both are in the set anyway, because refusing them here would answer a
+				// generic validation code where `privacy.transition_refused` names both ends of the
+				// step somebody tried to take.
 				Enum: []string{
 					string(domain.StatusReceived), string(domain.StatusInProgress),
-					string(domain.StatusCompleted), string(domain.StatusRejected),
+					string(domain.StatusBlocked), string(domain.StatusCompleted),
+					string(domain.StatusRejected),
 				},
-				Description: "Where the case moves to. RECEIVED is where one starts, and moving " +
-					"back to it is refused by name.",
+				Description: "Where the case moves to. RECEIVED is where one starts and BLOCKED is " +
+					"set by the job alone; naming either is refused by name.",
 			},
 			{
 				Name: "erasure_mode", Kind: usecase.KindString,

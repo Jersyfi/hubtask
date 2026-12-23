@@ -204,8 +204,8 @@ func TestAnErasedActorIsOneStablePseudonymOnEveryEntry(t *testing.T) {
 	})
 	appendTo(ctx, t, subject.tenant, entries)
 
-	if _, err := eraserFor(t).Erase(ctx, subjectActor(subject),
-		erasureRequest(ctx, t, subject, domain.ModeFullDelete)); err != nil {
+	if _, err := eraserFor(t).EraseAndSettle(ctx, subjectActor(subject),
+		erasureRequest(ctx, t, subject, domain.ModeFullDelete), nil); err != nil {
 		t.Fatalf("erasing: %v", err)
 	}
 

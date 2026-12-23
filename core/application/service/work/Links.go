@@ -20,6 +20,7 @@ import (
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	"github.com/Jersyfi/hubtask/core/domain/model/activity"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/planning"
 	"github.com/Jersyfi/hubtask/core/domain/model/reference"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -94,6 +95,9 @@ type Linking struct {
 	HLC     clock.HLCSource
 	// Activity writes the link into the history of both its ends.
 	Activity ActivityJournal
+	// PageReaders is who a restricted page admits beyond its hub; a trashed restricted page is
+	// said to be in the trash only to them. Unwired, no trashed page is.
+	PageReaders PageReaders
 }
 
 // PageSummaries answers the pages among identifiers that are not trashed, and the texts that
@@ -586,6 +590,8 @@ type EntryLinks struct {
 	// available.
 	Others    map[shared.ID]repository.EntrySummary
 	Backlinks []repository.Backlink
+	// Trashed are the far ends in the trash whose collection the reader reads.
+	Trashed map[shared.ID]bool
 	// Sources are the entries the backlinks' texts belong to, all visible to the reader.
 	Sources map[shared.ID]repository.EntrySummary
 	// PageBacklinks are the pages pointing at the entry, each in a hub the reader may read (M3).
@@ -651,6 +657,20 @@ func (h ListEntryLinks) Execute(ctx context.Context, actor appshared.ActorContex
 	}
 	if result.Others, err = h.Linking.visibleEntries(ctx, actor, others); err != nil {
 		return EntryLinks{}, err
+	}
+	var gone []reference.Reference
+	for _, other := range others {
+		if _, visible := result.Others[other]; !visible {
+			gone = append(gone, reference.Reference{Kind: reference.KindEntry, ID: other})
+		}
+	}
+	trashed, err := h.Linking.trashedForReader(ctx, actor, gone)
+	if err != nil {
+		return EntryLinks{}, err
+	}
+	result.Trashed = map[shared.ID]bool{}
+	for ref := range trashed {
+		result.Trashed[ref.ID] = true
 	}
 	sources := make([]shared.ID, 0, len(result.Backlinks))
 	for _, backlink := range result.Backlinks {
@@ -731,7 +751,11 @@ func (r EntryLinks) Output(itemID shared.ID) usecase.Output {
 		if summary, visible := r.Others[other]; visible {
 			out["other"] = EntrySummaryOutput(summary, "")
 		} else {
-			out["other"] = unavailable(reference.Reference{Kind: reference.KindEntry, ID: other})
+			gone := unavailable(reference.Reference{Kind: reference.KindEntry, ID: other})
+			if r.Trashed[other] {
+				gone["unavailable_reason"] = trashedReason
+			}
+			out["other"] = gone
 		}
 		if t, ok := r.Registry.Find(link.Type); ok {
 			out["waits"] = string(t.Waits)
@@ -1021,7 +1045,126 @@ func (h ResolveReferences) Execute(ctx context.Context, actor appshared.ActorCon
 		}
 		out = append(out, unavailable(ref))
 	}
-	return out, nil
+	return out, h.Linking.markTrashed(ctx, actor, refs, out)
+}
+
+// markTrashed adds unavailable_reason TRASHED to each unavailable answer whose object is in the
+// trash and whose trashed place the reader reads, by the trash list's own rules - a restricted
+// page only for whom it admits. Nothing else of the object is told (UC-PLN-01 check 4).
+func (l Linking) markTrashed(
+	ctx context.Context, actor appshared.ActorContext, refs []reference.Reference, out []usecase.Output,
+) error {
+	var asked []reference.Reference
+	for i, ref := range refs {
+		if out[i]["available"] == false && trashable(ref.Kind) {
+			asked = append(asked, ref)
+		}
+	}
+	trashed, err := l.trashedForReader(ctx, actor, asked)
+	if err != nil {
+		return err
+	}
+	for i, ref := range refs {
+		if out[i]["available"] == false && trashed[ref] {
+			out[i]["unavailable_reason"] = trashedReason
+		}
+	}
+	return nil
+}
+
+// trashedReason is ReferenceTarget.unavailable_reason's one value.
+const trashedReason = "TRASHED"
+
+// trashable is whether a kind of object can be in the trash as a reference sees it.
+func trashable(kind reference.Kind) bool {
+	switch kind {
+	case reference.KindEntry, reference.KindHub, reference.KindCollection, reference.KindPage,
+		reference.KindWhiteboard:
+		return true
+	}
+	return false
+}
+
+// trashedForReader answers which of the references point at an object in the trash of the kind
+// asked, judged against the place it was trashed from as the trash list judges it (trashEntryPath)
+// and, for a restricted page, its readers.
+func (l Linking) trashedForReader(
+	ctx context.Context, actor appshared.ActorContext, refs []reference.Reference,
+) (map[reference.Reference]bool, error) {
+	found := map[reference.Reference]bool{}
+	if len(refs) == 0 || l.References == nil {
+		return found, nil
+	}
+	ids := make([]shared.ID, 0, len(refs))
+	for _, ref := range refs {
+		ids = append(ids, ref.ID)
+	}
+	var targets []repository.TrashedTarget
+	var readers map[shared.ID]knowledge.Readers
+	err := l.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		read, err := l.References.Trashed(ctx, ids)
+		if err != nil {
+			return err
+		}
+		targets = read
+		var pages []shared.ID
+		for _, t := range targets {
+			if t.Kind == reference.KindPage {
+				pages = append(pages, t.ID)
+			}
+		}
+		if len(pages) == 0 || l.PageReaders == nil {
+			return nil
+		}
+		readers, err = l.PageReaders.Readers(ctx, pages)
+		return err
+	})
+	if err != nil || len(targets) == 0 {
+		return found, err
+	}
+	paths := make([][]identity.Scope, 0, len(targets))
+	for _, t := range targets {
+		paths = append(paths, trashEntryPath(trashEntryOf(t)))
+	}
+	allowed, err := l.Reader.Permitted(ctx, actor, access.Request{
+		Permission: service.PermissionRead, Action: ReferencesResolveAction, TokenScope: itemsRead,
+		TargetType: "reference",
+	}, paths)
+	if err != nil {
+		return nil, err
+	}
+	for i, t := range targets {
+		if i >= len(allowed) || !allowed[i] {
+			continue
+		}
+		if t.Kind == reference.KindPage && (readers == nil || !readers[t.ID].Admits(actor.AccountID)) {
+			continue
+		}
+		for _, ref := range refs {
+			if ref.ID == t.ID && ref.Kind == t.Kind {
+				found[ref] = true
+			}
+		}
+	}
+	return found, nil
+}
+
+// trashEntryOf is a trashed target as the trash list's projection would hold it.
+func trashEntryOf(t repository.TrashedTarget) domain.TrashEntry {
+	entry := domain.TrashEntry{ID: t.ID, HubID: t.HubID, CollectionID: t.CollectionID}
+	switch t.Kind {
+	case reference.KindEntry:
+		entry.Kind = domain.TrashItemKind
+	case reference.KindHub:
+		entry.Kind, entry.HubID = domain.TrashContainerKind, ""
+	case reference.KindCollection:
+		entry.Kind = domain.TrashContainerKind
+	case reference.KindPage:
+		entry.Kind = domain.TrashPageKind
+	case reference.KindWhiteboard:
+		entry.Kind = domain.TrashWhiteboardKind
+	}
+	return entry
 }
 
 func (h ResolveReferences) visibleContainers(
@@ -1139,7 +1282,8 @@ func (h ResolveReferences) Descriptor() usecase.Descriptor {
 			"later modules' WHITEBOARD, DASHBOARD, GOAL, SPRINT), an id and an optional anchor - " +
 			"to what a mention, a card or a live view shows: the title, key and state the caller may " +
 			"see. One the caller may not see, or that is not there, answers only its address and " +
-			"available: false, never its title. Text writes a reference as a Markdown link to " +
+			"available: false, never its title; one in the trash whose place the caller reads adds " +
+			"unavailable_reason: TRASHED. Text writes a reference as a Markdown link to " +
 			"hubtask:<kind>/<id>#<anchor>; an image of it draws a card or a live view.",
 		SideEffects: "None. Reads only.",
 		TokenScope:  itemsRead,

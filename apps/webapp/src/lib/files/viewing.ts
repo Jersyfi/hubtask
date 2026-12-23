@@ -157,3 +157,13 @@ export function neighbour(index: number, count: number, step: -1 | 1): number {
   if (count <= 0) return 0;
   return (index + step + count) % count;
 }
+
+/**
+ * Where an editing session is asked: at the place the file was opened (`item:<id>`,
+ * `whiteboard:<id>`, `page:<id>`), whose write right then decides; without one the server asks
+ * at the place the file was first put.
+ */
+export function editingPath(mediaId: string, holder?: string): string {
+  const path = `/media/${encodeURIComponent(mediaId)}:edit`;
+  return holder ? `${path}?holder=${encodeURIComponent(holder)}` : path;
+}

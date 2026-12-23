@@ -13,6 +13,8 @@ import type { MediaObject } from '@hubtask/sync-engine';
 export interface ViewerOwner {
   readonly key?: string;
   readonly title: string;
+  /** The place the files are opened at, as an editing session names it: `item:<id>`, `whiteboard:<id>`, `page:<id>`. */
+  readonly holder?: string;
 }
 
 export interface ViewerOpening {

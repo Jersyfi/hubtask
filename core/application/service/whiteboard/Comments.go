@@ -146,7 +146,8 @@ func (s Studio) recordComment(ctx context.Context, actor appshared.ActorContext,
 
 // announceComment records the comment as ListWhiteboardComments answers it now, filed under its
 // board's hub, so that the other open clients show it without a reload and a device's copy holds
-// it (UC-CNV-09 check 6). A comment taken back is an upsert too: its place stays, its words go.
+// it (UC-CNV-09 check 6). A comment taken back is an upsert too: its place stays, its words go,
+// and it replaces the earlier records that held them (data-protection.md §5).
 func (s Studio) announceComment(ctx context.Context, actor appshared.ActorContext, board domain.Board, comment domain.Comment) error {
 	if s.Changes == nil {
 		return nil
@@ -154,7 +155,7 @@ func (s Studio) announceComment(ctx context.Context, actor appshared.ActorContex
 	return s.Changes.Record(ctx, changelog.Change{
 		TenantID: actor.TenantID, Entity: CommentEntity, EntityID: comment.ID, Op: changelog.Upsert,
 		ContainerID: board.HubID, ActorID: actor.AccountID, HLC: s.HLC.Next(),
-		Payload: CommentOutput(comment),
+		Replaces: comment.IsDeleted(), Payload: CommentOutput(comment),
 	})
 }
 

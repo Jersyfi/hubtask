@@ -48,8 +48,14 @@ func (s Studio) placeFile(ctx context.Context, boardID, mediaID shared.ID) error
 	if err := s.Boards.AttachMedia(ctx, boardID, mediaID); err != nil {
 		return err
 	}
-	return s.claim(ctx, mediaID)
+	if s.Media == nil {
+		return nil
+	}
+	return mediarepo.ClaimPlaced(ctx, s.Media, mediaID, boardHolder(boardID), nil)
 }
+
+// boardHolder names a board as the place a file is put (UC-MED-06).
+func boardHolder(boardID shared.ID) string { return "whiteboard:" + boardID.String() }
 
 // placeFiles puts the files the scene names on a board and claims them in ascending id order
 // (mediarepo.ClaimInOrder), so two saves, or a save and the recount, never deadlock on them.
@@ -59,16 +65,16 @@ func (s Studio) placeFiles(ctx context.Context, boardID shared.ID, scene domain.
 			return err
 		}
 	}
-	return s.claimAll(ctx, scene, ids)
+	return s.claimAll(ctx, boardHolder(boardID), scene, ids)
 }
 
-// claimAll counts several placements in ascending id order; a file marked for deletion is
-// refused, named by the first element of the scene that draws it.
-func (s Studio) claimAll(ctx context.Context, scene domain.Scene, ids []shared.ID) error {
+// claimAll counts several placements at holder - none for a template - in ascending id order; a
+// file marked for deletion is refused, named by the first element of the scene that draws it.
+func (s Studio) claimAll(ctx context.Context, holder string, scene domain.Scene, ids []shared.ID) error {
 	if s.Media == nil {
 		return nil
 	}
-	return mediarepo.ClaimInOrder(ctx, s.Media, ids, func(id shared.ID) string {
+	return mediarepo.ClaimAllPlaced(ctx, s.Media, ids, holder, func(id shared.ID) string {
 		for i, element := range scene.Elements {
 			if element.Media == id {
 				return "/elements/" + strconv.Itoa(i) + "/media_id"
@@ -78,22 +84,17 @@ func (s Studio) claimAll(ctx context.Context, scene domain.Scene, ids []shared.I
 	})
 }
 
-// claim counts a placement; a studio without media places none of its own.
-func (s Studio) claim(ctx context.Context, mediaID shared.ID) error {
-	if s.Media == nil {
-		return nil
-	}
-	return mediarepo.ClaimInOrder(ctx, s.Media, []shared.ID{mediaID}, nil)
-}
-
 // AttachWhiteboardMedia places a confirmed upload on a board, so that its pictures and files draw
 // it and every reader of the board reads it (UC-CNV-08).
 //
 // Placing is what grants reading, so it is judged here and not by the scene: the object is one
 // the writer uploaded, one a board they may read already holds - a picture copied from one
-// board to another - or one a template of the workspace holds (UC-CNV-12 check 2). Anything else is not found, as GetMedia answers it (T-04).
-// An office file a template keeps is placed as the board's own copy, as on a board made from the
-// template (specification §7.1).
+// board to another - or one a template of the workspace holds (UC-CNV-12 check 2). Anything else
+// is not found, as GetMedia answers it (T-04). An office file a template keeps is placed as the
+// board's own copy, as on a board made from the template (specification §7.1), and so is one
+// somebody else uploaded where the placer may change none of the places that hold it: an edit
+// rewrites the file in place, and the board's writers would edit a file they may only read
+// (UC-CNV-08 check 2).
 type AttachWhiteboardMedia struct{ Studio Studio }
 
 // Execute places the object and answers the one the board holds: the object, or its copy.
@@ -145,12 +146,18 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 		return "", err
 	}
 	placing := mediaID
-	if heldByTemplate && media.IsOfficeFile(object.ContentType, object.FileName) {
-		// Every member reads a template: the template's own file on a board its writers edit would
-		// carry one hub's edit to every board it is put on once the template is gone.
+	copied, err := h.copies(ctx, actor, object, heldByTemplate)
+	if err != nil {
+		return "", err
+	}
+	if copied {
 		_, files, err := h.Studio.copyOffice(ctx, actor, domain.Scene{}, []shared.ID{mediaID})
 		if err != nil {
 			return "", err
+		}
+		// A file not copied - no longer ready - is not put as itself in the copy's place.
+		if files[0] == mediaID && h.Studio.Copier != nil {
+			return "", media.NotReady()
 		}
 		placing = files[0]
 	}
@@ -178,6 +185,29 @@ func (h AttachWhiteboardMedia) Execute(ctx context.Context, actor appshared.Acto
 	})
 }
 
+// copies answers whether the board gets its own copy of an office file: one a template keeps -
+// every member reads a template, and the template's own file on a board its writers edit would carry
+// one hub's edit to every board it is put on -, and one somebody else uploaded whose places the
+// placer may change none of. Pictures and other files stay shared.
+func (h AttachWhiteboardMedia) copies(
+	ctx context.Context, actor appshared.ActorContext, object media.Object, heldByTemplate bool,
+) (bool, error) {
+	if !media.IsOfficeFile(object.ContentType, object.FileName) {
+		return false, nil
+	}
+	if heldByTemplate {
+		return true, nil
+	}
+	if object.CreatedBy == actor.AccountID {
+		return false, nil
+	}
+	if h.Studio.Writers == nil {
+		return true, nil
+	}
+	writes, err := h.Studio.Writers.WritesAHolder(ctx, actor, object.ID)
+	return !writes, err
+}
+
 func (h AttachWhiteboardMedia) anyReadable(ctx context.Context, actor appshared.ActorContext, hubs []shared.ID) (bool, error) {
 	readable, err := h.Studio.readableHubs(ctx, actor, hubs)
 	if err != nil {
@@ -197,10 +227,10 @@ func (h AttachWhiteboardMedia) Descriptor() usecase.Descriptor {
 		Name: AttachWhiteboardMediaName, Permission: service.PermissionWriteItems,
 		Summary: "Places a confirmed upload on a whiteboard, so that its pictures and file objects draw it and " +
 			"every reader of the board may read it: one the caller uploaded, one a board they may read holds, or one " +
-			"a template of the workspace holds. An office file a template keeps is placed as the board's own copy, " +
-			"which placed_media_id names.",
-		SideEffects: "Writes the placement and an audit entry; for an office file a template keeps, stores a copy " +
-			"that counts against the workspace's storage.",
+			"a template of the workspace holds. An office file a template keeps, or one the caller may change at no " +
+			"place that holds it, is placed as the board's own copy, which placed_media_id names.",
+		SideEffects: "Writes the placement and an audit entry; for an office file it places as a copy, stores the " +
+			"copy, which counts against the workspace's storage.",
 		TokenScope: boardsWrite,
 		Input: []usecase.Field{
 			{Name: "whiteboard_id", Kind: usecase.KindID, Required: true, Description: "The board."},

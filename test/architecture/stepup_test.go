@@ -46,6 +46,7 @@ var privilegedUseCases = map[string]string{
 	"MakeOwnDomainMain":                        "it ends every session and passkey of a workspace (multi-tenancy.md §3.1)",
 	"SwitchBackFromOwnDomain":                  "it ends every session and passkey of a workspace (multi-tenancy.md §3.1)",
 	"ReapplyErasures":                          "it deletes data for good, from cases the operator supplies (backup-restore.md §8.5)",
+	"ReplaceCases":                             "an erasure in progress it writes is queued again and deletes for good (backup-restore.md §8.5)",
 	"DisableTotp":                              "a stolen session removing the second factor is the attack the factor exists against (ADR-0075 §3)",
 	"StartAuthenticatorReplacement":            "replacing the second factor is the same power as removing it (identity.md §8)",
 	"WithdrawInstanceIdentityProvider":         "ends a way in every workspace is offered; Withdraw now is the answer to a compromised provider (ADR-0076 §3)",

@@ -22,6 +22,7 @@
   import { live } from '../data/live.svelte.ts';
   import { queue, type ListedRefusal } from '../data/queue.svelte.ts';
   import RefusedDraft from './RefusedDraft.svelte';
+  import { refusalActs, refusedRowActs } from '../data/queueplaces.ts';
   import { formatDateTime, formatRelative } from '../i18n/datetime.ts';
   import { messages, t } from '../i18n/i18n.svelte.ts';
   import { session } from '../session.svelte.ts';
@@ -57,25 +58,39 @@
   let drafting = $state<ListedRefusal | undefined>(undefined);
   let isDraftOpen = $state(false);
 
-  // Every refused change that kept its mutation can be opened as a draft; one kept before that
-  // (or a device's revoked queue) is only dismissed.
+  /** The kept files being sent again: each button shows that it works until the row leaves. */
+  let sending = $state<ReadonlySet<string>>(new Set());
+  const sendAgain = async (id: string): Promise<void> => {
+    if (sending.has(id)) return;
+    sending = new Set([...sending, id]);
+    try {
+      await queue.sendFileAgain(id);
+    } finally {
+      sending = new Set([...sending].filter((each) => each !== id));
+    }
+  };
+
+  // The acts on a refused change (`refusalActs`): a file kept for a full workspace is sent again or
+  // dismissed, a change that kept its mutation opens as a draft, any other is dismissed.
   const refused = $derived<readonly RefusedChange[]>(
-    queue.refused.map((change) => ({
-      id: change.id,
-      what: change.what,
-      where: change.where,
-      reason: change.reason,
-      href: change.href,
-      ...(change.record.mutation
-        ? {
-            resolveLabel: t('app.sync.open_as_draft'),
-            onResolve: () => {
-              drafting = change;
-              isDraftOpen = true;
-            },
-          }
-        : {}),
-    })),
+    queue.refused.map((change) => {
+      return {
+        id: change.id,
+        what: change.what,
+        where: change.where,
+        reason: change.reason,
+        href: change.href,
+        ...refusedRowActs(refusalActs(change.record, change.href), sending.has(change.id), {
+          sendAgain: t('app.sync.send_again'), openAsDraft: t('app.sync.open_as_draft'), dismissWhileSending: t('app.sync.dismiss_while_sending'),
+        }, {
+          sendAgain: () => void sendAgain(change.id),
+          openAsDraft: () => {
+            drafting = change;
+            isDraftOpen = true;
+          },
+        }),
+      };
+    }),
   );
 
   /** A conflict on the notes, shown from the list: the entry, and both versions. */

@@ -7,24 +7,26 @@
 // workspace of 30 hubs each of six screens - home, a hub, a collection, an entry, a page and a
 // board - is opened cold, its content and the network's falling idle awaited, and the signed-in
 // requests of its load counted: each stays at or below that depth (decisions.md D-40). In a
-// workspace of 40 hubs a first load sends more than the depth; answered by a bucket of that depth
-// that refills 10 a second, the reads it refuses are asked again after `Retry-After` and each
+// workspace of 70 hubs home's first load sends more than the depth; answered by a bucket of that
+// depth that refills 10 a second, the reads it refuses are asked again after `Retry-After` and each
 // screen completes without the person doing anything. A board whose cards' first read is refused
-// draws them once it is asked again, without a word of the refusal.
+// draws them once it is asked again, without a word of the refusal. Each screen opened cold at 10
+// and at 60 hubs sends the same requests, but for the reads still owed one per hub (`OWED`): the
+// hub list's `viewer` carries each hub's role, modules and pages to review.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
-import { ACCOUNT, ALL, COLLECTIONS, ENTRIES, HUBS, PD, PD_BOARDS, PD_PAGES, WEB, boardRead, hub, served, stubFor } from './kompassstub.mjs';
+import { ACCOUNT, ALL, COLLECTIONS, ENTRIES, HUBS, PD, PD_BOARDS, PD_PAGES, WEB, boardRead, hub, hubRows, served, stubFor } from './kompassstub.mjs';
 
 test.after(() => served.close());
 
 /** The token's depth in multi mode: a third of 600 a minute. */
 const TOKEN_DEPTH = 200;
 
-/** The navigation workspace's hubs and as many more, to `count`. */
-const hubsOf = (count) => [...HUBS, ...Array.from({ length: count - HUBS.length }, (_, i) => hub(150 + i, `Team ${i + 1}`, 'blue'))];
+/** The navigation workspace's hubs and as many more, to `count`, their ids past every other the stand-in gives: one that is a collection's too hides that collection. */
+const hubsOf = (count) => [...HUBS, ...Array.from({ length: count - HUBS.length }, (_, i) => hub(10_000 + i, `Team ${i + 1}`, 'blue'))];
 
 /**
  * The server's limiter for one token: `TOKEN_DEPTH` at once, refilled at 600 a minute; past it a
@@ -87,7 +89,7 @@ async function load(browser, screen, { hubs = 30, limited = false, refuses: refu
     extra: async (route, request, url) => {
       if (more && (await more(route, request, url))) return true;
       if (url.pathname.endsWith('/api/v1/containers') && url.searchParams.get('type') === 'HUB') {
-        await route.fulfill({ json: { data: HUB_LIST, page: { next_cursor: null, has_more: false } } });
+        await route.fulfill({ json: { data: hubRows(HUB_LIST, url, ALL), page: { next_cursor: null, has_more: false } } });
         return true;
       }
       if (!url.pathname.endsWith('/api/v1/sync:snapshot')) return false;
@@ -151,14 +153,44 @@ for (const screen of SCREENS) {
 }
 
 for (const screen of SCREENS) {
-  test(`chromium: the first load of ${screen.name} in a workspace of 40 hubs completes though the token's bucket refuses reads`, async (t) => {
-    const { counted, failures, refused, unanswered, refusal } = await load(await sharedChromium(t), screen, { hubs: 40, limited: true });
+  test(`chromium: the first load of ${screen.name} in a workspace of 70 hubs completes though the token's bucket refuses reads`, async (t) => {
+    const { counted, failures, refused, unanswered, refusal } = await load(await sharedChromium(t), screen, { hubs: 70, limited: true });
     t.diagnostic(`${screen.name}: ${counted.length} signed-in requests, ${refused.length} refused`);
     assert.deepEqual(unanswered, [], 'a refused read was not asked again');
     assert.equal(refusal, 0, `${screen.name} shows the refusal`);
     assert.deepEqual(failures, []);
-    // Home sends more than the depth at 40 hubs (decisions.md D-40), so the limiter bites there.
+    // Home sends more than the depth at 70 hubs (decisions.md D-40), so the limiter bites there: at
+    // 40, since the hub list's `viewer`, it no longer does.
     if (screen.name === 'home') assert.ok(refused.length > 0, `home sent ${counted.length} and none was refused: the walk proves nothing`);
+  });
+}
+
+/** Each request's address with its identifiers and query left out, counted. */
+const shapes = (counted) => counted.reduce((all, each) => {
+  const shape = each.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '{id}');
+  all.set(shape, (all.get(shape) ?? 0) + 1);
+  return all;
+}, new Map());
+
+/**
+ * The reads a page load still sends per hub, one each, which the hub list's `viewer` does not
+ * replace: every screen asks each hub's options in use, which
+ * `viewer` does not carry; home asks each hub for the desk's entries due and for its collections,
+ * whose figures sort Today's lists and projects, as no read answers either across the hubs.
+ */
+const OWED = { all: ['GET /api/v1/containers/{id}/modules'], home: ['POST /api/v1/items:query', 'GET /api/v1/containers'] };
+
+for (const screen of SCREENS) {
+  test(`chromium: the first load of ${screen.name} sends as many signed-in requests in a workspace of 60 hubs as in one of 10, but for the reads still owed per hub`, async (t) => {
+    const few = await load(await sharedChromium(t), screen, { hubs: 10 });
+    const many = await load(await sharedChromium(t), screen, { hubs: 60 });
+    t.diagnostic(`${screen.name}: ${few.counted.length} at 10 hubs, ${many.counted.length} at 60`);
+    const [small, large] = [shapes(few.counted), shapes(many.counted)];
+    const owed = [...OWED.all, ...(screen.name === 'home' ? OWED.home : [])];
+    const grown = [...large].filter(([shape, count]) => count > (small.get(shape) ?? 0)).map(([shape, count]) => `${shape} ${small.get(shape) ?? 0} → ${count}`);
+    const beyond = [...large].filter(([shape, count]) => count - (small.get(shape) ?? 0) > (owed.includes(shape) ? 50 : 0));
+    assert.deepEqual(beyond.map(([shape]) => shape), [], `${screen.name} reads more with more hubs: ${grown.join('; ')}`);
+    assert.deepEqual([...few.failures, ...many.failures], []);
   });
 }
 

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"testing"
 
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -324,3 +325,94 @@ func TestASavePastTheFilesLimitIsRefused(t *testing.T) {
 }
 
 func (uploads) Claim(context.Context, shared.ID) error { return nil }
+
+// annasBoardPlan is Anna's office file that a board of the hub holds, which Bert reads.
+var annasBoardPlan = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000c208")
+
+// heldPlan adds Anna's office file on a board of the hub to the uploads.
+type heldPlan struct{ uploads }
+
+func (h heldPlan) Find(ctx context.Context, id shared.ID) (media.Object, error) {
+	if id == annasBoardPlan {
+		return media.Object{ID: id, Status: media.StatusReady, Usage: media.UsageAttachment, CreatedBy: anna, FileName: "plan.docx"}, nil
+	}
+	return h.uploads.Find(ctx, id)
+}
+
+func (h heldPlan) ReferencingBoards(ctx context.Context, id shared.ID) ([]shared.ID, error) {
+	if id == annasBoardPlan {
+		return []shared.ID{hub}, nil
+	}
+	return h.uploads.ReferencingBoards(ctx, id)
+}
+
+// holderWriters answers whether the placer may change a place that holds the file, and records
+// what it was asked.
+type holderWriters struct {
+	writes bool
+	asked  []shared.ID
+}
+
+func (w *holderWriters) WritesAHolder(_ context.Context, _ appshared.ActorContext, id shared.ID) (bool, error) {
+	w.asked = append(w.asked, id)
+	return w.writes, nil
+}
+
+// UC-CNV-08 check 2: an office file somebody else uploaded, placed by a person who may change none
+// of the places that hold it, becomes the board's own copy, so their edit reaches no other board
+// or page; one they may change a holder of, a picture, and their own upload are placed themselves.
+func TestAReadersOfficeFileIsPlacedAsTheBoardsOwnCopy(t *testing.T) {
+	for _, writes := range []bool{false, true} {
+		s, boards, _ := studio(gate{})
+		s.Media, s.Reader = heldPlan{}, reader{gate: gate{reader: true}}
+		copies := &copier{office: map[shared.ID]bool{annasBoardPlan: true, annasOffer: true}}
+		writers := &holderWriters{writes: writes}
+		s.Copier, s.Writers = copies, writers
+		ctx := context.Background()
+		board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(bert), CreateWhiteboardCommand{HubID: hub, Title: "Bert's"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		place := AttachWhiteboardMedia{Studio: s}.Descriptor().Handler
+		out, err := place.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": board.ID.String(), "media_id": annasBoardPlan.String()})
+		if err != nil {
+			t.Fatalf("writes a holder %v: %v", writes, err)
+		}
+		held := shared.MustParseID(out["placed_media_id"].(string))
+		if (held == annasBoardPlan) != writes || !slices.Equal(boards.media[board.ID], []shared.ID{held}) {
+			t.Errorf("writes a holder %v: placed %v, the board holds %v", writes, held, boards.media[board.ID])
+		}
+		if !slices.Equal(writers.asked, []shared.ID{annasBoardPlan}) {
+			t.Errorf("asked about %v", writers.asked)
+		}
+		for _, same := range []shared.ID{annasPicture} {
+			if out, err := place.Invoke(ctx, actor(bert), usecase.Input{"whiteboard_id": board.ID.String(), "media_id": same.String()}); err != nil || out["placed_media_id"] != same.String() {
+				t.Errorf("a picture was placed as %v, %v", out["placed_media_id"], err)
+			}
+		}
+		if out, err := place.Invoke(ctx, actor(anna), usecase.Input{"whiteboard_id": board.ID.String(), "media_id": annasOffer.String()}); err != nil || out["placed_media_id"] != annasOffer.String() {
+			t.Errorf("the uploader's own office file was placed as %v, %v", out["placed_media_id"], err)
+		}
+		if len(writers.asked) != 1 {
+			t.Errorf("asked again about %v", writers.asked)
+		}
+	}
+}
+
+// A copy that is wanted and not made refuses the placing: the file itself on the board would give
+// its writers the edit of a file they only read (UC-CNV-08 check 2).
+func TestABoardWhoseCopyIsNotMadeHoldsNothing(t *testing.T) {
+	s, boards, _ := studio(gate{})
+	s.Media, s.Reader = heldPlan{}, reader{gate: gate{reader: true}}
+	s.Copier, s.Writers = &copier{office: map[shared.ID]bool{}}, &holderWriters{}
+	ctx := context.Background()
+	board, _, err := CreateWhiteboard{Studio: s}.Execute(ctx, actor(bert), CreateWhiteboardCommand{HubID: hub, Title: "Bert's"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = AttachWhiteboardMedia{Studio: s}.Execute(ctx, actor(bert), board.ID, annasBoardPlan)
+	if err == nil || shared.AsError(err).DetailCode != "media.not_ready" || len(boards.media[board.ID]) != 0 {
+		t.Fatalf("placed %v, %v; want media.not_ready", boards.media[board.ID], err)
+	}
+}

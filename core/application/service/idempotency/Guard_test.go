@@ -37,13 +37,16 @@ type store struct {
 	reserved bool
 	findErr  error
 
+	reservedFor shared.ID
+
 	completedStatus int
 	completedBody   []byte
 	completeCalls   int
 	releaseCalls    int
 }
 
-func (s *store) Reserve(context.Context, repository.Key, []byte) (repository.Record, bool, error) {
+func (s *store) Reserve(_ context.Context, key repository.Key, _ []byte) (repository.Record, bool, error) {
+	s.reservedFor = key.Account
 	return s.existing, s.reserved, s.findErr
 }
 
@@ -214,5 +217,63 @@ func TestAStoreFailureSurfaces(t *testing.T) {
 
 	if _, err := guard.Begin(t.Context(), actor(), key, hash); !errors.Is(err, shared.ErrUnavailable) {
 		t.Errorf("error = %v", err)
+	}
+}
+
+var (
+	alice = shared.ID("018f2a1b-0000-7000-8000-0000000000a1")
+	bob   = shared.ID("018f2a1b-0000-7000-8000-0000000000b2")
+)
+
+func person(account shared.ID) appshared.ActorContext {
+	a := actor()
+	a.AccountID = account
+	return a
+}
+
+// Inside one workspace a second account that repeats another's key and body is refused, never
+// answered the other account's stored answer.
+func TestAnotherAccountsKeyIsRefusedNotReplayed(t *testing.T) {
+	answered := repository.Record{RequestHash: hash, Status: 201, Body: []byte(`{"id":"x"}`), Account: alice}
+	for _, existing := range []repository.Record{answered, {RequestHash: hash, Account: alice}} {
+		guard := Guard{Store: &store{existing: existing}, UnitOfWork: &unitOfWork{}}
+		attempt, err := guard.Begin(t.Context(), person(bob), key, hash)
+		if attempt.IsReplay() {
+			t.Fatal("another account's stored answer was replayed")
+		}
+		var domainErr *shared.Error
+		if !errors.As(err, &domainErr) || domainErr.DetailCode != "idempotency.key_reused" {
+			t.Errorf("err = %v, want idempotency.key_reused", err)
+		}
+	}
+}
+
+func TestTheSameAccountsRepeatIsReplayed(t *testing.T) {
+	existing := repository.Record{RequestHash: hash, Status: 201, Body: []byte(`{}`), Account: alice}
+	guard := Guard{Store: &store{existing: existing}, UnitOfWork: &unitOfWork{}}
+	attempt, err := guard.Begin(t.Context(), person(alice), key, hash)
+	if err != nil || !attempt.IsReplay() {
+		t.Errorf("attempt = %+v, err = %v; want the replay", attempt, err)
+	}
+}
+
+// A record an older server wrote, or one an actor without an account reserved, names nobody and
+// is served as today for its day.
+func TestARecordWithoutAnAccountIsReplayedAsToday(t *testing.T) {
+	existing := repository.Record{RequestHash: hash, Status: 201, Body: []byte(`{}`)}
+	guard := Guard{Store: &store{existing: existing}, UnitOfWork: &unitOfWork{}}
+	attempt, err := guard.Begin(t.Context(), person(bob), key, hash)
+	if err != nil || !attempt.IsReplay() {
+		t.Errorf("attempt = %+v, err = %v; want the replay", attempt, err)
+	}
+}
+
+func TestAKeyIsReservedForTheActorsAccount(t *testing.T) {
+	s := &store{reserved: true}
+	if _, err := (Guard{Store: s, UnitOfWork: &unitOfWork{}}).Begin(t.Context(), person(alice), key, hash); err != nil {
+		t.Fatal(err)
+	}
+	if s.reservedFor != alice {
+		t.Errorf("reserved for %q, want the actor's account", s.reservedFor)
 	}
 }

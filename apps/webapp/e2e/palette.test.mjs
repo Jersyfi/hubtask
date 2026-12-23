@@ -25,13 +25,14 @@ import { join, dirname } from 'node:path';
 import { sharedChromium } from './browser.mjs';
 
 import { ACCOUNT, COLLECTION, ITEMS, MANIFEST, PAGE, PERMISSIONS, OWNER_GRANTS, signedIn, stub, viewLink } from './fixture.mjs';
+import { ALL, PD, open, served as kompass } from './kompassstub.mjs';
 import { serve } from './serve.mjs';
 import { SHORTCUTS } from '../src/lib/shortcuts.ts';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
 const served = await serve(DIST);
-test.after(() => served.close());
+test.after(() => Promise.all([served.close(), kompass.close()]));
 
 const FIELD = 'Search everything';
 
@@ -529,5 +530,31 @@ test('chromium: the empty palette offers the common actions and the places opene
   await page.keyboard.press('Enter');
   await page.waitForURL(new RegExp(`/collections/${COLLECTION.id}`));
   await viewLink(page, 'Board', { current: true }).waitFor();
+  assert.deepEqual(failures, []);
+});
+
+// The hub list says which modules a hub has on, and the list is read again when one is switched.
+test('chromium: an open palette offers a hub\'s new place once the hub has switched its product on (check 1)', async (t) => {
+  const browser = await sharedChromium(t);
+  const hubModules = { [PD.id]: ['PLANNING'] };
+  const news = [];
+  const { page, failures, close } = await open(browser, {
+    modulesOn: [...ALL, 'POSTS'], owner: true, hubModules,
+    extra: async (route, _request, url) => {
+      if (!url.pathname.endsWith('/api/v1/stream')) return false;
+      const frames = news.splice(0).map((each) => `id: c-1\ndata: ${JSON.stringify(each)}\n\n`).join('');
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `retry: 250\n\n${frames}` });
+      return true;
+    },
+  });
+  t.after(close);
+  await ask(page, PD.name);
+  const place = (name) => listOf(page).getByRole('option', { name: `Go to ${PD.name} › ${name}` });
+  await place('Plan').waitFor({ timeout: 10_000 });
+  assert.equal(await place('Posts').count(), 0, 'the hub\'s posts are offered before they are on');
+
+  hubModules[PD.id] = ['PLANNING', 'POSTS'];
+  news.push({ op: 'UPSERT', entity: 'setting', entity_id: PD.id, container_id: PD.id, payload: null });
+  await place('Posts').waitFor({ timeout: 10_000 });
   assert.deepEqual(failures, []);
 });

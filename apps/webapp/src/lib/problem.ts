@@ -91,6 +91,7 @@ const IN_COUNTS: Readonly<Record<string, readonly string[]>> = {
   'whiteboards.convert_too_many_files': ['found', 'maximum'],
   'whiteboards.convert_too_many_parts': ['maximum'],
   'whiteboards.convert_table_too_large': ['rows', 'cols', 'max_rows', 'max_cols'],
+  'media.picture_too_large': ['max_side', 'max_pixels'],
 };
 
 /** The refusal's parameters with its excess, `over`, where its entry names one. */

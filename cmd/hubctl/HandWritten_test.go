@@ -145,6 +145,7 @@ var handWritten = map[string]string{
 	"admin tenant change-address":      "asks the proof only when not a --dry-run, and says the change's cost",
 	"admin tenant export":              "follows the job with --follow",
 	"admin tenant replace-holds":       "reads the holds from a recovered cluster, an archive or a file",
+	"admin tenant replace-cases":       "reads the cases from a recovered cluster",
 	"admin tenant reapply-erasures":    "reads the erasures from a recovered cluster or a file",
 	"admin plan set":                   "changes one key of an area, at the version read",
 	"admin plan clear":                 "clears one key of an area, at the version read",

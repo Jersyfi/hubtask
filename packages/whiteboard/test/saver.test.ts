@@ -33,6 +33,15 @@ test('when the saver leaves, the next lowest writer saves', () => {
   assert.equal(isSaver(states, 20), true);
 });
 
+test('among writers all silenced by failed saves, only the one of the highest version, then the lowest identifier, saves', () => {
+  const failing = { name: 'Failing', writes: 2, saves: false };
+  const newer = { name: 'Newer, failing', writes: 3, saves: false };
+  const two = new Map<number, unknown>([[10, failing], [20, failing], [5, reader]]);
+  assert.deepEqual([isSaver(two, 10, true), isSaver(two, 20, true)], [true, false], 'two silenced writers both save');
+  const mixed = new Map<number, unknown>([[10, failing], [20, newer]]);
+  assert.deepEqual([isSaver(mixed, 10, true), isSaver(mixed, 20, true)], [false, true], 'the newer silenced writer does not save first');
+});
+
 test('a saver that says it saves no more - after its saves failed twice - hands the save to the next writer, and still writes', () => {
   const failing = { name: 'Failing', writes: 2, saves: false };
   const states = new Map<number, unknown>([[10, failing], [20, writer]]);

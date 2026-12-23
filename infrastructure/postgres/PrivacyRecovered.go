@@ -95,3 +95,82 @@ func (r PrivacyRepository) SubjectExists(ctx context.Context, accountID shared.I
 	}
 	return present, nil
 }
+
+var _ repository.ReplacedCases = PrivacyRepository{}
+
+// InsertCase writes a case of any kind a point-in-time recovery rewound away, as it stood at the end
+// of the archive.
+func (r PrivacyRepository) InsertCase(ctx context.Context, request domain.Request) (bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	columns, err := replacedColumnsOf(request)
+	if err != nil {
+		return false, err
+	}
+	subject, err := optionalUUID(request.SubjectAccountID)
+	if err != nil {
+		return false, err
+	}
+	rows, err := queries.InsertRecoveredCase(ctx, sqlc.InsertRecoveredCaseParams{
+		ID: columns.ID, SubjectAccountID: subject, SubjectEmail: optionalText(request.SubjectEmail),
+		Kind: string(request.Kind), Status: columns.Status, Scope: string(request.Scope),
+		ErasureMode: columns.ErasureMode, ReceivedAt: timestampOf(request.ReceivedAt),
+		DueAt: columns.DueAt, CompletedAt: columns.CompletedAt, HandledBy: columns.HandledBy,
+		RejectionReason: columns.RejectionReason, Notes: columns.Notes,
+		OriginalDueAt: columns.OriginalDueAt, ExtensionReason: columns.ExtensionReason,
+		InformedOn: columns.InformedOn, RefusalCode: columns.RefusalCode,
+		RefusalParams: columns.RefusalParams, RefusedAt: columns.RefusedAt,
+	})
+	if err != nil {
+		return false, shared.ErrUnavailable.WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("writing a rewound case again: %w", err))
+	}
+	return rows > 0, nil
+}
+
+// AdvanceCase moves a held case to the state it had at the end of the archive, while it still
+// stands where the caller compared it.
+func (r PrivacyRepository) AdvanceCase(ctx context.Context, request domain.Request, held domain.Status) (bool, error) {
+	queries, err := queriesFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	columns, err := replacedColumnsOf(request)
+	if err != nil {
+		return false, err
+	}
+	columns.HeldStatus = string(held)
+	rows, err := queries.AdvanceRecoveredCase(ctx, columns)
+	if err != nil {
+		return false, shared.ErrUnavailable.WithDetail("postgres.query_failed").
+			WithCause(fmt.Errorf("moving a rewound case on: %w", err))
+	}
+	return rows > 0, nil
+}
+
+// replacedColumnsOf is the columns a case's state carries, shared by the insert and the advance.
+func replacedColumnsOf(request domain.Request) (sqlc.AdvanceRecoveredCaseParams, error) {
+	id, err := uuidOf(request.ID)
+	if err != nil {
+		return sqlc.AdvanceRecoveredCaseParams{}, err
+	}
+	handler, err := optionalUUID(request.HandledBy)
+	if err != nil {
+		return sqlc.AdvanceRecoveredCaseParams{}, err
+	}
+	code, params, at, err := refusalColumns(request.Refusal)
+	if err != nil {
+		return sqlc.AdvanceRecoveredCaseParams{}, err
+	}
+	return sqlc.AdvanceRecoveredCaseParams{
+		ID: id, Status: string(request.Status), ErasureMode: optionalText(string(request.ErasureMode)),
+		DueAt: timestampOf(request.DueAt), CompletedAt: optionalInstant(request.CompletedAt),
+		HandledBy: handler, RejectionReason: optionalText(request.RejectionReason),
+		Notes: optionalText(request.Notes), OriginalDueAt: optionalInstant(request.OriginalDueAt),
+		ExtensionReason: optionalText(string(request.ExtensionReason)),
+		InformedOn:      dateOf(request.InformedOn),
+		RefusalCode:     code, RefusalParams: params, RefusedAt: at,
+	}, nil
+}

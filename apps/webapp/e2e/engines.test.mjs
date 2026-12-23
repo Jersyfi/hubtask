@@ -25,7 +25,7 @@ import { join, dirname } from 'node:path';
 
 import { chromium, firefox, webkit } from 'playwright';
 
-import { ARRAYS, COLLECTION, ITEMS, stub as fixtureStub, takeTheTour, viewLink } from './fixture.mjs';
+import { ARRAYS, COLLECTION, ITEMS, stub as fixtureStub, takeTheTour, untilAnswered, viewLink } from './fixture.mjs';
 import { serve } from './serve.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -235,7 +235,7 @@ for (const [name, engine] of Object.entries(ENGINES)) {
     // at sign-out (offline-sync.md §9.6). Asked of the engine itself, because a fake IndexedDB
     // in Node proves the store's logic and not the engine's behaviour.
     const database = `hubtask:${served.origin}:${ACCOUNT.id}`;
-    await page.waitForFunction(async (name) => (await indexedDB.databases()).some((d) => d.name === name), database, { timeout: 10_000 })
+    await untilAnswered(page, async (name) => (await indexedDB.databases()).some((d) => d.name === name), database, { timeout: 10_000 })
       .catch(() => assert.fail(`${name}: the replica's database was not opened`));
     const position = await page.evaluate((name) => new Promise((resolve, reject) => {
       const open = indexedDB.open(name);
@@ -288,7 +288,7 @@ for (const [name, engine] of Object.entries(ENGINES)) {
     // menu, behind the name (ADR-0061 decision 1).
     await page.getByRole('button', { name: 'Engine Walker' }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
-    await page.waitForFunction(async (name) => !(await indexedDB.databases()).some((d) => d.name === name), database, { timeout: 10_000 })
+    await untilAnswered(page, async (name) => !(await indexedDB.databases()).some((d) => d.name === name), database, { timeout: 10_000 })
       .catch(() => assert.fail(`${name}: the replica's database survived the sign-out`));
     assert.deepEqual(failures, [], `${name}: the bundle threw during the walk`);
 

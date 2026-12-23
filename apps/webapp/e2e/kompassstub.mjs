@@ -21,25 +21,25 @@ export const PD = hub(101, 'Product development', 'orange');
 export const HOME = hub(102, 'Household', 'violet');
 export const OTHERS = ['Marketing', 'People', 'Finance', 'Facilities', 'Sales', 'Purchasing', 'Legal', 'Research', 'Support', 'Design', 'Data'].map((name, i) => hub(110 + i, name, 'blue'));
 export const HUBS = [PD, IT, HOME, ...OTHERS];
-export const collection = (n, parent, name, extra = {}) => ({ id: id(n), type: 'COLLECTION', parent_id: parent.id, name, order_key: `a${n}`, version: 1, ...extra, structure: { ...presetStructure('PROJECT'), settings: { ...presetStructure('PROJECT').settings, ...extra.structure?.settings } } });
-export const DESK = collection(200, IT, 'Service desk', { structure: { settings: { entry_types: { TASK: ['incident'] } } }, figure: { kind: 'DUE', due: 1 } });
-export const CHANGES = collection(201, IT, 'Changes', { figure: { kind: 'OPEN', open: 4 } });
-export const WEB = collection(210, PD, 'Web app', { figure: { kind: 'OPEN', open: 18 } });
-export const MOBILE = collection(212, PD, 'Mobile', { figure: { kind: 'OPEN', open: 12 } });
-export const DESIGN = collection(213, PD, 'Design', { figure: { kind: 'OPEN', open: 14 } });
-export const BUGS = collection(211, PD, 'Bugs', { figure: { kind: 'DUE', due: 3 } });
-export const TODO = collection(220, HOME, 'To do');
-export const COLLECTIONS = [DESK, CHANGES, WEB, MOBILE, DESIGN, BUGS, TODO];
 /** A day counted from today, as a calendar date where the walk runs: the app counts in local days. */
 export const day = (offset) => {
   const at = new Date();
   at.setDate(at.getDate() + offset);
   return [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 };
+export const collection = (n, parent, name, extra = {}) => ({ id: id(n), type: 'COLLECTION', parent_id: parent.id, name, order_key: `a${n}`, version: 1, ...extra, structure: { ...presetStructure('PROJECT'), settings: { ...presetStructure('PROJECT').settings, ...extra.structure?.settings } } });
+export const DESK = collection(200, IT, 'Service desk', { structure: { settings: { entry_types: { TASK: ['incident'] } } }, figure: { kind: 'DUE', due: 1, today: day(0) } });
+export const CHANGES = collection(201, IT, 'Changes', { figure: { kind: 'OPEN', open: 4, today: day(0) } });
+export const WEB = collection(210, PD, 'Web app', { figure: { kind: 'OPEN', open: 18, today: day(0) } });
+export const MOBILE = collection(212, PD, 'Mobile', { figure: { kind: 'OPEN', open: 12, today: day(0) } });
+export const DESIGN = collection(213, PD, 'Design', { figure: { kind: 'OPEN', open: 14, today: day(0) } });
+export const BUGS = collection(211, PD, 'Bugs', { figure: { kind: 'DUE', due: 3, today: day(0) } });
+export const TODO = collection(220, HOME, 'To do');
+export const COLLECTIONS = [DESK, CHANGES, WEB, MOBILE, DESIGN, BUGS, TODO];
 export const sprint = (n, at, name, endIn) => ({ id: id(n), collection_id: at.id, name, goal: '', start_on: day(endIn - 13), end_on: day(endIn), state: 'ACTIVE', unit: 'POINTS', committed_value: 0, committed_count: 29, completed_value: 0, completed_count: 18, started_at: null, closed_at: null, version: 1 });
 export const SPRINTS = { [WEB.id]: [sprint(600, WEB, 'Sprint 42', 5)], [MOBILE.id]: [sprint(601, MOBILE, 'Sprint 9', 8)] };
 // Product development's handbook: pages nested two deep, boards among them and one not yet filed.
-export const pdPage = (n, title, parent = null) => ({ id: id(n), hub_id: PD.id, parent_id: parent, title, order_key: `a${n}`, template: false, version: 1 });
+export const pdPage = (n, title, parent = null) => ({ id: id(n), hub_id: PD.id, parent_id: parent, title, position: `a${n}`, template: false, version: 1 });
 export const PD_PAGES = [
   pdPage(310, 'Product handbook'), pdPage(311, 'Vision and principles', id(310)), pdPage(312, 'How we plan', id(310)),
   pdPage(313, 'Release notes'), pdPage(314, 'Release 3.1', id(313)), pdPage(315, 'Release 3.2', id(313)),
@@ -69,10 +69,10 @@ export const APPROVALS = ['Laptop for the new designer', 'Firewall rule for the 
   item_version: 1, state: 'PENDING', current_level: 1, levels: [{ rule: 'ANY', count: 1, approvers: [ACCOUNT.id], roles: [], needed: 1 }],
   decisions: [], requested_by: id(2), requested_at: '2026-11-06T09:00:00Z', decided_at: null, due_at: null, may_decide: true, version: 1,
 }));
-export const KB = { id: id(300), hub_id: IT.id, parent_id: null, title: 'Knowledge base', order_key: 'a1', template: false, version: 1 };
-export const VPN = { id: id(301), hub_id: IT.id, parent_id: KB.id, title: 'Set up the VPN', order_key: 'a1', template: false, version: 1 };
-export const RUNBOOKS = { id: id(302), hub_id: IT.id, parent_id: null, title: 'Runbooks', order_key: 'a2', template: false, version: 1 };
-export const TEMPLATE = { id: id(303), hub_id: IT.id, parent_id: null, title: 'Incident review template', order_key: 'a3', template: true, version: 1 };
+export const KB = { id: id(300), hub_id: IT.id, parent_id: null, title: 'Knowledge base', position: 'a1', template: false, version: 1 };
+export const VPN = { id: id(301), hub_id: IT.id, parent_id: KB.id, title: 'Set up the VPN', position: 'a1', template: false, version: 1 };
+export const RUNBOOKS = { id: id(302), hub_id: IT.id, parent_id: null, title: 'Runbooks', position: 'a2', template: false, version: 1 };
+export const TEMPLATE = { id: id(303), hub_id: IT.id, parent_id: null, title: 'Incident review template', position: 'a3', template: true, version: 1 };
 export const MAP = { id: id(400), hub_id: IT.id, title: 'Network map', parent_page_id: null, order_key: 'a5', version: 1 };
 export const QUEUES = [
   { view_id: id(500), key: 'about_to_breach', name: 'About to breach', count: 1, at_risk: 1 },
@@ -139,7 +139,18 @@ export function boardRead(found, writable = true) {
 }
 
 /** `extra(route, request, url)` answers first where a walk needs more; it returns whether it did. */
-export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, administration = true, owner = false, extra }) {
+/**
+ * The hub rows as the hub list answers them, with each hub's `viewer` where `expand=viewer` asks:
+ * the reader's role there - an owner of the workspace unless `roles` names the hub, null where a
+ * suite's memberships give none -, the hub's modules as its modules read answers them, and no
+ * stubbed page is the reader's with its verification run out.
+ */
+export const hubRows = (hubs, url, modulesOn, hubModules = {}, roles = {}) =>
+  (url.searchParams.get('expand') ?? '').split(',').includes('viewer')
+    ? hubs.map((each) => ({ ...each, viewer: { role: each.id in roles ? roles[each.id] : 'OWNER', modules_on: hubModules[each.id] ?? modulesOn, pages_to_review: 0 } }))
+    : hubs;
+
+export function stubFor({ modulesOn, hubModules = {}, roles = {}, stars = [], prefs = {}, administration = true, owner = false, features = {}, extra }) {
   const written = { preferences: [], stars: [], pages: [], boards: [] };
   // The hubs in their shared order, which a `:reorder` changes as the server would: the preview
   // shows a hub where it was dropped rather than snapping back.
@@ -180,7 +191,12 @@ export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, ad
     }
     if (path.endsWith('/api/v1/stream')) return route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 3600000\n\n' });
     if (path.endsWith('/api/v1/sync:snapshot')) {
-      const records = [...HUBS, ...COLLECTIONS].map((each) => JSON.stringify({ op: 'UPSERT', entity: 'container', entity_id: each.id, container_id: each.parent_id, payload: each }));
+      const records = [
+        ...[...HUBS, ...COLLECTIONS].map((each) => ({ op: 'UPSERT', entity: 'container', entity_id: each.id, container_id: each.parent_id, payload: each })),
+        // The product hub's contents, so that a move of one offline is predicted in the copy.
+        ...PD_PAGES.map((each) => ({ op: 'UPSERT', entity: 'page', entity_id: each.id, container_id: PD.id, payload: each })),
+        ...PD_BOARDS.map((each) => ({ op: 'UPSERT', entity: 'whiteboard', entity_id: each.id, container_id: PD.id, payload: each })),
+      ].map((each) => JSON.stringify(each));
       return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${records.join('\n')}\n{"cursor":"c-e2e"}\n` });
     }
     if (path.endsWith('/api/v1/sync:pull')) return route.fulfill({ json: { changes: [], cursor: 'c-e2e', has_more: false, tombstone_window_days: 90 } });
@@ -202,7 +218,7 @@ export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, ad
     if (path.endsWith('/api/v1/meta/capabilities')) {
       // The shared manifest's types and query fields: a board groups by `bucket_id` because the manifest
       // says it may, and a collection offers *Add an entry* for a type the manifest declares.
-      return route.fulfill({ json: { product_version: '0.9.0', api_version: 'v1', tenancy_mode: 'single', item_types: MANIFEST.item_types, query_fields: MANIFEST.query_fields, view_layouts: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN', 'TIMELINE'], supported_locales: [{ locale: 'en', direction: 'ltr' }], workspace_permissions: administration ? PERMISSIONS.OWNER : ['READ', 'WRITE_ITEMS'], modules_on: modulesOn, ...(owner ? { roles: ROLES } : {}) } });
+      return route.fulfill({ json: { product_version: '0.9.0', api_version: 'v1', tenancy_mode: 'single', item_types: MANIFEST.item_types, query_fields: MANIFEST.query_fields, view_layouts: ['LIST_COLLAPSED', 'LIST_EXPANDED', 'KANBAN', 'TIMELINE'], supported_locales: [{ locale: 'en', direction: 'ltr' }], workspace_permissions: administration ? PERMISSIONS.OWNER : ['READ', 'WRITE_ITEMS'], modules_on: modulesOn, features, ...(owner ? { roles: ROLES } : {}) } });
     }
     const modules = /\/api\/v1\/containers\/([^/]+)\/modules$/.exec(path);
     if (modules) {
@@ -224,7 +240,7 @@ export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, ad
     const making = /\/api\/v1\/hubs\/([^/]+)\/pages$/.exec(path);
     if (making && request.method() === 'POST') {
       const body = request.postDataJSON() ?? {};
-      const made = { id: id(5000 + written.pages.length), hub_id: making[1], parent_id: body.parent_id ?? null, title: body.title ?? '', order_key: 'z', template: false, version: 1 };
+      const made = { id: id(5000 + written.pages.length), hub_id: making[1], parent_id: body.parent_id ?? null, title: body.title ?? '', position: 'z', template: false, version: 1 };
       written.pages.push(made);
       return route.fulfill({ status: 201, json: pageRead(made) });
     }
@@ -324,7 +340,7 @@ export function stubFor({ modulesOn, hubModules = {}, stars = [], prefs = {}, ad
       hubOrder.splice(at < 0 ? hubOrder.length : at, 0, ranked);
       return route.fulfill({ json: ranked });
     }
-    if (path.endsWith('/api/v1/containers') && url.searchParams.get('type') === 'HUB') return route.fulfill({ json: { ...PAGE, data: hubOrder } });
+    if (path.endsWith('/api/v1/containers') && url.searchParams.get('type') === 'HUB') return route.fulfill({ json: { ...PAGE, data: hubRows(hubOrder, url, modulesOn, hubModules, roles) } });
     if (path.endsWith('/api/v1/containers')) return route.fulfill({ json: { ...PAGE, data: COLLECTIONS.filter((each) => each.parent_id === url.searchParams.get('parent_id')) } });
     // A plan's schedule, empty: the tool's and a collection's timeline open on it.
     if (/\/api\/v1\/plans\/[^/]+\/schedule$/.test(path)) return route.fulfill({ json: { zone: 'UTC', finish: null, entries: [], dependencies: [], conflicts: [], unscheduled: [], undated: [], critical_path: [] } });

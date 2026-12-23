@@ -23,7 +23,7 @@
   import { backup } from '../lib/data/backup.svelte.ts';
   import { holdsHere } from '../lib/data/capability.svelte.ts';
   import { consentRegister } from '../lib/data/consentregister.svelte.ts';
-  import { KINDS, byDeadline, deadlinePhrase, privacy, standingOf, type Request } from '../lib/data/privacy.svelte.ts';
+  import { KINDS, byDeadline, deadlinePhrase, privacy, standingOf, stateFilterFor, type Request, type Status } from '../lib/data/privacy.svelte.ts';
   import { workspace } from '../lib/data/workspace.svelte.ts';
   import FailureNote from '../lib/frame/FailureNote.svelte';
   import { page } from '../lib/frame/page.svelte.ts';
@@ -33,7 +33,7 @@
   import RecordRequestDialog from '../lib/privacy/RecordRequestDialog.svelte';
   import RestrictDialog from '../lib/privacy/RestrictDialog.svelte';
   import WithdrawDialog from '../lib/privacy/WithdrawDialog.svelte';
-  import { kindWord, statusTone, statusWord, subjectOf, when } from '../lib/privacy/words.svelte.ts';
+  import { kindWord, refusalWords, statusTone, statusWord, subjectOf, when } from '../lib/privacy/words.svelte.ts';
   import ConsentRegister from '../lib/workspace/ConsentRegister.svelte';
   import WorkspaceGate from '../lib/workspace/WorkspaceGate.svelte';
 
@@ -100,11 +100,15 @@
 
   let search = $state('');
   let kindFilter = $state('');
-  const shown = $derived(listed.filter((each) => matchesSearch(search, [subjectOf(each), kindWord(each.kind)]) && (kindFilter === '' || each.kind === kindFilter)));
+  let stateFilter = $state('');
+  /** The states the filter offers: the open ones, and the closed ones where they are shown. */
+  const STATES = $derived<readonly Status[]>(['RECEIVED', 'IN_PROGRESS', 'BLOCKED', ...(includeClosed ? ['COMPLETED', 'REJECTED'] as const : [])]);
+  const shown = $derived(listed.filter((each) => matchesSearch(search, [subjectOf(each), kindWord(each.kind)]) && (kindFilter === '' || each.kind === kindFilter) && (stateFilter === '' || each.status === stateFilter)));
 
   const chips = $derived<Filter[]>([
     { id: 'closed', label: includeClosed ? t('app.privacy.chip_with_closed') : t('app.privacy.chip_open'), isActive: includeClosed },
     { id: 'kind', label: t('app.privacy.chip_kind', { kind: kindFilter ? kindWord(kindFilter) : t('app.page.any') }), isActive: kindFilter !== '' },
+    { id: 'state', label: t('app.privacy.chip_state', { state: stateFilter ? statusWord(stateFilter) : t('app.page.any') }), isActive: stateFilter !== '' },
   ]);
   const activeFilters = $derived(chips.filter((chip) => chip.isActive).length);
 
@@ -178,13 +182,16 @@
         sheetGrabLabel={t('app.page.sheet_grab')}
         showLabel={t('app.page.show_results', { count: String(shown.length) })}
         clearLabel={t('app.page.clear')}
-        onclear={() => { search = ''; kindFilter = ''; includeClosed = false; }}
+        onclear={() => { search = ''; kindFilter = ''; stateFilter = ''; includeClosed = false; }}
         countLabel={reading.status === 'ready' ? t('app.page.found', { shown: String(shown.length), count: String(listed.length) }) : undefined}
       >
         {#snippet picker(chip: Filter)}
           {#if chip.id === 'closed'}
-            <Radio label={t('app.privacy.cases_title')} bind:value={() => (includeClosed ? 'all' : 'open'), (next) => (includeClosed = next === 'all')}
+            <Radio label={t('app.privacy.cases_title')} bind:value={() => (includeClosed ? 'all' : 'open'), (next) => { includeClosed = next === 'all'; stateFilter = stateFilterFor(stateFilter, includeClosed); }}
               options={[{ value: 'open', label: t('app.privacy.chip_open') }, { value: 'all', label: t('app.privacy.chip_with_closed') }]} />
+          {:else if chip.id === 'state'}
+            <Radio label={t('app.privacy.status_column')} bind:value={stateFilter}
+              options={['', ...STATES].map((each) => ({ value: each, label: each === '' ? t('app.page.any') : statusWord(each) }))} />
           {:else}
             <Radio label={t('app.privacy.kind')} bind:value={kindFilter}
               options={['', ...KINDS].map((each) => ({ value: each, label: each === '' ? t('app.page.any') : kindWord(each) }))} />
@@ -224,7 +231,11 @@
     >
       {#snippet cell(request: Request, column: DataColumn)}
         {#if column.id === 'subject'}
-          <span class="name" data-case={request.id}>{subjectOf(request)}</span>
+          <span class="subject">
+            <span class="name" data-case={request.id}>{subjectOf(request)}</span>
+            <!-- Why it waits, under the person and read with the row. -->
+            {#if request.status === 'BLOCKED' && request.refusal}<span class="waits">{refusalWords(request.refusal)}</span>{/if}
+          </span>
         {:else if column.id === 'kind'}
           <span class="quiet">{kindWord(request.kind)}</span>
         {:else if column.id === 'deadline'}
@@ -240,11 +251,11 @@
             <span class="quiet">{t(deadline.code, deadline.params)}</span>
           </span>
         {:else}
-          <Badge tone={statusTone(request.status)}>{statusWord(request.status)}</Badge>
+          <span class="state"><Badge tone={statusTone(request.status)}>{statusWord(request.status)}</Badge></span>
         {/if}
       {/snippet}
       {#snippet empty()}
-        <EmptyState kind={search || kindFilter ? 'filtered' : 'unused'} title={t('app.privacy.none')} />
+        <EmptyState kind={search || kindFilter || stateFilter ? 'filtered' : 'unused'} title={t('app.privacy.none')} />
       {/snippet}
     </DataTable>
   {/if}
@@ -259,5 +270,8 @@
 <style>
   .quiet { margin: 0; color: var(--text-secondary); }
   .name { color: var(--text-primary); font-weight: var(--fw-medium); }
+  .subject { display: inline-flex; flex-direction: column; }
+  .waits { color: var(--text-warning); font-size: var(--fs-075); }
+  .state { white-space: nowrap; }
   .deadline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-100); }
 </style>

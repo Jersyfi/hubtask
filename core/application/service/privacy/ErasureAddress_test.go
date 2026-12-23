@@ -42,7 +42,7 @@ func TestACaseByAddressErasesTheRequesterWithoutAnAccount(t *testing.T) {
 		addresses := &addressStore{held: 4}
 		eraser := h.eraser()
 		eraser.Addresses = addresses
-		erased, err := eraser.Erase(context.Background(), actor(), addressCase(mode))
+		erased, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(mode), nil)
 		if err != nil {
 			t.Fatalf("%s: erasing: %v", mode, err)
 		}
@@ -66,7 +66,7 @@ func TestAWorkspaceHoldKeepsWhatAnAddressSent(t *testing.T) {
 	addresses := &addressStore{held: 3}
 	eraser := h.eraser()
 	eraser.Addresses = addresses
-	erased, err := eraser.Erase(context.Background(), actor(), addressCase(domain.ModeFullDelete))
+	erased, err := eraser.EraseAndSettle(context.Background(), actor(), addressCase(domain.ModeFullDelete), nil)
 	if err != nil {
 		t.Fatalf("erasing: %v", err)
 	}

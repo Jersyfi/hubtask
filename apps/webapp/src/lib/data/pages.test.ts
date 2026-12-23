@@ -6,19 +6,23 @@ import { test } from 'node:test';
 
 import type { Page } from '@hubtask/sync-engine';
 
-import { SHIPPED_SPACES, SHIPPED_TEMPLATES, ancestorsOf, homePageOf, publicPreviewOf, writersHere, draftStateOf, hasSubpages, shippedSpace, writtenBody, caretOf, changedFrom, withLabels, exportFileName, publicLinkAddress, pageTree, shippedTemplate, subtreeOf, verifiedUntil, trashInvalidates } from './pages.ts';
+import { SHIPPED_SPACES, SHIPPED_TEMPLATES, ancestorsOf, homePageOf, publicPreviewOf, writersHere, draftStateOf, hasSubpages, shippedSpace, writtenBody, caretOf, changedFrom, withLabels, exportFileName, publicLinkAddress, pageTree, shippedTemplate, subtreeOf, verifiedUntil, trashInvalidates, reviewTouches, placedMediaOf } from './pages.ts';
+
+test("a page's review makes the hub list stale, whose viewer counts the pages to review (Container.viewer)", () => {
+  assert.deepEqual(reviewTouches({ id: 'p-1', hub_id: 'h-1' }), ['/pages/p-1', '/hubs/h-1/pages', '/pages/p-1/versions', '/containers$']);
+});
 
 test('a trash that leaves the page invalidates what lists it; any other re-reads the page as before', () => {
   const page = { id: 'p-1', hub_id: 'h-1' };
-  assert.deepEqual(trashInvalidates(page, true), ['/hubs/h-1/pages', '/trash']);
-  assert.deepEqual(trashInvalidates(page, false), ['/pages/p-1', '/hubs/h-1/pages', '/pages/p-1/versions']);
+  assert.deepEqual(trashInvalidates(page, true), ['/hubs/h-1/pages', '/trash', '/containers$']);
+  assert.deepEqual(trashInvalidates(page, false), ['/pages/p-1', '/hubs/h-1/pages', '/pages/p-1/versions', '/containers$']);
 });
 
 test("a post's page in the trash makes the hub's posts and New for you stale, not the post itself", () => {
   const page = { id: 'p-1', hub_id: 'h-1' };
   const lists = trashInvalidates(page, true, true);
   assert.deepEqual(lists, [
-    '/hubs/h-1/pages', '/trash',
+    '/hubs/h-1/pages', '/trash', '/containers$',
     '/hubs/h-1/posts', '/hubs/h-1/posts?filter=UNREAD', '/hubs/h-1/posts?filter=MINE', '/hubs/h-1/posts?filter=SCHEDULED', '/posts$',
   ]);
   assert.ok(!lists.includes('/posts'), 'a bare /posts would re-read the post that went');
@@ -127,4 +131,11 @@ test('the public preview counts what the link shows and what it leaves out (UC-D
 test('who else writes on a page is named once, never the reader (user-experience.md §7.1)', () => {
   const states = new Map<number, unknown>([[1, { user: { name: 'Me' } }], [2, { user: { name: 'Bert' } }], [3, { user: { name: 'Bert' } }], [4, {}], [5, { user: { name: ' ' } }]]);
   assert.deepEqual(writersHere(states, 1), ['Bert']);
+});
+
+test('a page holds the file the server placed: its own copy where it answers one, else the upload', () => {
+  assert.equal(placedMediaOf({ placed_media_id: 'copy-1' }, 'upload-1'), 'copy-1');
+  assert.equal(placedMediaOf({ placed_media_id: 'upload-1' }, 'upload-1'), 'upload-1');
+  assert.equal(placedMediaOf({ placed_media_id: null }, 'upload-1'), 'upload-1');
+  assert.equal(placedMediaOf({}, 'upload-1'), 'upload-1');
 });

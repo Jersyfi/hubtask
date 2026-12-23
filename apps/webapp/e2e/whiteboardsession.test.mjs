@@ -26,7 +26,7 @@ import { choose } from './choose.mjs';
 
 import { readEdges, scrollToShare } from './scrolledges.mjs';
 import { serve } from './serve.mjs';
-import { ACCOUNT, HUB, MANIFEST, OTHER, modulesAt, signedIn, stub } from './fixture.mjs';
+import { ACCOUNT, HUB, MANIFEST, OTHER, modulesAt, signedIn, stub, untilAnswered } from './fixture.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const served = await serve(DIST);
@@ -54,6 +54,8 @@ function varUint(n) {
   return out;
 }
 const Y = await import(pathToFileURL(createRequire(import.meta.resolve('@hubtask/whiteboard')).resolve('yjs').replace(/\.cjs$/, '.mjs')).href);
+/** The server's end of a hand-out (`102`), naming the last place handed out. */
+const HANDED_OUT = Buffer.from([102, 0]);
 /**
  * The server's hand-out of a drawing that holds these objects: its updates, then its state vector.
  * `covered`: objects put by their maker while private mode is on, as the live document holds them.
@@ -73,7 +75,7 @@ function drawingOf(elements, covered = []) {
  * The people of one session, each in a context of their own, joined by the relay. A person is
  * `{ account, writable, width, height }`; the first is the moderator.
  */
-async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false, hereWithin = 10_000, versions = [], options } = {}) {
+async function session(browser, people, { clock = false, saved = ELEMENTS, drawing = drawingOf(ELEMENTS), held, heard = false, hereWithin = 10_000, versions = [], options, features = {}, refusesMark = false } = {}) {
   const sockets = [];
   // No awareness is kept for a page that comes later: the server keeps none either.
   const handedOut = [];
@@ -104,8 +106,10 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
       if (gate === 'down') { ws.close(); return; }
       // `drawing` as a function is asked at each connection too: the server may hold another by then.
       const handOut = typeof drawing === 'function' ? drawing() : drawing;
-      // A reader is sent no state vector: the server asks only a writer for what it holds.
-      const given = person.writable ? handOut : handOut.filter((message) => !(message[0] === 0 && message[1] === 0));
+      // As the server: the snapshot and the log, `102` with the last place handed out, then the state
+      // vector, which only a writer is sent: the server asks only a writer for what it holds.
+      const isStep1 = (message) => message[0] === 0 && message[1] === 0;
+      const given = [...handOut.filter((message) => !isStep1(message) && message[0] !== HANDED_OUT[0]), HANDED_OUT, ...(person.writable ? handOut.filter(isStep1) : [])];
       handedOut[index] = (gate ?? Promise.resolve()).then(() => {
         for (const message of given) ws.send(message);
       });
@@ -121,10 +125,20 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
       // `versions`: the board's history, each with its objects.
       if (at.endsWith(`/whiteboards/${BOARD_ID}/versions`)) return route.fulfill({ json: { data: versions.map(({ elements: _, ...each }) => each) } });
       const versioned = new RegExp(`/whiteboards/${BOARD_ID}/versions/(\\d+)$`).exec(at);
-      if (versioned && request.method() === 'PATCH') return route.fulfill({ json: { seq: Number(versioned[1]), name: request.postDataJSON().name } });
+      if (versioned && request.method() === 'PATCH') {
+        const body = request.postDataJSON();
+        // `refusesMark`: a server of the previous release, which does not know the mark (D-08).
+        if (refusesMark && 'before_restore_of' in body) {
+          return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({
+            type: 'https://hubtask.eu/problems/validation_failed', title: 'validation_failed', status: 422, code: 'validation_failed',
+            detail_code: 'usecase.input_invalid', field_errors: [{ path: '/before_restore_of', code: 'usecase.field_unknown' }],
+          }) });
+        }
+        return route.fulfill({ json: { seq: Number(versioned[1]), name: body.name ?? null } });
+      }
       if (versioned) return route.fulfill({ json: versions.find((each) => each.seq === Number(versioned[1])) });
       if (at.endsWith(`/hubs/${HUB.id}/whiteboards`)) return route.fulfill({ json: { data: [board(person.writable)] } });
-      if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
+      if (at.endsWith('/meta/capabilities')) return route.fulfill({ json: { ...MANIFEST, features: { ...MANIFEST.features, ...features }, modules_on: [...(MANIFEST.modules_on ?? []), 'WHITEBOARD'] } });
       // The hub uses every option of its products, *Sessions* too, unless the walk names its options.
       if (/\/containers\/[^/]+\/modules$/.test(at)) {
         const here = modulesAt([...(MANIFEST.modules_on ?? []), 'WHITEBOARD']);
@@ -142,6 +156,8 @@ async function session(browser, people, { clock = false, saved = ELEMENTS, drawi
   opened.relay = (update) => { for (const socket of sockets) socket?.send(Buffer.from([0, 2, ...varUint(update.length), ...update])); };
   /** Closes a person's socket, as the network drops it. */
   opened.drop = (index) => sockets[index]?.close();
+  /** Closes a person's socket as the server refuses a change too large to send. */
+  opened.refuseTooLarge = (index) => sockets[index]?.close({ code: 1008, reason: 'realtime.update_too_large' });
   return opened;
 }
 
@@ -464,12 +480,15 @@ test('chromium: private mode covers what the others put until Reveal, is said to
   // Every writer, the one who switched it on too, reads the same sentence: anyone of them reveals.
   for (const page of [moderator, participant]) await sessionBar(page).getByText('New notes are covered for others until someone reveals them.').waitFor({ timeout: 10_000 });
   await sessionBar(reader).getByText('New notes are covered until someone reveals them.').waitFor({ timeout: 10_000 });
-  // The other writer is told in a message; the one who switched it on by their act. A reader is
-  // shown it by the bar alone: the server ends a reader's hand-out with nothing, so a reader's
-  // device cannot tell a switch from the board's log replayed at opening (specification-client.md §10.2).
+  // The other writer and a reader are told in a message; the one who switched it on by their act.
+  // The server ends a reader's hand-out with `102`, so a reader's device tells a switch from the
+  // board's log replayed at opening (specification-client.md §10.2).
   const started = 'Private mode is on: new notes are covered for others until someone reveals them.';
-  await participant.locator('.toast', { hasText: started }).waitFor({ timeout: 10_000 });
-  for (const page of [moderator, reader]) assert.equal(await page.locator('.toast', { hasText: started }).count(), 0, `${page === reader ? 'a reader' : 'the one who switched it on'} is told by a message`);
+  for (const page of [participant, reader]) await page.locator('.toast', { hasText: started }).waitFor({ timeout: 10_000 });
+  assert.equal(await reader.locator('.toast', { hasText: started }).count(), 1, 'a reader is told more than once');
+  // Scene live-reader-private draws it as information, not as a success.
+  for (const page of [participant, reader]) assert.equal(await page.locator('.toast', { hasText: started }).getAttribute('data-tone'), 'info', 'the message is not in the info tone');
+  assert.equal(await moderator.locator('.toast', { hasText: started }).count(), 0, 'the one who switched it on is told by a message');
   // The reader, who never opens the pane, reads the honest sentence behind the bar's info mark.
   await sessionBar(reader).getByRole('button', { name: 'What covering means' }).click();
   await reader.getByText('Covering is a courtesy of the screen, not a secret.').waitFor({ timeout: 5_000 });
@@ -532,7 +551,7 @@ test('chromium: private mode covers what the others put until Reveal, is said to
   assert.equal(await moderator.locator('.toast', { hasText: 'Covered notes of others were left out.' }).count(), 1, 'the copy\'s note stands twice');
   // Nothing was copied, so no count is said: the note that covered ones were left out speaks alone.
   assert.equal(await moderator.getByRole('status').filter({ hasText: 'copied. Paste' }).count(), 0, 'a copy of nothing announced a count');
-  await moderator.waitForFunction(async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000 });
+  await untilAnswered(moderator, async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000, what: 'the clipboard' });
   const clipped = await moderator.evaluate(() => navigator.clipboard.readText());
   assert.ok(!clipped.includes('Secret plan') && !clipped.includes('STICKY') && !clipped.includes('█'), `the clipboard carries a covered note: ${clipped}`);
   // Duplicated on the board, the copy keeps the words and stays covered for the same people.
@@ -794,7 +813,7 @@ test('chromium: before the live document arrives, a covered note shows its words
   assert.deepEqual(await objects.and(writer.locator('[data-id=c1]')).boundingBox(), at, 'the Alt-drag moved the note before the live document arrived');
   await writer.getByRole('application').focus();
   await writer.keyboard.press('ControlOrMeta+c');
-  await writer.waitForFunction(async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000 });
+  await untilAnswered(writer, async () => (await navigator.clipboard.readText()).includes('hubtask.whiteboard'), null, { timeout: 5_000, what: 'the clipboard' });
   const clipped = await writer.evaluate(() => navigator.clipboard.readText());
   assert.ok(!clipped.includes('Secret plan') && !clipped.includes('█'), `the clipboard carries a covered note: ${clipped}`);
   assert.equal((await writer.content()).includes('Secret plan'), false, 'a covered word stands in the page before the live document');
@@ -881,7 +900,7 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: served.origin });
   await chooseNote(writer, 's1');
   await writer.keyboard.press('ControlOrMeta+c');
-  await writer.waitForFunction(async () => { const text = await navigator.clipboard.readText(); return text.includes('hubtask.whiteboard') && text.includes('Pairing worked'); }, null, { timeout: 5_000 });
+  await untilAnswered(writer, async () => { const text = await navigator.clipboard.readText(); return text.includes('hubtask.whiteboard') && text.includes('Pairing worked'); }, null, { timeout: 5_000, what: 'the clipboard' });
   assert.deepEqual(thrown, [], 'the copy threw');
 
   const saving = writer.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID), { timeout: 20_000 });
@@ -899,6 +918,67 @@ test('chromium: a writer whose copy of a covered note was kept on the device off
   for (const id of ['c1', copyId]) assert.equal(sent.find((e) => e.id === id)?.covered_by, OTHER.id, `${id} is saved uncovered`);
   assert.deepEqual(people[0].failures, []);
   assert.deepEqual(thrown, []);
+});
+
+// contract.md §5: the server ends every hand-out with 102, a writer's before its state vector, so
+// the first writer seeds the board only once that vector says the live document is empty.
+test('chromium: the first writer of a board with a saved scene and an empty live document, handed 102 before the state vector as the server hands it, sees the saved scene and a save keeps it (UC-CNV-05 check 7)', async (t) => {
+  const browser = await sharedChromium(t);
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }], { drawing: [Buffer.from([0, 0, 1, 0])] });
+  const [{ page, context, failures }] = people;
+  t.after(() => context.close());
+  await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+  const objects = page.getByRole('application').locator('g.object');
+  for (const id of ['s1', 's2', 's3']) await objects.and(page.locator(`[data-id="${id}"]`)).waitFor({ timeout: 10_000 });
+  const saving = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith(BOARD_ID) && (request.postData() ?? '').includes('New thought'), { timeout: 20_000 });
+  await page.getByRole('application').focus();
+  await page.keyboard.press('n');
+  await page.getByRole('textbox', { name: 'Words' }).waitFor({ timeout: 5_000 });
+  await page.waitForFunction(() => !!document.activeElement?.closest('.editor'), null, { timeout: 5_000 });
+  await page.keyboard.type('New thought');
+  await page.keyboard.press('Escape');
+  const sent = (await saving).postDataJSON().elements ?? [];
+  assert.deepEqual(ELEMENTS.map((e) => e.id).filter((id) => !sent.some((e) => e.id === id)), [], 'the save left out objects of the saved scene');
+  for (const id of ['s1', 's2', 's3']) await objects.and(page.locator(`[data-id="${id}"]`)).waitFor({ timeout: 5_000 });
+  assert.deepEqual(failures, []);
+});
+
+// contract.md §5.2: a change the server still refuses as too large stops the reconnecting; the
+// title island says so, and on a phone the note under the bar (scene live-too-large-board).
+test('chromium: a change the server refuses as too large says "Not saved" with its sentence and Try again, said once, at 1440 and on a phone; Try again connects again (UC-CNV-01 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const sentence = 'A change here is too large to send, so it is not saved. Make it smaller, then try again.';
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    let connections = 0;
+    const people = await session(browser, [{ account: ACCOUNT, writable: true, width, height }], { held: () => { connections += 1; } });
+    const [{ page, context, failures }] = people;
+    t.after(() => context.close());
+    await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+    const heard = await hearing(page);
+    people.refuseTooLarge(0);
+    if (width > 600) {
+      const island = page.locator('[data-board-island=title]');
+      await island.locator('[data-board-status]', { hasText: 'Not saved' }).waitFor({ timeout: 5_000 });
+      assert.equal(await island.locator('[data-board-status]').getAttribute('data-glyph'), 'circle-alert', `${width}: not the alert glyph`);
+      assert.equal(await island.locator('[data-board-status]').getAttribute('data-tone'), 'danger', `${width}: not the danger tone`);
+      await heard.waitFor(sentence);
+      await island.locator('[data-board-status]').hover();
+      await island.getByText(sentence).waitFor({ timeout: 5_000 });
+    } else {
+      await page.locator('[data-board-too-large]').getByText(sentence).waitFor({ timeout: 5_000 });
+      assert.deepEqual(await heard.said(), [], `${width}: the announcer said it beside the note's own alert`);
+    }
+    const retry = (width > 600 ? page.locator('[data-board-island=title]') : page.locator('[data-board-too-large]')).getByRole('button', { name: 'Try again' });
+    await retry.waitFor({ timeout: 5_000 });
+    if (width < 600) assert.ok((await retry.boundingBox()).height >= 44, `${width}: Try again is smaller than the target a finger needs`);
+    assert.equal(connections, 1, `${width}: the board connected again after the final refusal`);
+    if (width > 600) assert.equal((await heard.said()).filter((said) => said === sentence).length, 1, `${width}: the refusal is not said once`);
+    await retry.click();
+    await page.waitForFunction(() => document.querySelector('[data-board-status]')?.textContent.includes('Saved'), null, { timeout: 10_000 });
+    assert.equal(connections, 2, `${width}: Try again did not connect again`);
+    assert.equal(await retry.count(), 0, `${width}: Try again stays`);
+    assert.deepEqual(failures, []);
+  }
 });
 
 test('chromium: Present shows the frames without the chrome, stepped by its keys with a counter, the pointer\'s trail reaching the others, and Esc ends it (UC-CNV-05 check 8)', async (t) => {
@@ -949,9 +1029,9 @@ test('chromium: Present shows the frames without the chrome, stepped by its keys
   people.relay(Y.encodeStateAsUpdate(adding));
   await counter.getByText('3 / 3').waitFor({ timeout: 5_000 });
   assert.equal(await counter.locator('strong').textContent(), 'Next time', 'the frame shown changed when another was added before it');
-  // The frame shown stands in the middle of the board.
-  await presenter.waitForFunction(async () => {
-    const frame = document.querySelector('[data-id=f2]')?.getBoundingClientRect();
+  // The frame shown stands in the middle of the board. A frame's group carries no element id.
+  await presenter.waitForFunction(() => {
+    const frame = [...document.querySelectorAll('g.frame')].find((each) => each.textContent.includes('Next time'))?.getBoundingClientRect();
     const stage = document.querySelector('[role=application]')?.getBoundingClientRect();
     return !!frame && !!stage && Math.abs(frame.x + frame.width / 2 - (stage.x + stage.width / 2)) < 4;
   }, null, { timeout: 5_000 });
@@ -1505,6 +1585,60 @@ test('chromium: a version brought back is told once to the others with History, 
   await writer.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).first().waitFor({ timeout: 5_000 });
   assert.ok(await writer.locator('.toast', { hasText: 'brought back the version' }).count() <= 1, 'the message stands twice');
   for (const { failures } of people) assert.deepEqual(failures, []);
+});
+
+test('chromium: where the server announces the mark, the version kept before a restore is marked and named in one request, and named alone where an older server refuses the mark (UC-CNV-06 check 3, D-08)', async (t) => {
+  const browser = await sharedChromium(t);
+  const older = ELEMENTS.filter((e) => e.id !== 's2');
+  const version = (seq, elements, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, before_restore_of: null, element_count: elements.length, created_at: `2026-11-2${seq}T16:05:00Z`, elements });
+  for (const refusesMark of [false, true]) {
+    const people = await session(browser, [{ account: ACCOUNT, writable: true }], {
+      versions: [version(2, ELEMENTS), version(1, older, 'Before the retro')], features: { whiteboard_restore_marker: true }, refusesMark,
+    });
+    const [{ page }] = people;
+    const sent = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH' && /\/versions\/2$/u.test(request.url())) sent.push(request.postDataJSON());
+    });
+    await page.locator('[data-board-sheet=history]').click();
+    await page.locator('[data-board-side]').getByRole('button', { name: 'More for this version' }).nth(1).click();
+    await page.getByRole('menuitem', { name: 'Bring back' }).click();
+    await page.getByRole('dialog', { name: 'Bring this version back for everyone?' }).getByRole('button', { name: 'Bring it back' }).click();
+    await page.locator('.toast', { hasText: 'The version “Before the retro” is back on the whiteboard; what stood before is kept in the history.' }).waitFor({ timeout: 10_000 });
+    // A pod of the previous release does not read the mark, but spares a named version from the fold.
+    const both = { name: 'Before bringing back Before the retro', before_restore_of: 1 };
+    assert.deepEqual(sent, refusesMark ? [both, { name: both.name }] : [both], `the kept version's requests, refusesMark ${refusesMark}`);
+    assert.deepEqual(people[0].failures, []);
+    await close(people);
+  }
+});
+
+test('chromium: the history tells two versions of one minute apart by their seconds and says which version was kept before a restore, by the time of the one brought back or as an earlier one (UC-CNV-06 checks 2 and 3, scene live-history-pane)', async (t) => {
+  const browser = await sharedChromium(t);
+  const at = (seq, created_at, before_restore_of = null, name = null) => ({ seq, title: 'Retro', author_id: ACCOUNT.id, name, before_restore_of, element_count: ELEMENTS.length, created_at, elements: ELEMENTS });
+  const people = await session(browser, [{ account: ACCOUNT, writable: true }], { versions: [
+    at(5, '2026-12-17T14:40:00Z', 1, 'Before bringing back 3 Dec'),
+    at(4, '2026-12-17T14:33:00Z', 2, 'Vor dem Zurückholen von 17.12.2026, 14:32'),
+    at(3, '2026-12-17T14:32:51Z'),
+    at(2, '2026-12-17T14:32:08Z'),
+  ] });
+  t.after(() => close(people));
+  const [{ page, failures }] = people;
+  await page.locator('[data-board-sheet=history]').click();
+  const rows = page.getByRole('group', { name: 'History' });
+  await rows.getByRole('radio').nth(4).waitFor({ timeout: 5_000 });
+  const names = await rows.locator('.row-name').allTextContents();
+  // Now, then the four versions: the two of 14:32 with seconds, the others to the minute.
+  assert.match(names[3], /:32:51/u, 'the version of 14:32:51 shows no seconds');
+  assert.match(names[4], /:32:08/u, 'the version of 14:32:08 shows no seconds');
+  assert.doesNotMatch(names[2], /:33:00/u, 'a version alone in its minute shows seconds');
+  const marks = await rows.locator('[data-board-version-mark]').allTextContents();
+  assert.equal(marks.length, 2, 'not every marked version says it');
+  assert.equal(marks[0], 'Before bringing back an earlier version', 'a mark of a version no longer listed');
+  assert.match(marks[1], /^Before bringing back .*:32:08/u, 'the mark does not name the version brought back by its time, with seconds');
+  // The mark stands in place of the name an older server needed, written in the restorer's language.
+  assert.equal(await rows.getByText('Vor dem Zurückholen von 17.12.2026, 14:32').count(), 0, 'the restorer\'s words stand beside the mark');
+  assert.deepEqual(failures, []);
 });
 
 test('chromium: the restorer\'s undo of a version brought back closes the others\' message of it, by the message\'s Undo and by Ctrl+Z, and the next restore is told again (D-28)', async (t) => {

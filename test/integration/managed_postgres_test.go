@@ -296,25 +296,243 @@ func TestTheBoundaryHoldsOnADatabaseWithoutASuperuser(t *testing.T) {
 	})
 
 	// The owner's policies reach the tables the doors read (legal holds among them), but not the
-	// trail's partitions, each of which carries its own tenant policy: an owner that is neither
-	// superuser nor BYPASSRLS cannot count a month across workspaces, and a count it cannot make
-	// must not read as an empty month - the trail's partition drop refuses rather than guesses.
-	t.Run("the trail drops nothing it cannot read", func(t *testing.T) {
-		var outcomes []string
-		rows, err := app.Query(ctx, `SELECT outcome FROM drop_audit_partition(400)`)
+	// trail's partitions, each of which carries its own tenant policy. The drop asks each partition
+	// one workspace at a time, as that workspace, so an aged month goes here as on a self-hosted
+	// database: a hold keeps its month, and every workspace of a month that went is counted.
+	t.Run("the trail drops an aged month and counts each workspace", func(t *testing.T) {
+		const (
+			held  = "41111111-1111-4111-8111-111111111111"
+			other = "42222222-2222-4222-8222-222222222222"
+		)
+		now := time.Now().UTC()
+		keptMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -16, 0)
+		goneMonth := keptMonth.AddDate(0, 1, 0)
+		var keptPart, gonePart string
+		if err := app.QueryRow(ctx, `SELECT ensure_audit_partition($1::date), ensure_audit_partition($2::date)`,
+			keptMonth, goneMonth).Scan(&keptPart, &gonePart); err != nil {
+			t.Fatalf("making the months: %v", err)
+		}
+		trail := func(tx pgx.Tx, tenant string, month time.Time, n int) {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+				SELECT gen_random_uuid(), $1,
+				       s.n + coalesce((SELECT max(seq) FROM audit_log WHERE tenant_id = $1), 0),
+				       $2::timestamptz + s.n * interval '1 hour', 'container.created', 'SUCCESS', 'SYSTEM', '\x00'
+				FROM generate_series(1, $3::int) AS s(n)`, tenant, month, n); err != nil {
+				t.Fatalf("writing the trail: %v", err)
+			}
+		}
+		for i, id := range []string{held, other} {
+			inRawTenant(ctx, t, app, id, true, func(tx pgx.Tx) {
+				if _, err := tx.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Trail')`,
+					id, fmt.Sprintf("managed-trail-%d", i)); err != nil {
+					t.Fatalf("writing a workspace: %v", err)
+				}
+			})
+		}
+		inRawTenant(ctx, t, app, held, true, func(tx pgx.Tx) {
+			trail(tx, held, keptMonth, 1)
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO legal_hold (id, tenant_id, scope_kind, reason, placed_by)
+				VALUES (gen_random_uuid(), $1, 'TENANT', 'litigation', gen_random_uuid())`, held); err != nil {
+				t.Fatalf("placing the hold: %v", err)
+			}
+		})
+		// A month without a partition: its entry is in the default, aged, and counted as this
+		// workspace's under FORCE.
+		strayMonth := time.Date(2024, time.September, 1, 0, 0, 0, 0, time.UTC)
+		inRawTenant(ctx, t, app, other, true, func(tx pgx.Tx) {
+			trail(tx, other, keptMonth, 1)
+			trail(tx, other, goneMonth, 3)
+			trail(tx, other, strayMonth, 1)
+		})
+
+		rows, err := app.Query(ctx, `SELECT part, coalesce(workspace::text, ''), coalesce(entries, -1), outcome
+			FROM drop_audit_partition(400)`)
 		if err != nil {
 			t.Fatalf("dropping: %v", err)
 		}
 		defer rows.Close()
+		var answers []string
 		for rows.Next() {
-			var outcome string
-			if err := rows.Scan(&outcome); err != nil {
+			var part, workspace, outcome string
+			var entries int64
+			if err := rows.Scan(&part, &workspace, &entries, &outcome); err != nil {
 				t.Fatalf("scan: %v", err)
 			}
-			outcomes = append(outcomes, outcome)
+			answers = append(answers, fmt.Sprintf("%s %s %s %d", outcome, part, workspace, entries))
 		}
-		if len(outcomes) != 1 || outcomes[0] != "unreadable" {
-			t.Errorf("the drop answered %v, want only unreadable", outcomes)
+		if err := rows.Err(); err != nil {
+			t.Fatalf("reading the drop: %v", err)
+		}
+		want := []string{
+			fmt.Sprintf("held %s  -1", keptPart),
+			fmt.Sprintf("dropped %s %s 3", gonePart, other),
+			"default_aged audit_log_default  1",
+		}
+		if fmt.Sprint(answers) != fmt.Sprint(want) {
+			t.Errorf("the drop answered %q, want %q", answers, want)
 		}
 	})
+
+	// Entries in the catch-all partition move into their month here too, as the leader asks: the
+	// move finds the oldest month as each workspace, reads and deletes each workspace's rows as
+	// that workspace, and each keeps seeing only its own. The month is older than the previous
+	// subtest's stray entry.
+	t.Run("a stray month moves into its own partition", func(t *testing.T) {
+		const (
+			first  = "44444444-4444-4444-8444-444444444444"
+			second = "45555555-5555-4555-8555-555555555555"
+		)
+		month := time.Date(2024, time.June, 1, 0, 0, 0, 0, time.UTC)
+		for i, id := range []string{first, second} {
+			inRawTenant(ctx, t, app, id, true, func(tx pgx.Tx) {
+				if _, err := tx.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, $2, 'Stray')`,
+					id, fmt.Sprintf("managed-stray-%d", i)); err != nil {
+					t.Fatalf("writing a workspace: %v", err)
+				}
+				if _, err := tx.Exec(ctx, `
+					INSERT INTO audit_log (id, tenant_id, seq, occurred_at, action, outcome, actor_type, hash)
+					SELECT gen_random_uuid(), $1, s.n, $2::timestamptz + s.n * interval '1 hour',
+					       'container.created', 'SUCCESS', 'SYSTEM', '\x00'
+					FROM generate_series(1, $3::int) AS s(n)`, id, month, i+1); err != nil {
+					t.Fatalf("writing the trail: %v", err)
+				}
+			})
+		}
+		var movedMonth time.Time
+		var moved int64
+		var outcome string
+		if err := app.QueryRow(ctx, `SELECT moved_month, moved, outcome FROM move_audit_default_month(NULL)`).
+			Scan(&movedMonth, &moved, &outcome); err != nil {
+			t.Fatalf("moving: %v", err)
+		}
+		if outcome != "moved" || moved != 3 || !movedMonth.Equal(month) {
+			t.Errorf("the move answered %s with %d entries of %s, want 3 of 2024-06 moved",
+				outcome, moved, movedMonth.Format("2006-01"))
+		}
+		for i, id := range []string{first, second} {
+			inRawTenant(ctx, t, app, id, false, func(tx pgx.Tx) {
+				var inMonth, inDefault int
+				if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM audit_log_2024_06),
+					(SELECT count(*) FROM audit_log_default WHERE occurred_at < '2024-07-01')`).
+					Scan(&inMonth, &inDefault); err != nil {
+					t.Fatalf("reading the trail: %v", err)
+				}
+				if inMonth != i+1 || inDefault != 0 {
+					t.Errorf("the workspace sees %d entries in its month and %d left in the default, want %d and 0",
+						inMonth, inDefault, i+1)
+				}
+			})
+		}
+	})
+
+	// A stream's month goes whole, and the evidence counts its rows on this database too: each
+	// workspace's rows are counted as that workspace.
+	t.Run("a stream's month is counted before it goes", func(t *testing.T) {
+		const writer = "43333333-3333-4333-8333-333333333333"
+		owner, err := pgxpool.New(ctx, ownerDSN)
+		if err != nil {
+			t.Fatalf("owner pool: %v", err)
+		}
+		defer owner.Close()
+		// The history partition reaches up to the month after the migration; an aged month needs it
+		// ended earlier, which the owner may do to an empty table.
+		month := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
+		for _, statement := range []string{
+			`ALTER TABLE activity_entry DETACH PARTITION activity_entry_history`,
+			`ALTER TABLE activity_entry ATTACH PARTITION activity_entry_history FOR VALUES FROM (MINVALUE) TO ('2025-01-01')`,
+		} {
+			if _, err := owner.Exec(ctx, statement); err != nil {
+				t.Fatalf("ending the history early: %v", err)
+			}
+		}
+		var made *string
+		if err := app.QueryRow(ctx, `SELECT ensure_stream_partition('activity_entry', $1::date)`, month).Scan(&made); err != nil || made == nil {
+			t.Fatalf("making the month (%v, %v)", made, err)
+		}
+		inRawTenant(ctx, t, app, writer, true, func(tx pgx.Tx) {
+			if _, err := tx.Exec(ctx, `INSERT INTO tenant (id, slug, display_name) VALUES ($1, 'managed-stream', 'Stream')`,
+				writer); err != nil {
+				t.Fatalf("writing a workspace: %v", err)
+			}
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO activity_entry (id, tenant_id, actor_type, verb, occurred_at)
+				SELECT gen_random_uuid(), $1, 'SYSTEM', 'updated', $2::timestamptz + s.n * interval '1 hour'
+				FROM generate_series(1, 4) AS s(n)`, writer, month); err != nil {
+				t.Fatalf("writing the stream: %v", err)
+			}
+		})
+		var removed int64 = -1
+		if err := app.QueryRow(ctx, `SELECT rows_removed FROM drop_stream_partition('activity_entry', 30)
+			WHERE dropped = $1`, *made).Scan(&removed); err != nil {
+			t.Fatalf("dropping: %v", err)
+		}
+		if removed != 4 {
+			t.Errorf("the month went with %d rows counted, want 4", removed)
+		}
+	})
+}
+
+// 0336 drew the stable keys of hubs, saved views and rules written before 0293, as the owner -
+// which FORCE showed no row on a database whose owner is neither superuser nor BYPASSRLS, so the
+// walk found nothing and reported success. 0483 walks again with a policy for its own length.
+func TestTheStableKeysAreDrawnOnADatabaseWithoutASuperuser(t *testing.T) {
+	ctx := context.Background()
+	ownerDSN, appDSN := managedDatabase(ctx, t, "hubtask_managed_keys")
+	if err := dbtest.MigrateTo(ctx, ownerDSN, 292); err != nil {
+		t.Fatalf("migrating to 292: %v", err)
+	}
+	app, err := pgxpool.New(ctx, appDSN)
+	if err != nil {
+		t.Fatalf("application pool: %v", err)
+	}
+	defer app.Close()
+
+	const (
+		workspace = "51111111-1111-4111-8111-111111111111"
+		author    = "52222222-2222-4222-8222-222222222222"
+	)
+	inRawTenant(ctx, t, app, workspace, true, func(tx pgx.Tx) {
+		for _, statement := range []string{
+			`INSERT INTO tenant (id, slug, display_name) VALUES ($1, 'managed-keys', 'Keys')`,
+			`INSERT INTO account (id, tenant_id, display_name) VALUES ('` + author + `', $1, 'Ines')`,
+			`INSERT INTO container (id, tenant_id, type, name, order_key, created_by, created_at)
+			 VALUES (gen_random_uuid(), $1, 'HUB', 'Operations', 'a', gen_random_uuid(), now())`,
+			`INSERT INTO saved_view (id, tenant_id, scope_type, name, layout, query, created_at)
+			 VALUES (gen_random_uuid(), $1, 'TENANT', 'Open work', 'LIST_COLLAPSED', '{}'::jsonb, now())`,
+			`INSERT INTO automation_rule (id, tenant_id, scope_type, name, run_as, trigger, actions, created_by)
+			 VALUES (gen_random_uuid(), $1, 'TENANT', 'Close stale', '` + author + `', '{}'::jsonb,
+			         '[]'::jsonb, '` + author + `')`,
+		} {
+			if _, err := tx.Exec(ctx, statement, workspace); err != nil {
+				t.Fatalf("seeding at 292: %v", err)
+			}
+		}
+	})
+
+	if err := dbtest.Migrate(ctx, ownerDSN); err != nil {
+		t.Fatalf("migrating on: %v", err)
+	}
+	inRawTenant(ctx, t, app, workspace, false, func(tx pgx.Tx) {
+		var hubs, views, rules int
+		if err := tx.QueryRow(ctx, `
+			SELECT (SELECT count(*) FROM container WHERE type = 'HUB' AND handle IS NULL),
+			       (SELECT count(*) FROM saved_view WHERE key IS NULL),
+			       (SELECT count(*) FROM automation_rule WHERE key IS NULL)`).Scan(&hubs, &views, &rules); err != nil {
+			t.Fatalf("reading the keys: %v", err)
+		}
+		if hubs != 0 || views != 0 || rules != 0 {
+			t.Errorf("without a key: %d hubs, %d views, %d rules; want none", hubs, views, rules)
+		}
+	})
+	owner, err := pgxpool.New(ctx, ownerDSN)
+	if err != nil {
+		t.Fatalf("owner pool: %v", err)
+	}
+	defer owner.Close()
+	var left int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM pg_policy WHERE polname = 'keys_backfill'`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("the walk left %d of its policies (%v)", left, err)
+	}
 }

@@ -7,7 +7,7 @@ deployments: [D1, D2, D3, D4, D5, D6, D7]
 serves: [P-05, P-19]
 state: built
 tasks: []
-checked_by: [apps/webapp/e2e/fileviewer.test.mjs, apps/webapp/e2e/whiteboardmedia.test.mjs, apps/webapp/src/lib/whiteboards/media/place.test.ts, core/domain/model/whiteboard/Scene_test.go, core/application/service/whiteboard/Files_test.go, core/application/service/media/ReadMedia_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/geometry.test.ts, packages/whiteboard/test/scene.test.ts, test/integration/whiteboard_save_files_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/src/lib/whiteboards/media/plate.test.ts, apps/webapp/e2e/whiteboardplate.test.mjs]
+checked_by: [apps/webapp/e2e/fileviewer.test.mjs, apps/webapp/e2e/whiteboardmedia.test.mjs, apps/webapp/e2e/whiteboardimport.test.mjs, apps/webapp/src/lib/data/whiteboards.test.ts, apps/webapp/src/lib/whiteboards/media/place.test.ts, core/domain/model/whiteboard/Scene_test.go, core/application/service/whiteboard/Files_test.go, core/application/service/media/ReadMedia_test.go, core/application/service/media/Wopi_test.go, test/integration/whiteboard_repository_test.go, packages/whiteboard/test/geometry.test.ts, packages/whiteboard/test/scene.test.ts, test/integration/whiteboard_save_files_test.go, test/integration/erasure_shown_pictures_test.go, apps/webapp/src/lib/whiteboards/media/plate.test.ts, apps/webapp/e2e/whiteboardplate.test.mjs]
 ---
 
 # Put pictures and files on a whiteboard
@@ -23,7 +23,7 @@ Emil drops the photo of last week's whiteboard and the PDF of the brief onto the
 ## How to check
 
 1. Whoever may draw on a board uploads a picture or a file onto it: a PNG, JPEG, GIF, WebP or SVG picture is drawn as itself, anything else as a card with the file's mark, name and size - a PDF with its first page -, and both move, group and copy like any other object.
-2. Only an upload of their own, or one that a board they may read already holds, can be placed on a board; anything else is answered as not existing, and somebody who may only read the board places nothing.
+2. Only an upload of their own, or one that a board they may read already holds, can be placed on a board; anything else is answered as not existing, and somebody who may only read the board places nothing. An office file placed on a board by a person who may write none of the places that hold it becomes the board's own copy; an edit of it reaches no other board or page.
 3. Whoever may read the board reads its pictures and opens its files - a double click opens the one viewer (UC-MED-05) with every file of the board at its foot, and a one-time hint says so; somebody who may not read the board's hub is told they do not exist.
 4. Another workspace neither places a file on the board nor finds which boards hold one.
 5. Whoever may draw on a board drops pictures and files on it, pastes them from the clipboard, or

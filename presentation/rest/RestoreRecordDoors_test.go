@@ -35,6 +35,13 @@ func TestTheRestoreRecordsReachTheirUseCasesAsSent(t *testing.T) {
 				`"erasure_mode":"ANONYMIZE","received_at":"2026-09-01T08:00:00Z","due_at":"2026-10-01T08:00:00Z",` +
 				`"completed_at":"2026-09-02T08:00:00Z"}]}`,
 		},
+		"cases": {
+			path: ":replace-cases", useCase: "ReplaceCases", list: "cases", stepUp: true,
+			body: `{"recovery_point":"2026-10-01T12:00:00+02:00","cases":[{"id":"0192f000-0000-7000-8000-0000000000b4",` +
+				`"kind":"ERASURE","status":"BLOCKED","scope":"TENANT","received_at":"2026-09-01T08:00:00Z",` +
+				`"due_at":"2026-10-01T08:00:00Z","refusal":{"code":"privacy.erasure_gave_up","params":{},` +
+				`"at":"2026-09-02T08:00:00Z"}}]}`,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cat := &catalogue{out: usecase.Output{tc.list: []any{}}}

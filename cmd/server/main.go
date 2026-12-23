@@ -2015,26 +2015,6 @@ func run() error {
 	// The first start's codes, hashed under their own purpose label (security.md, T-24).
 	setupCodes := postgres.NewSetupCodeRepository(security.NewSetupCodeHasher(cfg.SecretKey))
 
-	// Data subject requests: the erasure that serves every storage location - the job's, and the
-	// operator's re-run after a point-in-time recovery.
-	privacyEraser := privacyservice.Eraser{
-		Requests: privacyStore, Erasure: privacyStore, Pseudonyms: privacyStore,
-		Holds: postgres.NewLifecycleRepository(), Kept: privacyStore, Subjects: privacyStore,
-		Statuses: privacyStore, Removals: postgres.NewLifecycleRepository(), Objects: mediaStore,
-		Audit:      auditSink,
-		UnitOfWork: unitOfWork, Clock: clockadapter.System{},
-		Embeddings:      postgres.NewEmbeddingRepository(),
-		TombstoneWindow: cfg.Retention.TombstoneWindow, LastMember: lastMember,
-		Owners: grants,
-		// A case by address erases a requester without an account (accepted.md B).
-		Addresses: postgres.RequesterRepository{IDs: ids},
-		// And the intake's "From:" line on what was filed for them (third answers 2).
-		IntakeLines: privacyservice.StripIntakeLines{
-			Lines: postgres.RequesterRepository{IDs: ids}, Entries: ruleCatalogue,
-			// A page's line too, from its draft and versions, its live document rebuilt (sixth answers 11).
-			Pages: postgres.IntakePageRepository{}, Documents: postgres.NewRealtimeRepository(),
-		},
-	}
 	// What a plan leaves out is refused on the registry, inside the observer (multi-tenancy.md §4.2).
 	entitlementGate := adminservice.EntitlementGate{Plans: postgres.NewPlanRepository(), UnitOfWork: unitOfWork}
 	// The installation's subscriptions for a purchase platform (UC-INS-14): the instance writer for
@@ -2068,6 +2048,34 @@ func run() error {
 		Bundles: configservice.TakenTemplates{Store: postgres.NewConfigRepository()},
 		// A collection leaves out Types and forms beside the desk unless a type reaches its portal.
 		PortalTypes: servicedeskservice.PortalOffer{EntryTypes: entryTypes, Gate: entryGate},
+	}
+	// Live documents (F-8, offline-sync.md §13): the connections write them, and the use cases that
+	// replace a page's or a board's text start one anew. Each kind names where its documents sit, as
+	// its service is made below; a kind not registered answers not found.
+	documentKinds := map[realtimedomain.Kind]realtimeservice.Locator{}
+	liveDocuments := realtimeservice.Documents{
+		Store: postgres.NewRealtimeRepository(), Kinds: documentKinds, Authorizer: authorizer,
+		Modules: modules, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+	}
+	// Data subject requests: the erasure that serves every storage location - the job's, and the
+	// operator's re-run after a point-in-time recovery.
+	privacyEraser := privacyservice.Eraser{
+		Requests: privacyStore, Erasure: privacyStore, Pseudonyms: privacyStore,
+		Holds: postgres.NewLifecycleRepository(), Kept: privacyStore, Subjects: privacyStore,
+		Statuses: privacyStore, Removals: postgres.NewLifecycleRepository(), Objects: mediaStore,
+		Audit:      auditSink,
+		UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+		Embeddings:      postgres.NewEmbeddingRepository(),
+		TombstoneWindow: cfg.Retention.TombstoneWindow, LastMember: lastMember,
+		Owners: grants,
+		// A case by address erases a requester without an account (accepted.md B).
+		Addresses: postgres.RequesterRepository{IDs: ids},
+		// And the intake's "From:" line on what was filed for them (third answers 2).
+		IntakeLines: privacyservice.StripIntakeLines{
+			Lines: postgres.RequesterRepository{IDs: ids}, Entries: ruleCatalogue,
+			// A page's line too, from its draft and versions, its live document started anew (sixth answers 11).
+			Pages: postgres.IntakePageRepository{}, Documents: liveDocuments,
+		},
 	}
 	// A change of the workspace's name or look reaches the other devices as the same record
 	// (ADR-0112).
@@ -2129,6 +2137,7 @@ func run() error {
 		Workflow: workflowGate, Authorizer: authorizer, Reader: authorizer,
 		Permits: authorizer, Events: outbox, Audit: auditSink, UnitOfWork: unitOfWork,
 		Clock: clockadapter.System{}, IDs: ids, Changes: changes, HLC: hybrid, Activity: journal,
+		PageReaders: postgres.NewPageRepository(),
 	}
 	// The Knowledge context's pages (M3): a hub's notes, judged at the hub.
 	// A verified page's review clock (UC-DOC-12 check 4): a durable timer, its firing told to the
@@ -2177,6 +2186,14 @@ func run() error {
 			},
 		},
 	}
+	// Office files of a board's or a page's own (specification §7.1, UC-CNV-08 check 2, UC-DOC-14
+	// check 5).
+	officeCopies := mediaservice.CopyFiles{
+		Objects: mediaObjects, Store: mediaStore, Quota: quotaGuard, Jobs: jobs,
+		UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
+	}
+	pageSpace.Copier = officeCopies
+	pageSpace.Live = liveDocuments
 	// The whiteboard module's boards (M4): a hub's boards, judged at the hub as its pages are.
 	boardStudio := whiteboardservice.Studio{
 		Boards: postgres.NewWhiteboardRepository(), Contents: postgres.NewWhiteboardRepository(),
@@ -2186,16 +2203,14 @@ func run() error {
 		Changes: changes, HLC: hybrid, Sizer: postgres.WhiteboardSceneSizer{},
 		Templates: postgres.NewWhiteboardTemplateRepository(cursors),
 		// A template, and a board made from one, keeps office files of its own (specification §7.1).
-		Copier: mediaservice.CopyFiles{
-			Objects: mediaObjects, Store: mediaStore, Quota: quotaGuard, Jobs: jobs,
-			UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
-		},
+		Copier: officeCopies,
 		// The people a comment names who read the board are told (UC-CNV-09).
 		People: authorizer,
 		// A copy's target hub, which the gate does not read from the input, is judged here.
 		Products: modules,
 		// Whom a move to another hub's preview asks whether they read the board there.
 		Reaching: postgres.NewPostRepository(),
+		Live:     liveDocuments,
 		Mentions: notification.RecordWhiteboardMention{
 			Notifications: notifications, Accounts: accounts, Preferences: notificationPreferences,
 			Jobs: jobs, IDs: ids, Signals: metrics,
@@ -2203,6 +2218,9 @@ func run() error {
 	}
 	// The boards stand among the pages in one content tree (UC-CNV-10).
 	pageSpace.Boards = whiteboardservice.PageSide{Studio: boardStudio}
+	documentKinds[knowledgedomain.DocumentKind] = knowledgeservice.Locator{Space: pageSpace}
+	documentKinds[whiteboarddomain.DocumentKind] = whiteboardservice.Locator{Studio: boardStudio}
+	documentKinds[domainwork.PresenceKind] = work.PresenceLocator{Items: items, Containers: containers}
 	// A workspace's own templates (UC-CNV-12), removed as an entry template is (data-retention.md §4).
 	boardTemplates := whiteboardservice.Templates{
 		Studio: boardStudio, Holds: lifecycleStore, Removals: lifecycleStore,
@@ -2587,8 +2605,19 @@ func run() error {
 		Files:  strings.TrimSuffix(cfg.BaseURL, "/") + rest.APIBasePath + "/wopi/files/",
 		Server: officeServer,
 		Pages:  knowledgeservice.PageMediaReach{Space: pageSpace},
+		// The places that hold a file and the first of them (UC-MED-06).
+		Placements: mediaObjects,
 	}
 	mediaRead.Editing = wopiHost
+	// Placing an office file asks the one question editing asks: may the person change a place
+	// that holds it (UC-CNV-08 check 2, UC-DOC-14 check 5). Set before the descriptors copy them.
+	boardStudio.Writers, pageSpace.Writers = wopiHost, wopiHost
+	// An entry and an inventory object put a file the placer neither uploaded nor reads at a place
+	// that holds it nowhere, and an office file they change at no such place as their own copy.
+	filePlacing := mediaservice.Placing{Host: wopiHost, Copier: officeCopies, Jumble: mediaObjects}
+	attachmentWriter.Placing, inventory.Placing = filePlacing, filePlacing
+	attachmentWriter.Copies = mediaObjects
+	coverWriter.Reading, duplicate.Placing = filePlacing, filePlacing
 	documentServers := mediaservice.DocumentServers{
 		Wopi: postgres.WopiRepository{}, Authorizer: authorizer, Audit: auditSink,
 		UnitOfWork: unitOfWork, Clock: clockadapter.System{},
@@ -3800,6 +3829,11 @@ func run() error {
 			Containers: containers, Authorizer: authorizer, Reader: authorizer,
 			UnitOfWork: unitOfWork, Structure: structures, Figures: figures, HubFigures: hubFigures,
 			Milestones: milestones,
+			Viewer: work.HubViewer{
+				Roles: authorizer, Modules: modules, Reviews: postgres.NewReviewPageRepository(),
+				PageReaders: postgres.NewPageRepository(),
+				UnitOfWork:  unitOfWork, Clock: clockadapter.System{},
+			},
 		}.Descriptor(),
 		work.ListPresets{
 			Profiles: profiles, Presets: presets, Installation: installationPresets, Authorizer: authorizer,
@@ -3956,6 +3990,13 @@ func run() error {
 		lifecycle.ReplaceLegalHolds{
 			Holds: legalHolds, Workspaces: postgres.NewAdminTenantRepository(),
 			Archive: backupservice.ArchivedHolds{Restorer: backupRestorer, Keys: encryptor},
+		}.Descriptor(),
+		// The cases of the same step, after the holds and before the erasures.
+		privacyservice.ReplaceCases{
+			Requests: privacyStore, Replaced: privacyStore, Statuses: privacyStore, Subjects: privacyStore,
+			Jobs: jobs, Workspaces: postgres.NewAdminTenantRepository(), StepUp: stepUpVerifier,
+			Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+			Embeddings: postgres.NewEmbeddingRepository(),
 		}.Descriptor(),
 		// The erasure half of the same step, after the holds and before traffic is admitted.
 		privacyservice.ReapplyErasures{
@@ -4273,7 +4314,8 @@ func run() error {
 			Notices: postgres.NewWorkspaceAddressRepository(), UnitOfWork: unitOfWork,
 		}.Descriptor(),
 		identity.AcknowledgeAddressNotices{
-			Notices: postgres.NewWorkspaceAddressRepository(), UnitOfWork: unitOfWork,
+			Notices: postgres.NewWorkspaceAddressRepository(), Audit: auditSink,
+			UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 		}.Descriptor(),
 		// The device's list of workspaces (ADR-0095 §7): the entry a sign-in hands over, signed by
 		// the installation, and the check its own address asks before keeping or showing one.
@@ -4351,7 +4393,25 @@ func run() error {
 	suggestionCatalogue.catalogue = useCases
 
 	var api *http.Server
+	// Load shedding's refusals, written as a line per scope, workspace and minute
+	// (rest.ShedSummary); the timer writes a minute that no refusal follows, the shutdown the
+	// minute that is open once the API has drained.
+	var shedSummary *rest.ShedSummary
 	if cfg.HasRole(envport.RoleAPI) {
+		shedSummary = rest.NewShedSummary(clockadapter.System{}.Now)
+		concurrency.Go(correlation.ContextWithComponent(ctx, "shed.summary"), "shed.summary", func(ctx context.Context) {
+			ticker := time.NewTicker(10 * time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					shedSummary.Flush(ctx)
+					return
+				case <-ticker.C:
+					shedSummary.Flush(ctx)
+				}
+			}
+		})
 		// The routes come from api/openapi.yaml through the generated registration list; nothing
 		// here names a path (ADR-0004). Operations without a use case yet answer 404 - the route
 		// exists because the contract declares it, not because it works.
@@ -4362,7 +4422,7 @@ func run() error {
 		// object-storage installation they are never reached - the token this server would have to
 		// have minted is one it never mints there.
 		// The owner's way out without a target (UC-BAK-07 check 7): the export's archive, streamed.
-		controller.WorkspaceArchive = &rest.WorkspaceArchiveDoor{Concurrent: cfg.Backup.ConcurrentDownloads, Downloads: adminservice.DownloadWorkspaceArchive{
+		controller.WorkspaceArchive = &rest.WorkspaceArchiveDoor{Concurrent: cfg.Backup.ConcurrentDownloads, Signals: metrics, Summary: shedSummary, Downloads: adminservice.DownloadWorkspaceArchive{
 			Roles: authorizer, StepUp: stepUpVerifier, Downloads: postgres.NewAdminTenantRepository(),
 			Quota: quotaGuard, Audit: auditSink, UnitOfWork: unitOfWork, Clock: clockadapter.System{}, IDs: ids,
 			Archive: adminservice.TenantExportArchivist{
@@ -4529,18 +4589,9 @@ func run() error {
 			Wakeups:  changeListener,
 			Signals:  metrics,
 		}
-		// Live documents (F-8, offline-sync.md §13). Each kind names where its documents sit; a
-		// kind not registered answers not found.
 		controller.Realtime = &rest.RealtimeController{
 			Handler: realtimeadapter.Handler{
-				Documents: realtimeservice.Documents{
-					Store: postgres.NewRealtimeRepository(), Kinds: map[realtimedomain.Kind]realtimeservice.Locator{
-						knowledgedomain.DocumentKind:  knowledgeservice.Locator{Space: pageSpace},
-						whiteboarddomain.DocumentKind: whiteboardservice.Locator{Studio: boardStudio},
-						domainwork.PresenceKind:       work.PresenceLocator{Items: items, Containers: containers},
-					},
-					Authorizer: authorizer, Modules: modules, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
-				},
+				Documents:       liveDocuments,
 				Wakeups:         changeListener,
 				DocumentWakeups: changeListener,
 				Relay:           liveRelay,
@@ -4787,6 +4838,9 @@ func run() error {
 			}
 			admitTenant = shedder.AdmitTenant
 		}
+		// A bearer the second stage refused is refused by the first until its Retry-After passes,
+		// in front of the sign-in check (rest.RefusedBearers).
+		refusedBearers := rest.NewRefusedBearers(clockadapter.System{}.Now)
 
 		// The web interface, when this installation serves one (ADR-0028). It is built from the
 		// bundle embedded at link time, so it is the same version as the API by construction -
@@ -4860,7 +4914,7 @@ func run() error {
 						BaseURL: cfg.BaseURL, InstallationHost: installationHost, Tenancy: cfg.Tenancy,
 					},
 					Serve: rest.Secured{CORS: cfg.CORS, Next: rest.BuildMarked{Build: build, Routes: apiRoutes, Next: rest.Shedding{
-						Routes: apiRoutes, Admit: admit, Signals: metrics,
+						Routes: apiRoutes, Admit: admit, Signals: metrics, Refused: refusedBearers, Summary: shedSummary,
 						Next: rest.Bounded{
 							MaxBodyBytes: cfg.Request.MaxBodyBytes,
 							// The mail door's own bound: a message is not a document, and the
@@ -4944,7 +4998,7 @@ func run() error {
 																		Bucket: rest.TenantBucket(
 																			cfg.RateLimit.TenantPerMinute, cfg.RateLimit.TenantDepth()),
 																		Next: rest.TenantShedding{
-																			Routes: apiRoutes, Admit: admitTenant, Signals: metrics,
+																			Routes: apiRoutes, Admit: admitTenant, Signals: metrics, Refused: refusedBearers, Summary: shedSummary,
 																			Next: rest.Idempotent{
 																				Guard:  idempotency.Guard{Store: postgres.NewIdempotencyStore(), UnitOfWork: unitOfWork},
 																				Routes: apiRoutes,
@@ -5341,7 +5395,7 @@ func run() error {
 	}
 	privacyPerformer := privacyservice.Performer{
 		Requests: privacyStore, Eraser: privacyEraser, Exporter: privacyExporter,
-		UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+		Audit: privacyEraser.Audit, UnitOfWork: unitOfWork, Clock: clockadapter.System{},
 	}
 
 	// The audit export. It writes to a backup target through the seam that owns a target's
@@ -5361,7 +5415,7 @@ func run() error {
 	// writing an archive would be a second archive format to keep in step.
 	backupApplier := backupservice.Applier{
 		Restores: backupRestores, Targets: backupTargets,
-		Import:  postgres.NewBackupImportRepository(),
+		Import:  postgres.BackupImportRepository{Generations: liveDocuments},
 		Journal: postgres.NewDeletionJournalRepository(postgres.DefaultJournalBatch),
 		Opener:  backupAdapters, Encryptor: encryptor, Keys: encryptor,
 		Cipher: crypto.NewStream(clockadapter.CryptoRandom{}), Objects: mediaStore,
@@ -5373,7 +5427,11 @@ func run() error {
 		// The synchronisation epoch a restore advances (backup-restore.md §8.3), so that every
 		// device's cursor minted before is refused and the restored rows reach them through the walk.
 		Epochs: postgres.NewEpochRepository(),
-		Clock:  clockadapter.System{}, IDs: ids,
+		// A purchase platform learns of a restore in place and of one into a new workspace.
+		Platform: platformEvents,
+		// A page or a board a merge writes over starts its live document anew.
+		Live:  liveDocuments,
+		Clock: clockadapter.System{}, IDs: ids,
 		SchemaVersion: schemaVersion(), Batch: backupservice.DefaultRestoreBatch,
 		// The archive carries no timers (§8.4): what a restore wrote gets its clocks back.
 		Clocks: []backupservice.ClockRearmer{
@@ -5428,7 +5486,7 @@ func run() error {
 			// Their intake's "From:" line goes with them (third answers 2).
 			RequesterLines: privacyservice.StripIntakeLines{
 				Lines: postgres.RequesterRepository{IDs: ids}, Entries: ruleCatalogue,
-				Pages: postgres.IntakePageRepository{}, Documents: postgres.NewRealtimeRepository(),
+				Pages: postgres.IntakePageRepository{}, Documents: liveDocuments,
 			},
 			// Pages and boards trashed on their own, after the trash's period, page versions
 			// thinned after ninety days (accepted.md B), and a board's history only under the
@@ -6232,6 +6290,7 @@ func run() error {
 		if err := api.Shutdown(shutdownCtx); err != nil {
 			shutdownErr = errors.Join(shutdownErr, err)
 		}
+		shedSummary.Close(correlation.ContextWithComponent(shutdownCtx, "shed.summary"))
 	}
 	if err := ops.Shutdown(shutdownCtx); err != nil {
 		shutdownErr = errors.Join(shutdownErr, err)
@@ -6981,8 +7040,6 @@ func schemaVersion() string {
 	return latest
 }
 
-// backupRunsInBackground reads the backup freshness on the background pool, which is where every
-// leader duty runs: the API's pool is for requests.
 // streamEvidenceInBackground writes the drop's evidence into the instance journal - the record
 // a partition spanning every tenant can have, where no per-tenant trail could hold it
 // (audit.md §6).
@@ -7002,6 +7059,32 @@ func (b streamEvidenceInBackground) PartitionDropped(
 			Details: map[string]any{
 				"table": table, "partition": partition, "rows": rows,
 			},
+		})
+	})
+}
+
+// DefaultMonthMoved records a month moved out of the trail's catch-all partition. The month is
+// its first day, the form move_audit_default_month reads back.
+func (b streamEvidenceInBackground) DefaultMonthMoved(
+	ctx context.Context, table string, month time.Time, rows int64,
+) error {
+	return b.record(ctx, "retention.default_month_moved", map[string]any{
+		"table": table, "month": month.Format("2006-01-02"), "rows": rows,
+	})
+}
+
+// DefaultMonthLeftOver records a month the move left in the catch-all partition; the next moves
+// skip it.
+func (b streamEvidenceInBackground) DefaultMonthLeftOver(ctx context.Context, table string, month time.Time) error {
+	return b.record(ctx, "retention.default_month_left_over", map[string]any{
+		"table": table, "month": month.Format("2006-01-02"),
+	})
+}
+
+func (b streamEvidenceInBackground) record(ctx context.Context, action string, details map[string]any) error {
+	return b.Work.Within(ctx, persistenceport.SystemScope(), func(ctx context.Context) error {
+		return b.Journal.Record(ctx, adminrepo.InstanceEvent{
+			ID: b.IDs.NewID(), OccurredAt: b.Clock.Now(), Action: action, Details: details,
 		})
 	})
 }
@@ -7055,6 +7138,8 @@ func (a auditPartitionsInBackground) Ensure(ctx context.Context, month time.Time
 	return name, err
 }
 
+// backupRunsInBackground reads the backup freshness on the background pool, which is where every
+// leader duty runs: the API's pool is for requests.
 type backupRunsInBackground struct {
 	Runs    backuprepo.Runs
 	Cadence interface {

@@ -44,6 +44,9 @@ type Object struct {
 	// DeletedAt is the reconciliation job's mark: an orphan waiting out its grace period. A
 	// marked object serves nothing and joins nothing.
 	DeletedAt *time.Time
+	// CopiedFrom is the file this one is a copy of, made for a place; empty for any other file.
+	// Written when the copy is stored and not read back with the object.
+	CopiedFrom shared.ID
 }
 
 // Usage is what the object was staged for. The schema also reserves EXPORT, which nothing stages.
@@ -260,7 +263,7 @@ func (o Object) Attachable(usage Usage) error {
 	// A held object joins: what it is attached to serves nothing of it until a scan clears it, and
 	// refusing it would turn a scanner that is down into uploads that are down.
 	if o.Status != StatusReady && o.Status != StatusPendingScan {
-		return notReady()
+		return NotReady()
 	}
 	if o.Usage != usage {
 		return shared.ErrValidation.
@@ -272,16 +275,29 @@ func (o Object) Attachable(usage Usage) error {
 }
 
 // Portrayable answers whether the object may be shown as a person's picture: confirmed, staged as
-// an avatar, and judged an image a browser renders without executing anything (T-11). Anything
-// else would be served as a download, and a download is not a picture.
+// an avatar, and a PNG, JPEG, GIF or WebP by its judged type (T-11). A video or a sound is inline
+// too, but no picture, and anything else would be served as a download.
 func (o Object) Portrayable() error {
-	return o.drawable(UsageAvatar, "media.avatar_not_an_image")
+	return o.drawablePicture(UsageAvatar)
 }
 
 // Emblem answers whether the object may be shown as a desk's logo, by Portrayable's rules: every
 // requester's browser draws it.
 func (o Object) Emblem() error {
-	return o.drawable(UsageDeskLogo, "media.logo_not_an_image")
+	return o.drawablePicture(UsageDeskLogo)
+}
+
+// Cover answers whether the object may be an entry's cover: staged as one, by Attachable's rules,
+// and one of the four picture types by its judged type. An office file would be rewritten by an
+// edit, and anything else cannot be drawn on a card.
+func (o Object) Cover() error {
+	if err := o.Attachable(UsageCover); err != nil {
+		return err
+	}
+	if DeliveryFor(o.ContentType) != DispositionInline || !IsWorkspacePictureType(o.ContentType) {
+		return NotAPicture(UsageCover)
+	}
+	return nil
 }
 
 // workspacePictureTypes is what a workspace's picture is (ADR-0112, "Raster only"): a list of its
@@ -303,32 +319,46 @@ func IsWorkspacePictureType(contentType string) bool {
 // Portrayable's rules and narrower: every member's browser draws it, and the sign-in card before
 // anybody signs in. Only a PNG, JPEG, GIF or WebP by its stored type is one (T-11, T-34).
 func (o Object) WorkspaceLogo() error {
-	const notAnImage = "media.workspace_logo_not_an_image"
-	if err := o.drawable(UsageWorkspaceLogo, notAnImage); err != nil {
-		return err
-	}
-	if !IsWorkspacePictureType(o.ContentType) {
-		return shared.ErrValidation.
-			WithDetail(notAnImage).
-			WithFields(shared.FieldError{Path: "/media_id", Code: notAnImage})
-	}
-	return nil
+	return o.drawablePicture(UsageWorkspaceLogo)
 }
 
-func (o Object) drawable(usage Usage, notAnImage string) error {
+// drawablePicture is the one picture rule of the three picture usages: confirmed, staged for the
+// usage, and one of the four picture types.
+func (o Object) drawablePicture(usage Usage) error {
 	if err := o.Attachable(usage); err != nil {
 		return err
 	}
 	if o.Status != StatusReady {
 		// Drawn for others: a picture is drawn, so a held one is not one yet.
-		return notReady()
+		return NotReady()
 	}
-	if DeliveryFor(o.ContentType) != DispositionInline {
-		return shared.ErrValidation.
-			WithDetail(notAnImage).
-			WithFields(shared.FieldError{Path: "/media_id", Code: notAnImage})
+	if DeliveryFor(o.ContentType) != DispositionInline || !IsWorkspacePictureType(o.ContentType) {
+		return NotAPicture(usage)
 	}
 	return nil
+}
+
+// notAPictureCodes are the refusals of each picture usage's file that is no picture.
+var notAPictureCodes = map[Usage]string{
+	UsageAvatar:        "media.avatar_not_an_image",
+	UsageDeskLogo:      "media.logo_not_an_image",
+	UsageWorkspaceLogo: "media.workspace_logo_not_an_image",
+	UsageCover:         "media.cover_not_an_image",
+}
+
+// NotAPicture is the refusal of a file staged as a picture that is none, or whose size cannot be
+// read: a size not read is never taken for a small one.
+func NotAPicture(usage Usage) error {
+	code := notAPictureCodes[usage]
+	return shared.ErrValidation.
+		WithDetail(code).
+		WithFields(shared.FieldError{Path: "/media_id", Code: code})
+}
+
+// IsPicture answers whether a usage is a picture drawn for others, whose size is read at its
+// confirmation.
+func IsPicture(usage Usage) bool {
+	return drawnSmall(usage)
 }
 
 // Infected is the refusal of a file a scan found malicious.
@@ -351,7 +381,8 @@ func IsTooLargeToScan(err error) bool {
 	return err != nil && shared.AsError(err).DetailCode == "media.too_large_to_scan"
 }
 
-func notReady() error {
+// NotReady is the refusal of a file that is not ready for what is asked of it.
+func NotReady() error {
 	return shared.ErrValidation.
 		WithDetail("media.not_ready").
 		WithFields(shared.FieldError{Path: "/media_id", Code: "media.not_ready"})
@@ -388,4 +419,24 @@ func validFileName(name string, form text.Normalizer) (string, error) {
 			WithFields(shared.FieldError{Path: "/file_name", Code: "media.file_name_invalid"})
 	}
 	return trimmed, nil
+}
+
+// MaxPictureSide and MaxPicturePixels bound a picture drawn for others: a small file may declare a
+// size no browser should be made to draw.
+const (
+	MaxPictureSide   = 10_000
+	MaxPicturePixels = 50_000_000
+)
+
+// PictureFits answers whether a picture's declared size is within the bound.
+func PictureFits(width, height int) error {
+	if width <= MaxPictureSide && height <= MaxPictureSide && int64(width)*int64(height) <= MaxPicturePixels {
+		return nil
+	}
+	return shared.ErrValidation.
+		WithDetail("media.picture_too_large").
+		WithParams(map[string]string{
+			"max_side": strconv.Itoa(MaxPictureSide), "max_pixels": strconv.Itoa(MaxPicturePixels),
+		}).
+		WithFields(shared.FieldError{Path: "/media_id", Code: "media.picture_too_large"})
 }

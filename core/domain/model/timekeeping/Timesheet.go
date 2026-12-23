@@ -226,7 +226,8 @@ func (t Timer) Stop(id shared.ID, now time.Time, zone *time.Location) (Record, e
 			return Record{}, shared.ErrValidation.WithDetail("timers.ran_too_long").
 				WithParams(map[string]string{"maximum": strconv.Itoa(MaxMinutes)})
 		}
-		return Record{}, shared.ErrValidation.WithDetail("timers.not_started")
+		return Record{}, shared.ErrValidation.WithDetail("timers.not_started").
+			WithParams(map[string]string{"started_at": t.StartedAt.UTC().Format(time.RFC3339)})
 	}
 	started := t.StartedAt
 	record := Record{

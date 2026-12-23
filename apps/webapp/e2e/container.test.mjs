@@ -182,6 +182,10 @@ test('chromium: 1280 px — a desk sets its portal logo in its settings\' Genera
       const records = [HUB, desk].map((c) => JSON.stringify({ op: 'UPSERT', entity: 'container', entity_id: c.id, container_id: c.parent_id, payload: c }));
       return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${records.join('\n')}\n{"cursor":"c-e2e"}\n` });
     }
+    // The server refuses the logo's bytes: its words are said at the field (scene pictures-refused).
+    if (path === '/media' && route.request().method() === 'POST') {
+      return route.fulfill({ status: 422, contentType: 'application/problem+json', body: JSON.stringify({ status: 422, code: 'media.logo_not_an_image' }) });
+    }
     if (route.request().method() !== 'GET') return route.fallback();
     if (path === '/containers' && new URL(route.request().url()).searchParams.get('parent_id') === HUB.id) return route.fulfill({ json: { ...PAGE, data: [desk] } });
     if (path === '/meta/capabilities') return route.fulfill({ json: { ...MANIFEST, modules_on: ['SERVICE_DESK', 'WORKFLOWS'] } });
@@ -195,6 +199,30 @@ test('chromium: 1280 px — a desk sets its portal logo in its settings\' Genera
   await page.locator('[data-place-general]').getByRole('textbox', { name: 'Collection name' }).waitFor({ timeout: 15_000 });
   await page.getByText('Logo in the portal').first().waitFor({ timeout: 10_000 });
   assert.ok(await page.getByText('Choose a logo').count() > 0, 'the logo is offered in General');
+
+  // A refused logo: the reason is the upload's description, said once, the focus on the upload.
+  const upload = page.getByRole('button', { name: 'Choose a logo' });
+  const field = page.locator('div.field').filter({ has: upload });
+  await field.locator('input[type="file"]').setInputFiles({ name: 'clip.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') });
+  await page.getByText("A desk's logo has to be").first().waitFor({ timeout: 10_000 });
+  const described = await upload.evaluate((button) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? '');
+  assert.match(described, /A desk's logo has to be/, 'the reason is not the upload\'s description');
+  assert.equal(await page.locator('[role="alert"]', { hasText: "A desk's logo has to be" }).count(), 0, 'the reason is said twice');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Choose a logo');
+
+  // A second refusal with the keyboard's focus already on the upload: the focus stays and the
+  // reason is still its description. Whether it is said again is not asserted: that needs a
+  // polite live region on `UploadField`'s error (stage 6, build-state.md §5).
+  await upload.focus();
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Choose a logo');
+  await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/media') && response.status() === 422),
+    field.locator('input[type="file"]').setInputFiles({ name: 'clip-2.png', mimeType: 'image/png', buffer: Buffer.from('still not a picture') }),
+  ]);
+  await page.getByText("A desk's logo has to be").first().waitFor({ timeout: 10_000 });
+  const again = await upload.evaluate((button) => document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent?.trim() ?? '');
+  assert.match(again, /A desk's logo has to be/, 'the second reason is not the upload\'s description');
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), 'Choose a logo', 'the focus left the upload');
   assert.deepEqual(failures, []);
 });
 

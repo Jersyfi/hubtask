@@ -103,6 +103,9 @@ type Inventory struct {
 	// Reader answers, without a record, whether the actor reads other hubs: an upload another
 	// object holds may be put on this one by a reader of that object.
 	Reader Reader
+	// Placing answers the file an attach puts on an object: the one named, or the writer's own
+	// copy (media.Placing); nil judges another's upload by the hubs of the objects holding it.
+	Placing FilePlacing
 }
 
 // RoundNotifier tells the owners of objects a round still waits for that a writer reminds them.

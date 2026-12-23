@@ -64,7 +64,7 @@ export { IndexedDbStorage, databaseNameFor } from './storage/IndexedDbStorage.ts
 export { MemoryStorage } from './storage/MemoryStorage.ts';
 export { SqliteStorage, copyNameFor } from './storage/SqliteStorage.ts';
 export type { ShellCall } from './storage/SqliteStorage.ts';
-export { LIVE_UNSENT, META, collectionOf } from './replica.ts';
+export { LIVE_UNSENT, META, OWN_COLLECTIONS, collectionOf } from './replica.ts';
 export type { SyncPosition } from './replica.ts';
 export type { DeviceIdentity } from './device.ts';
 export { isUuidV7, mintUuidV7 } from './device.ts';
@@ -142,6 +142,7 @@ export type {
   PageList,
   PageCreate,
   PageSubpage,
+  PageMediaAttachment,
   PageSpaceDrafts,
   PageDraft,
   PageChange,
@@ -246,6 +247,7 @@ export type {
   WhiteboardTemplateChange,
   WhiteboardReportRow,
   WhiteboardVersion,
+  WhiteboardVersionName,
   WhiteboardVersionRead,
   WhiteboardVersionList,
   Star,

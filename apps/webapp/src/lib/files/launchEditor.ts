@@ -13,10 +13,14 @@
 import type { MediaEditingSession } from '@hubtask/sync-engine';
 
 import { engine } from '../data/engine.ts';
+import { editingPath } from './viewing.ts';
 
-/** Asks for an editing session - refused unless the reader may change what holds the file. */
-export function startEditing(mediaId: string): Promise<MediaEditingSession> {
-  return engine.mutate<MediaEditingSession>('POST', `/media/${encodeURIComponent(mediaId)}:edit`, {}, { invalidates: [] });
+/**
+ * Asks for an editing session at the place the file was opened - refused unless the reader may
+ * change that place; without one, the place the file was first put.
+ */
+export function startEditing(mediaId: string, holder?: string): Promise<MediaEditingSession> {
+  return engine.mutate<MediaEditingSession>('POST', editingPath(mediaId, holder), {}, { invalidates: [] });
 }
 
 /** The frame's name a session's form targets: one per file, so two viewers never share a frame. */

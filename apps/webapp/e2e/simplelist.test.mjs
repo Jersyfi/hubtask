@@ -19,7 +19,7 @@ import { join, dirname } from 'node:path';
 
 import { chromium } from 'playwright';
 
-import { ACCOUNT, GROCERIES, GROCERY_ITEMS, GROCERY_LABELS, PAGE, pushed, resetGroceries, signedIn } from './fixture.mjs';
+import { ACCOUNT, GROCERIES, GROCERY_ITEMS, GROCERY_LABELS, PAGE, copyHolds, pushed, resetGroceries, signedIn } from './fixture.mjs';
 import { serve } from './serve.mjs';
 import { unfoldFields } from './reveal.mjs';
 
@@ -325,6 +325,7 @@ test('the list\'s head counts what is open and shows no percentage, and offline 
 test('offline, ticks and captures wait and are sent when the network returns (check 6)', async () => {
   const { page, context } = await phone();
   pushed.length = 0;
+  await copyHolds(page, 'items', idOf('bread'));
   // A route answers whatever the browser's own offline switch says, so the stub is cut off too:
   // while the device is offline, every request to the server fails as a dropped network would.
   let isOffline = false;

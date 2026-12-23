@@ -269,6 +269,48 @@ test('390 px: writing a page draws one compact row of tools at the foot, above t
   assert.deepEqual(failures, []);
 });
 
+// contract.md §5.2: a change the server still refuses as too large stops the reconnecting; the
+// status line says so, with Try again (scene live-too-large-page).
+test('a change the server refuses as too large is said in the status line with Try again, which connects again (UC-CNV-01 check 4)', async (t) => {
+  const browser = await sharedChromium(t);
+  const handbook = PD_PAGES[0];
+  const { page, failures, close } = await open(browser, { modulesOn: ALL, owner: true });
+  t.after(close);
+  const sockets = [];
+  await page.context().routeWebSocket(/\/realtime\/documents\/page\//, (ws) => {
+    sockets.push(ws);
+    ws.onMessage(() => {});
+    ws.send(EMPTY_DOCUMENT);
+    ws.send(ASK_STATE);
+  });
+  await page.goto(new URL(`/pages/${handbook.id}`, page.url()).href);
+  const body = page.getByRole('textbox', { name: /Product handbook/ });
+  await body.getByText('Welcome to the team.').waitFor({ timeout: 10_000 });
+  await body.click();
+  await page.keyboard.press(LINE_END);
+  await page.keyboard.type(' Every checklist.');
+  await sockets[0].close({ code: 1008, reason: 'realtime.update_too_large' });
+  const line = page.locator('.status-line');
+  const sentence = 'A change here is too large to send, so it is not saved. Make it smaller, then try again.';
+  await line.getByText(sentence).waitFor({ timeout: 5_000 });
+  assert.equal(await line.locator('[aria-live]').textContent(), sentence, 'the line\'s live region does not say the refusal');
+  const retry = line.getByRole('button', { name: 'Try again' });
+  await retry.waitFor({ timeout: 5_000 });
+  // At 1440 the scene draws the sentence on one line with Try again after it.
+  const [said, button] = [await line.locator('[aria-live]').boundingBox(), await retry.boundingBox()];
+  const lineHeight = await line.locator('[aria-live]').evaluate((node) => parseFloat(getComputedStyle(node).lineHeight));
+  assert.ok(said.height < lineHeight * 1.5, `the sentence wraps (${said.height}px for a line of ${lineHeight}px)`);
+  assert.ok(button.x >= said.x + said.width && button.y < said.y + said.height, 'Try again does not stand after the sentence');
+  assert.equal(await retry.getAttribute('data-tone'), 'secondary', 'Try again is not the bordered button the scene draws');
+  assert.equal(sockets.length, 1, 'the page connected again after the final refusal');
+  // The words stay editable, so the change can be made smaller.
+  assert.equal(await body.getAttribute('contenteditable'), 'true', 'the page is no longer editable');
+  await retry.click();
+  await line.getByText(sentence).waitFor({ state: 'hidden', timeout: 10_000 });
+  assert.equal(sockets.length, 2, 'Try again did not connect again');
+  assert.deepEqual(failures, []);
+});
+
 test('the first writer opens and leaves a whiteboard without saving it; removing a sticky saves', async (t) => {
   const browser = await sharedChromium(t);
   const retro = PD_BOARDS.find((each) => each.title === 'Retro board');

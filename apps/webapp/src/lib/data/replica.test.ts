@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 import { MemoryStorage, SyncEngine, TransportError, type Response, type StoredRecord, type SyncMutation, type Transport } from '@hubtask/sync-engine';
 
-import { belowOf, fetchStructureAfresh, hiddenOf, mondayOf, storeFor, useBound, type BoundType, type EntryHidden, type HeldEntry, type StructureShape } from './replica.ts';
+import { belowOf, fetchStructureAfresh, fileAfresh, hiddenOf, mondayOf, storeFor, useBound, type BoundType, type EntryHidden, type HeldEntry, type StructureShape } from './replica.ts';
 
 const HUB = 'h-1';
 const COLLECTION = 'c-1';
@@ -162,7 +162,7 @@ test('the four the replica refuses by design', async () => {
 // What a write becomes when it is queued: every kind, and what is refused.
 // ---------------------------------------------------------------------------------------------
 
-import { mutationFor } from './replica.ts';
+import { mutationFor, useOfflineMoves } from './replica.ts';
 
 const helpers = (storage: MemoryStorage) => ({ storage, mintId: () => '0192f000-0000-7000-8000-00000000f00d' });
 
@@ -221,6 +221,27 @@ test('SET_ADD, SET_REMOVE, ITEM_DELETE, COMMENT_ADD', async () => {
     await mutationFor('POST', '/items/i-1/comments', { body: 'soon', parent_comment_id: null }, h),
     { kind: 'COMMENT_ADD', itemId: 'i-1', payload: { body: 'soon', parent_comment_id: null, id: '0192f000-0000-7000-8000-00000000f00d' } },
   );
+});
+
+test('UC-SYN-01 check 3: a change to an entry the copy lacks is not queued, so no partial entry is predicted', async () => {
+  const storage = await workspace();
+  const h = helpers(storage);
+  for (const id of ['i-absent']) {
+    const writes: [method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown][] = [
+      ['PATCH', `/items/${id}`, { title: 'renamed' }],
+      ['POST', `/items/${id}:complete`],
+      ['POST', `/items/${id}:assign`, { account_id: 'acc-2' }],
+      ['PUT', `/items/${id}/due`, { due_at: '2026-12-24T00:00:00Z' }],
+      ['PUT', `/items/${id}/custom-fields/urgency`, { value: 'high' }],
+      ['POST', `/items/${id}:move`, { target_collection_id: COLLECTION, before_item_id: null }],
+      ['PUT', `/items/${id}/labels/l-1`],
+      ['DELETE', `/items/${id}/members/acc-1`],
+      ['POST', `/items/${id}/comments`, { body: 'soon' }],
+    ];
+    for (const [method, path, body] of writes) {
+      assert.equal(await mutationFor(method, path, body, h), undefined, `${method} ${path} was queued`);
+    }
+  }
 });
 
 test('ENTITY_*: the vocabulary written offline, a versioned change against the version the copy holds', async () => {
@@ -437,6 +458,44 @@ test('a copy held without a container\'s structure is fetched afresh where the m
   await current.put('containers', COLLECTION, record({ id: COLLECTION, type: 'COLLECTION', parent_id: HUB, structure: STRUCTURE }));
   assert.deepEqual(await asked(current, { structure: true }), [], 'every container holds its structure');
   assert.deepEqual(await asked(new MemoryStorage(), { structure: true }), [], 'an empty copy waits for its first snapshot');
+});
+
+// UC-SYN-04 check 1, offline-sync.md §6: a copy held from before the filing is taken afresh once, so that a
+// revocation finds every record of a lost hub by the container it is filed under.
+test('a copy holding a record without its filing is taken afresh under \'filing\'', async () => {
+  const asked = async (storage: MemoryStorage | undefined) => {
+    const reasons: string[] = [];
+    await fileAfresh({ storage, resynchronisations: async () => ({}), resynchronise: async (reason: string) => (reasons.push(reason), true) });
+    return reasons;
+  };
+  const before = new MemoryStorage();
+  await before.put('pages', 'p1', record({ id: 'p1', hub_id: HUB }));
+  assert.deepEqual(await asked(before), ['filing'], 'a page held without its filing');
+
+  const filed = new MemoryStorage();
+  await filed.put('pages', 'p1', { ...record({ id: 'p1', hub_id: HUB }), containerId: HUB });
+  await filed.put('entry_types', 't1', { ...record({ id: 't1' }), containerId: null });
+  await filed.put('queue', 'op-1', { id: 'op-1' });
+  assert.deepEqual(await asked(filed), [], 'every record filed; the device\'s own collections are not the server\'s');
+  assert.deepEqual(await asked(new MemoryStorage()), [], 'an empty copy waits for its first snapshot');
+  assert.deepEqual(await asked(undefined), [], 'no store, online-only');
+
+  // Asked once: every later start reads nothing of the copy.
+  for (const held of ['pending', 'done'] as const) {
+    let reads = 0;
+    const counted = new MemoryStorage();
+    await counted.put('pages', 'p1', record({ id: 'p1', hub_id: HUB }));
+    const all = counted.all.bind(counted);
+    counted.all = (async (name: string) => (reads += 1, all(name))) as typeof counted.all;
+    const reasons: string[] = [];
+    await fileAfresh({
+      storage: counted,
+      resynchronisations: async () => ({ filing: held }),
+      resynchronise: async (reason: string) => (reasons.push(reason), true),
+    });
+    assert.equal(reads, 0, `a filing already ${held} reads no record`);
+    assert.deepEqual(reasons, []);
+  }
 });
 
 // A page read while the server is away (M3): a hub's tree without the bodies, in the server's
@@ -681,6 +740,9 @@ test('the timer is started, stopped and discarded from the queue', async () => {
   assert.equal(stop?.itemId, 'me');
   assert.equal(stop?.payload?.zone, 'Europe/Berlin');
   assert.ok(typeof stop?.payload?.stopped_at === 'string', "the stop carries the device's moment");
+  const chosen = '2026-11-02T10:15:00.000Z';
+  const until = await mutationFor('POST', '/timer:stop', { zone: 'Europe/Berlin', stopped_at: chosen }, helpers(storage));
+  assert.equal(until?.payload?.stopped_at, chosen, 'a stop at a chosen moment, Record until…, keeps it');
   assert.deepEqual(await mutationFor('DELETE', '/timer', undefined, helpers(storage)), {
     kind: 'ENTITY_DELETE', entity: 'time_timer', entityKey: 'own', itemId: 'me',
   });
@@ -1175,4 +1237,84 @@ test('a place\'s modules and options in use are answered from its setting record
   await storage.delete('setting', HUB);
   assert.equal(await at(HUB), undefined, 'without the hub\'s record the server decides');
   assert.equal(await at('nope'), undefined);
+});
+
+/** A hub's contents: two pages at the top, a board between them, a page under the first. */
+async function contents(): Promise<MemoryStorage> {
+  const storage = await workspace();
+  await storage.put('containers', 'h-2', record({ id: 'h-2', type: 'HUB', name: 'People', parent_id: null, order_key: 'a1' }));
+  await storage.put('pages', 'p-1', record({ id: 'p-1', hub_id: HUB, parent_id: null, title: 'Roadmap', position: 'a0' }));
+  await storage.put('whiteboards', 'w-1', record({ id: 'w-1', hub_id: HUB, parent_page_id: null, title: 'Wall', order_key: 'a1' }));
+  await storage.put('pages', 'p-2', record({ id: 'p-2', hub_id: HUB, parent_id: null, title: 'Release notes', position: 'a2' }));
+  await storage.put('pages', 'p-3', record({ id: 'p-3', hub_id: HUB, parent_id: 'p-1', title: 'Onboarding', position: 'a0' }));
+  await storage.put('pages', 'p-dead', record({ id: 'p-dead', hub_id: HUB, parent_id: null, title: 'gone', position: 'a3', trashed_at: '2026-12-01T09:00:00Z' }));
+  return storage;
+}
+
+test('UC-WRK-38 check 8: a page, a board and a container moved offline are the three place kinds, each keyed between the held neighbours', async () => {
+  const storage = await contents();
+  const h = helpers(storage);
+  useOfflineMoves({ offline_moves: true });
+  try {
+    // Under Roadmap, after Onboarding: the end of that level.
+    assert.deepEqual(
+      await mutationFor('POST', '/pages/p-2:move', { parent_id: 'p-1', after_id: 'p-3' }, h),
+      { kind: 'PAGE_MOVE', itemId: '', entityId: 'p-2', payload: { parent_id: 'p-1', after_id: 'p-3' }, fields: { parent_id: 'p-1', position: 'a1' } },
+    );
+    // To the top, first: before Roadmap. Pages and boards share one order.
+    assert.deepEqual(
+      await mutationFor('POST', '/pages/p-3:move', {}, h),
+      { kind: 'PAGE_MOVE', itemId: '', entityId: 'p-3', payload: {}, fields: { parent_id: null, position: 'Zz' } },
+    );
+    // After the board, before Release notes.
+    assert.deepEqual(
+      await mutationFor('POST', '/pages/p-3:move', { after_id: 'w-1' }, h),
+      { kind: 'PAGE_MOVE', itemId: '', entityId: 'p-3', payload: { after_id: 'w-1' }, fields: { parent_id: null, position: 'a1V' } },
+    );
+    assert.deepEqual(
+      await mutationFor('POST', '/whiteboards/w-1:move', { parent_page_id: 'p-1', after_id: null }, h),
+      { kind: 'WHITEBOARD_MOVE', itemId: '', entityId: 'w-1', payload: { parent_page_id: 'p-1', after_id: null }, fields: { parent_page_id: 'p-1', order_key: 'Zz' } },
+    );
+    // A collection before its first sibling; a hub to the end.
+    assert.deepEqual(
+      await mutationFor('POST', `/containers/${OTHER}:reorder`, { before_container_id: COLLECTION }, h),
+      { kind: 'CONTAINER_REORDER', itemId: '', entityId: OTHER, payload: { before_container_id: COLLECTION }, fields: { order_key: 'Zz' } },
+    );
+    assert.deepEqual(
+      await mutationFor('POST', `/containers/${HUB}:reorder`, { before_container_id: null }, h),
+      { kind: 'CONTAINER_REORDER', itemId: '', entityId: HUB, payload: { before_container_id: null }, fields: { order_key: 'a2' } },
+    );
+    // A collection to another hub stays online.
+    assert.equal(await mutationFor('POST', `/containers/${OTHER}:move`, { target_parent_id: 'h-2', before_container_id: null }, h), undefined);
+  } finally {
+    useOfflineMoves(undefined);
+  }
+});
+
+test('UC-WRK-38 check 8: without offline_moves, and for a place the copy lacks or cannot rank, a move is not queued (C-88)', async () => {
+  const storage = await contents();
+  const h = helpers(storage);
+  for (const features of [undefined, {}, { offline_moves: false }]) {
+    useOfflineMoves(features);
+    assert.equal(await mutationFor('POST', '/pages/p-2:move', { parent_id: 'p-1' }, h), undefined, `queued with ${JSON.stringify(features)}`);
+    assert.equal(await mutationFor('POST', `/containers/${HUB}:reorder`, { before_container_id: null }, h), undefined);
+  }
+  useOfflineMoves({ offline_moves: true });
+  try {
+    const writes: [path: string, body: unknown][] = [
+      ['/pages/p-absent:move', { parent_id: 'p-1' }],
+      ['/pages/p-dead:move', { parent_id: 'p-1' }],
+      ['/whiteboards/w-absent:move', { parent_page_id: null }],
+      ['/containers/c-absent:reorder', { before_container_id: null }],
+      // A parent or a neighbour the copy does not hold names no key.
+      ['/pages/p-2:move', { parent_id: 'p-absent' }],
+      ['/pages/p-2:move', { parent_id: 'p-1', after_id: 'p-absent' }],
+      [`/containers/${OTHER}:reorder`, { before_container_id: 'c-absent' }],
+    ];
+    for (const [path, body] of writes) {
+      assert.equal(await mutationFor('POST', path, body, h), undefined, `POST ${path} ${JSON.stringify(body)} was queued`);
+    }
+  } finally {
+    useOfflineMoves(undefined);
+  }
 });

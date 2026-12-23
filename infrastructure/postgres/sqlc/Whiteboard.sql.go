@@ -285,7 +285,7 @@ func (q *Queries) FindWhiteboardForUpdate(ctx context.Context, id pgtype.UUID) (
 }
 
 const findWhiteboardVersion = `-- name: FindWhiteboardVersion :one
-SELECT seq, title, scene, author_id, name, created_at FROM whiteboard_version
+SELECT seq, title, scene, author_id, name, created_at, before_restore_of FROM whiteboard_version
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = $1 AND seq = $2
 `
 
@@ -295,12 +295,13 @@ type FindWhiteboardVersionParams struct {
 }
 
 type FindWhiteboardVersionRow struct {
-	Seq       int32
-	Title     string
-	Scene     []byte
-	AuthorID  pgtype.UUID
-	Name      string
-	CreatedAt pgtype.Timestamptz
+	Seq             int32
+	Title           string
+	Scene           []byte
+	AuthorID        pgtype.UUID
+	Name            string
+	CreatedAt       pgtype.Timestamptz
+	BeforeRestoreOf int32
 }
 
 func (q *Queries) FindWhiteboardVersion(ctx context.Context, arg FindWhiteboardVersionParams) (FindWhiteboardVersionRow, error) {
@@ -313,6 +314,7 @@ func (q *Queries) FindWhiteboardVersion(ctx context.Context, arg FindWhiteboardV
 		&i.AuthorID,
 		&i.Name,
 		&i.CreatedAt,
+		&i.BeforeRestoreOf,
 	)
 	return i, err
 }
@@ -445,18 +447,19 @@ func (q *Queries) InsertWhiteboardVersion(ctx context.Context, arg InsertWhitebo
 }
 
 const lastWhiteboardVersion = `-- name: LastWhiteboardVersion :one
-SELECT seq, title, scene, author_id, name, created_at FROM whiteboard_version
+SELECT seq, title, scene, author_id, name, created_at, before_restore_of FROM whiteboard_version
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = $1
 ORDER BY seq DESC LIMIT 1
 `
 
 type LastWhiteboardVersionRow struct {
-	Seq       int32
-	Title     string
-	Scene     []byte
-	AuthorID  pgtype.UUID
-	Name      string
-	CreatedAt pgtype.Timestamptz
+	Seq             int32
+	Title           string
+	Scene           []byte
+	AuthorID        pgtype.UUID
+	Name            string
+	CreatedAt       pgtype.Timestamptz
+	BeforeRestoreOf int32
 }
 
 func (q *Queries) LastWhiteboardVersion(ctx context.Context, whiteboardID pgtype.UUID) (LastWhiteboardVersionRow, error) {
@@ -469,6 +472,7 @@ func (q *Queries) LastWhiteboardVersion(ctx context.Context, whiteboardID pgtype
 		&i.AuthorID,
 		&i.Name,
 		&i.CreatedAt,
+		&i.BeforeRestoreOf,
 	)
 	return i, err
 }
@@ -729,7 +733,9 @@ func (q *Queries) ListWhiteboardComments(ctx context.Context, arg ListWhiteboard
 }
 
 const listWhiteboardVersions = `-- name: ListWhiteboardVersions :many
-SELECT seq, title, author_id, name, created_at, jsonb_array_length(scene)::int AS elements FROM whiteboard_version
+SELECT seq, title, author_id, name, created_at, jsonb_array_length(scene)::int AS elements,
+  before_restore_of
+FROM whiteboard_version
 WHERE tenant_id = current_tenant_id() AND whiteboard_id = $1
   AND ($2::int = 0 OR seq < $2::int)
 ORDER BY seq DESC LIMIT $3
@@ -742,12 +748,13 @@ type ListWhiteboardVersionsParams struct {
 }
 
 type ListWhiteboardVersionsRow struct {
-	Seq       int32
-	Title     string
-	AuthorID  pgtype.UUID
-	Name      string
-	CreatedAt pgtype.Timestamptz
-	Elements  int32
+	Seq             int32
+	Title           string
+	AuthorID        pgtype.UUID
+	Name            string
+	CreatedAt       pgtype.Timestamptz
+	Elements        int32
+	BeforeRestoreOf int32
 }
 
 // A board's history newest first, without the scenes.
@@ -767,6 +774,7 @@ func (q *Queries) ListWhiteboardVersions(ctx context.Context, arg ListWhiteboard
 			&i.Name,
 			&i.CreatedAt,
 			&i.Elements,
+			&i.BeforeRestoreOf,
 		); err != nil {
 			return nil, err
 		}
@@ -825,23 +833,31 @@ func (q *Queries) MoveWhiteboardToHub(ctx context.Context, arg MoveWhiteboardToH
 	return result.RowsAffected(), nil
 }
 
-const nameWhiteboardVersion = `-- name: NameWhiteboardVersion :execrows
-UPDATE whiteboard_version SET name = $1
-WHERE tenant_id = current_tenant_id() AND whiteboard_id = $2 AND seq = $3
+const nameWhiteboardVersion = `-- name: NameWhiteboardVersion :one
+UPDATE whiteboard_version SET name = coalesce($1, name),
+  before_restore_of = coalesce($2::int, before_restore_of)
+WHERE tenant_id = current_tenant_id() AND whiteboard_id = $3 AND seq = $4
+RETURNING name
 `
 
 type NameWhiteboardVersionParams struct {
-	Name         string
-	WhiteboardID pgtype.UUID
-	Seq          int32
+	Name            *string
+	BeforeRestoreOf *int32
+	WhiteboardID    pgtype.UUID
+	Seq             int32
 }
 
-func (q *Queries) NameWhiteboardVersion(ctx context.Context, arg NameWhiteboardVersionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, nameWhiteboardVersion, arg.Name, arg.WhiteboardID, arg.Seq)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+// The name and the mark of a version kept before a restore, each only where given.
+func (q *Queries) NameWhiteboardVersion(ctx context.Context, arg NameWhiteboardVersionParams) (string, error) {
+	row := q.db.QueryRow(ctx, nameWhiteboardVersion,
+		arg.Name,
+		arg.BeforeRestoreOf,
+		arg.WhiteboardID,
+		arg.Seq,
+	)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const pageBoardMedia = `-- name: PageBoardMedia :many

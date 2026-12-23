@@ -144,7 +144,7 @@ func dsrCreate(ctx context.Context, cli *CLI, args []string) error {
 func dsrList(ctx context.Context, cli *CLI, args []string) error {
 	flags := commandFlags(cli, "dsr", "ls",
 		"[--status <s>] [--kind <k>] [--due-within <days>] [--include-closed] [--size <n>] [--cursor <c>]")
-	status := flags.String("status", "", "RECEIVED, IN_PROGRESS, COMPLETED or REJECTED")
+	status := flags.String("status", "", "RECEIVED, IN_PROGRESS, BLOCKED, COMPLETED or REJECTED")
 	kind := flags.String("kind", "", "the right that was exercised")
 	dueWithin := flags.Int("due-within", 0, "only the cases falling due inside that many days, overdue included")
 	includeClosed := flags.Bool("include-closed", false, "the answered ones too")

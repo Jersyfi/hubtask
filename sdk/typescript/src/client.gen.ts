@@ -2561,6 +2561,11 @@ export class HubtaskClient {
     return this.call("POST", "/admin/tenants/{tenantId}:reapply-erasures", { "tenantId": tenantId }, undefined, { "X-Hubtask-Step-Up": options.stepUp }, body, "json", "application/json", "json", options.signal);
   }
 
+  /** Write again the data subject cases of a rewound period */
+  replaceCases(tenantId: string, body: NonNullable<operations["replaceCases"]['requestBody']>['content']["application/json"], options: CallOptions & { readonly stepUp?: string } = {}): Promise<operations["replaceCases"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/admin/tenants/{tenantId}:replace-cases", { "tenantId": tenantId }, undefined, { "X-Hubtask-Step-Up": options.stepUp }, body, "json", "application/json", "json", options.signal);
+  }
+
   /** Export a workspace whole */
   exportTenant(tenantId: string, body: NonNullable<operations["exportTenant"]['requestBody']>['content']["application/json"], options: CallOptions = {}): Promise<operations["exportTenant"]['responses'][202]['content']["application/json"]> {
     return this.call("POST", "/admin/tenants/{tenantId}:export", { "tenantId": tenantId }, undefined, {  }, body, "json", "application/json", "json", options.signal);
@@ -4325,8 +4330,8 @@ export class HubtaskClient {
   }
 
   /** POST /media/{mediaId}:edit */
-  startMediaEditing(mediaId: string, options: CallOptions = {}): Promise<operations["startMediaEditing"]['responses'][200]['content']["application/json"]> {
-    return this.call("POST", "/media/{mediaId}:edit", { "mediaId": mediaId }, undefined, {  }, undefined, "none", undefined, "json", options.signal);
+  startMediaEditing(mediaId: string, options: CallOptions & { readonly query?: NonNullable<operations["startMediaEditing"]['parameters']['query']> } = {}): Promise<operations["startMediaEditing"]['responses'][200]['content']["application/json"]> {
+    return this.call("POST", "/media/{mediaId}:edit", { "mediaId": mediaId }, options.query, {  }, undefined, "none", undefined, "json", options.signal);
   }
 
   /** The workspace's document server */

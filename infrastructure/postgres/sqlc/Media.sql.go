@@ -36,15 +36,22 @@ func (q *Queries) AdjustMediaRefCount(ctx context.Context, arg AdjustMediaRefCou
 }
 
 const claimMediaObject = `-- name: ClaimMediaObject :execrows
-UPDATE media_object SET ref_count = ref_count + 1, unreferenced_since = NULL
-WHERE id = $1::uuid AND deleted_at IS NULL
+UPDATE media_object SET ref_count = ref_count + 1, unreferenced_since = NULL,
+  first_holder = COALESCE(first_holder, $1::text)
+WHERE id = $2::uuid AND deleted_at IS NULL
 `
+
+type ClaimMediaObjectParams struct {
+	Holder *string
+	ID     pgtype.UUID
+}
 
 // A placement claims the object in its own transaction: zero rows is an object marked for
 // deletion, which the caller answers media.not_found (UC-MED-03). Clearing the stamp is what keeps
-// a recount that waited on this row from marking it in the same pass.
-func (q *Queries) ClaimMediaObject(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, claimMediaObject, id)
+// a recount that waited on this row from marking it in the same pass. A placement names its holder,
+// which becomes the object's first place where it has none (migration 0494); other claims pass NULL.
+func (q *Queries) ClaimMediaObject(ctx context.Context, arg ClaimMediaObjectParams) (int64, error) {
+	result, err := q.db.Exec(ctx, claimMediaObject, arg.Holder, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -357,11 +364,11 @@ const insertMediaObject = `-- name: InsertMediaObject :exec
 
 INSERT INTO media_object (
   id, tenant_id, storage_key, file_name, mime_type, byte_size, usage, status,
-  ref_count, created_by, created_at
+  ref_count, created_by, created_at, copied_from
 ) VALUES (
   $1, current_tenant_id(), $2, $3,
   $4, $5, $6, $7,
-  0, $8, $9
+  0, $8, $9, $10
 )
 `
 
@@ -375,12 +382,14 @@ type InsertMediaObjectParams struct {
 	Status     string
 	CreatedBy  pgtype.UUID
 	CreatedAt  pgtype.Timestamptz
+	CopiedFrom pgtype.UUID
 }
 
 // The media objects and what references them (domain-model.md §3.5).
 //
 // The tenant is never a parameter: it comes from the transaction's own context through
 // current_tenant_id(), the same value row level security compares against (ADR-0010).
+// copied_from names the file a copy was made of, and is NULL for every other object (0501).
 func (q *Queries) InsertMediaObject(ctx context.Context, arg InsertMediaObjectParams) error {
 	_, err := q.db.Exec(ctx, insertMediaObject,
 		arg.ID,
@@ -392,6 +401,7 @@ func (q *Queries) InsertMediaObject(ctx context.Context, arg InsertMediaObjectPa
 		arg.Status,
 		arg.CreatedBy,
 		arg.CreatedAt,
+		arg.CopiedFrom,
 	)
 	return err
 }
@@ -457,6 +467,30 @@ func (q *Queries) InsertReadyMediaObject(ctx context.Context, arg InsertReadyMed
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const itemCopyOf = `-- name: ItemCopyOf :one
+SELECT m.id FROM item_attachment a
+JOIN media_object m ON m.id = a.media_id
+WHERE a.item_id = $1::uuid
+  AND m.copied_from = $2::uuid
+  AND m.deleted_at IS NULL
+ORDER BY m.id
+LIMIT 1
+`
+
+type ItemCopyOfParams struct {
+	ItemID   pgtype.UUID
+	SourceID pgtype.UUID
+}
+
+// The copy of a file an entry already holds, so that an attach of the file again copies nothing
+// (migration 0501). Read through the entry's own attachments; a marked copy is none.
+func (q *Queries) ItemCopyOf(ctx context.Context, arg ItemCopyOfParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, itemCopyOf, arg.ItemID, arg.SourceID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const listCiMedia = `-- name: ListCiMedia :many
@@ -720,6 +754,57 @@ func (q *Queries) ListItemAttachments(ctx context.Context, arg ListItemAttachmen
 			&i.CreatedAt,
 			&i.DeletedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMediaHolders = `-- name: ListMediaHolders :many
+SELECT 'item'::text AS kind, w.id, w.collection_id AS scope_id
+FROM work_item w WHERE w.cover_media_id = $1::uuid
+UNION
+SELECT 'item'::text, w.id, w.collection_id
+FROM item_attachment a JOIN work_item w ON w.id = a.item_id
+WHERE a.media_id = $1::uuid
+UNION
+SELECT 'whiteboard'::text, w.id, w.hub_id
+FROM whiteboard_media b JOIN whiteboard w ON w.tenant_id = b.tenant_id AND w.id = b.whiteboard_id
+WHERE b.media_id = $1::uuid AND w.deleted_at IS NULL
+UNION
+SELECT 'page'::text, p.id, p.hub_id
+FROM page_media g JOIN page p ON p.tenant_id = g.tenant_id AND p.id = g.page_id
+WHERE g.media_id = $1::uuid AND p.deleted_at IS NULL
+UNION
+SELECT 'ci'::text, c.id, c.hub_id
+FROM cmdb_ci_media m JOIN cmdb_ci c ON c.tenant_id = m.tenant_id AND c.id = m.ci_id
+WHERE m.media_id = $1::uuid
+LIMIT 200
+`
+
+type ListMediaHoldersRow struct {
+	Kind    string
+	ID      pgtype.UUID
+	ScopeID pgtype.UUID
+}
+
+// Every place that holds an object, each with the scope its right to change it is asked at - an
+// entry's collection, the hub of a board, a page or an inventory object - for the editing door's
+// question at one named place or at the first place (UC-MED-06). Bounded as the other sources are.
+func (q *Queries) ListMediaHolders(ctx context.Context, mediaID pgtype.UUID) ([]ListMediaHoldersRow, error) {
+	rows, err := q.db.Query(ctx, listMediaHolders, mediaID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMediaHoldersRow{}
+	for rows.Next() {
+		var i ListMediaHoldersRow
+		if err := rows.Scan(&i.Kind, &i.ID, &i.ScopeID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1048,6 +1133,33 @@ func (q *Queries) MediaCountedEverywhere(ctx context.Context) ([]pgtype.Timestam
 		return nil, err
 	}
 	return items, nil
+}
+
+const mediaFirstHolder = `-- name: MediaFirstHolder :one
+SELECT first_holder FROM media_object WHERE id = $1::uuid
+`
+
+// The place an object was first put, NULL where no placement after migration 0494 claimed it.
+func (q *Queries) MediaFirstHolder(ctx context.Context, mediaID pgtype.UUID) (*string, error) {
+	row := q.db.QueryRow(ctx, mediaFirstHolder, mediaID)
+	var first_holder *string
+	err := row.Scan(&first_holder)
+	return first_holder, err
+}
+
+const mediaHeldByJumble = `-- name: MediaHeldByJumble :one
+SELECT EXISTS (SELECT 1 FROM jumble_entry j
+               WHERE j.tenant_id = current_tenant_id() AND j.attachments <> '{}'
+                 AND $1::uuid = ANY (j.attachments))
+`
+
+// Whether a jumble entry of the workspace lists an object: it is then read at the workspace, as the
+// jumble is (Placing).
+func (q *Queries) MediaHeldByJumble(ctx context.Context, mediaID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, mediaHeldByJumble, mediaID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const mediaHeldByWhiteboardTemplate = `-- name: MediaHeldByWhiteboardTemplate :one

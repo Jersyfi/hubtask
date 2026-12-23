@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { SyncEngine, type ReplicaBound } from '../src/SyncEngine.ts';
 import { MemoryStorage } from '../src/storage/MemoryStorage.ts';
 import { collectionOf } from '../src/replica.ts';
+import { FILES } from '../src/queue.ts';
 import type { ChangeRecord } from '../src/schema.ts';
 import { FakeTransport, FixedClock } from './fakes.ts';
 
@@ -125,8 +126,10 @@ test('a narrowed copy is taken afresh when the wanted containers change', async 
 
   wanted = [B];
   transport.snapshotSessions({ records: entries(1, B, 50), cursor: 'c-5' });
+  await storage.put(FILES, 'op-capture', { bytes: new Uint8Array([4, 2]) });
   assert.equal(await engine.renarrow(), true);
   assert.equal(await items(storage), 0, 'the copy of the old containers is gone');
+  assert.notEqual(await storage.get(FILES, 'op-capture'), undefined, 'a captured file\'s bytes stay in a narrowed copy (UC-SYN-01 check 6)');
   const again = engine.listen({ pathsFor });
   await settle();
   again();

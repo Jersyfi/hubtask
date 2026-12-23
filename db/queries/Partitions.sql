@@ -17,3 +17,10 @@ SELECT d.dropped::text AS dropped, d.rows_removed::bigint AS rows_removed FROM d
 SELECT coalesce(d.part, '')::text AS part, d.part_month::date AS part_month, d.workspace::uuid AS workspace,
        coalesce(d.entries, 0)::bigint AS entries, d.outcome::text AS outcome
 FROM drop_audit_partition(sqlc.arg('default_days')::int) AS d;
+
+-- name: MoveAuditDefaultMonth :many
+-- The trail's entries in the catch-all partition move into their month (0485): the oldest month it
+-- holds that the instance journal does not record as left over. No row is nothing to move. The
+-- casts are for the generator, as above.
+SELECT m.moved_month::date AS moved_month, m.moved::bigint AS moved, m.outcome::text AS outcome
+FROM move_audit_default_month(NULL::date) AS m;

@@ -263,6 +263,13 @@ export interface Storage {
   get<T>(collection: string, id: string): Promise<T | undefined>;
   put<T>(collection: string, id: string, value: T): Promise<void>;
   delete(collection: string, id: string): Promise<void>;
+  /**
+   * Deletes the record only where `same` answers yes for what is held, in one step that no other
+   * write of the record comes between - so a record another tab rewrote since it was read is
+   * never deleted. Answers whether it deleted. `same` reads; it must not write, and it answers at
+   * once: an awaited promise would end IndexedDB's transaction before the delete.
+   */
+  deleteIf<T>(collection: string, id: string, same: (held: T) => boolean): Promise<boolean>;
   /** Everything in one collection. The engine reads whole collections, never ranges. */
   all<T>(collection: string): Promise<readonly T[]>;
   /**

@@ -60,6 +60,18 @@ func dataSubjectRequestResponse(row usecase.Output) openapi.DataSubjectRequest {
 	request.ReceivedOn = dateOrNil(row.String("received_on"))
 	request.InformedOn = dateOrNil(row.String("informed_on"))
 	request.ExtendableUntil = dateOrNil(row.String("extendable_until"))
+	if refusal, ok := row["refusal"].(map[string]any); ok {
+		code, _ := refusal["code"].(string)
+		params, _ := refusal["params"].(map[string]string)
+		if params == nil {
+			params = map[string]string{}
+		}
+		request.Refusal = &struct {
+			At     time.Time         `json:"at"`
+			Code   string            `json:"code"`
+			Params map[string]string `json:"params"`
+		}{At: timeValue(refusal["at"]), Code: code, Params: params}
+	}
 	if parts, ok := row["kept"].([]map[string]any); ok && len(parts) > 0 {
 		kept := erasureKeptResponse(parts)
 		request.Kept = &kept

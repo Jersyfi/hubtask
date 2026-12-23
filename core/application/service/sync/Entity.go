@@ -5,6 +5,7 @@ package sync
 
 import (
 	"context"
+	"time"
 
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
@@ -97,9 +98,39 @@ func judgeEntity(m Mutation) error {
 	return nil
 }
 
+// stale reports whether StopTimer's refusal of a stop queued offline concerns a timer that is no
+// longer the one running (offline-sync.md §4.4): none runs, or the running one started more than
+// the skew bound after the stop's moment. Within the bound it may be the same timer stopped on a
+// device whose clock is behind, which stays a refusal the person sees.
+func (p PushChanges) stale(m Mutation, err error) bool {
+	refusal := shared.AsError(err)
+	switch refusal.DetailCode {
+	case "timers.not_running":
+		return true
+	case "timers.not_started":
+		started, startErr := time.Parse(time.RFC3339, refusal.Params["started_at"])
+		raw, _ := m.Payload["stopped_at"].(string)
+		stopped, stopErr := time.Parse(time.RFC3339, raw)
+		if startErr != nil || stopErr != nil {
+			return false
+		}
+		skew := p.Skew
+		if skew == 0 {
+			skew = DefaultSkew
+		}
+		return started.Sub(stopped) > skew
+	}
+	return false
+}
+
 // entity applies one entity mutation.
 func (p PushChanges) entity(ctx context.Context, actor appshared.ActorContext, m Mutation) (Result, error) {
 	result, err := p.applyEntity(ctx, actor, m)
+	if err != nil && m.Entity == domain.EntityTimer && m.Kind == domain.EntityPatch && p.stale(m, err) {
+		// Settled, nothing changed, the running timer left. The use case refuses both, as it
+		// must for an online stop at a moment.
+		result, err = Result{OpID: m.OpID, Result: domain.Merged}, nil
+	}
 	if err != nil || m.Entity != domain.EntityTimer {
 		return result, err
 	}

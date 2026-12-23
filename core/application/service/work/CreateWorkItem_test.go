@@ -1785,3 +1785,24 @@ func TestACreateDropsAValueSentForAFieldTheChannelHides(t *testing.T) {
 		t.Fatalf("the app, which shows the field, lost the value: %+v", created.CustomFields)
 	}
 }
+
+// The cover a create carries is asked the placing's read question as the route asks it.
+func TestACreatesCoverTheCreatorMayNotReadRefusesTheCreate(t *testing.T) {
+	h := newItemHarness()
+	h.profiles.rows = coverProfiles()
+	h.media.stored[pictureID] = readyCover(pictureID)
+	reads := &fileReading{refuse: true}
+	h.handler.Covers.Reading = reads
+
+	cmd := taskCommand()
+	cmd.Cover = &CoverCommand{Kind: domain.CoverImage, MediaID: pictureID}
+	_, _, err := h.handler.Execute(context.Background(), itemActor(), cmd)
+
+	failure := shared.AsError(err)
+	if failure == nil || failure.DetailCode != "media.not_found" || len(reads.asked) != 1 {
+		t.Fatalf("error = %v, asked %v", err, reads.asked)
+	}
+	if len(failure.Fields) == 0 || !strings.HasPrefix(failure.Fields[0].Path, "/cover") {
+		t.Errorf("fields = %+v", failure.Fields)
+	}
+}

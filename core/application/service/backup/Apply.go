@@ -13,10 +13,15 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/archive"
 	repository "github.com/Jersyfi/hubtask/core/application/repository/backup"
 	lifecyclerepo "github.com/Jersyfi/hubtask/core/application/repository/lifecycle"
+	"github.com/Jersyfi/hubtask/core/application/service/platform"
+	"github.com/Jersyfi/hubtask/core/domain/event"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/backup"
+	"github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/lifecycle"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/port/backupstorage"
 	"github.com/Jersyfi/hubtask/core/port/clock"
@@ -66,11 +71,17 @@ type Applier struct {
 	// the rows a restore wrote are in no change log entry. A restore into a new workspace advances
 	// nothing: no device holds its cursor yet.
 	Epochs EpochAdvancer
-	Clock  clock.Clock
-	IDs    clock.IDGenerator
+	// Platform tells a purchase platform a workspace was restored in place, or created by a
+	// restore into a new one (multi-tenancy.md §4.3). Its zero value tells nobody.
+	Platform platform.Recorder
+	Clock    clock.Clock
+	IDs      clock.IDGenerator
 	// Clocks re-arm the durable timers of what a restore wrote: the archive carries no timers
 	// (§8.4), so a goal, an approval or a page review it brought back would otherwise never fire.
 	Clocks []ClockRearmer
+	// Live are the live documents of the pages and boards a restore writes into a living workspace;
+	// nil starts none anew.
+	Live LiveDocuments
 	// SchemaVersion is the migration this build stands at. An archive from a newer one is refused
 	// rather than half-read: a restore migrates upwards and cannot go the other way.
 	SchemaVersion string
@@ -84,6 +95,14 @@ type Applier struct {
 // workspace the transaction is in.
 type ClockRearmer interface {
 	Rearm(ctx context.Context, tenant shared.ID) error
+}
+
+// LiveDocuments is what a restore asks of the live documents (offline-sync.md §13).
+type LiveDocuments interface {
+	// Reset starts a page's or a board's document anew, in the transaction that wrote its owner.
+	Reset(ctx context.Context, ref realtime.Ref, cause realtime.Cause) error
+	// KeepsGenerations reports whether a document written now has a generation.
+	KeepsGenerations(ctx context.Context) (bool, error)
 }
 
 // EpochAdvancer is the slice of the synchronisation epoch a restore moves.
@@ -511,6 +530,16 @@ func (a Applier) takeSafetyCopy(ctx context.Context, in ApplyInput, ready *claim
 func (a Applier) succeed(
 	ctx context.Context, in ApplyInput, report domain.Report, ready claimed,
 ) error {
+	wrote := !ready.restore.DryRun && ready.restore.Mode.Writes()
+	if wrote && ready.restore.Mode == domain.RestoreNewTenant {
+		// The new workspace's own transaction: the event reads the row it is about, and the
+		// restore's row is the asker's. Keyed by the restore, so a resumed one writes it once.
+		if err := a.UnitOfWork.Within(ctx, ready.into, func(ctx context.Context) error {
+			return a.tellPlatform(ctx, event.WorkspaceCreated, in.RestoreID)
+		}); err != nil {
+			return err
+		}
+	}
 	return a.UnitOfWork.Within(ctx, persistence.Scope{TenantID: in.TenantID}, func(ctx context.Context) error {
 		if err := a.Restores.Finish(ctx, domain.RestoreOutcome{
 			ID: in.RestoreID, Status: domain.RestoreSucceeded, Report: report,
@@ -522,12 +551,21 @@ func (a Applier) succeed(
 		// in no change log entry, and every cursor minted before this moment - during the restore
 		// included - has to be refused (backup-restore.md §12 B-5). Not on a dry run, which wrote
 		// nothing, and not into a new workspace, whose cursor nobody holds.
-		if ready.restore.DryRun || !ready.restore.Mode.Writes() || ready.restore.Mode == domain.RestoreNewTenant {
+		if !wrote || ready.restore.Mode == domain.RestoreNewTenant {
 			return nil
 		}
-		_, err := a.Epochs.Advance(ctx)
-		return err
+		if _, err := a.Epochs.Advance(ctx); err != nil {
+			return err
+		}
+		return a.tellPlatform(ctx, event.WorkspaceRestored, in.RestoreID)
 	})
+}
+
+// tellPlatform writes the installation event about the transaction's workspace, once per restore.
+func (a Applier) tellPlatform(ctx context.Context, eventType event.Type, restoreID shared.ID) error {
+	_, err := a.Platform.RecordOnce(ctx, eventType, event.Actor{Kind: shared.ActorSystem}, a.Clock.Now(),
+		nil, "restore:"+restoreID.String())
+	return err
 }
 
 // Abandon closes a restore whose job the queue has given up on.
@@ -743,6 +781,10 @@ type state struct {
 	// landed is what this restore has written or found in place, by table and identity as
 	// written, so that a row whose parent is in an earlier batch is told so without a query.
 	landed map[string]map[string]bool
+	// bases is, by live document, the last place of its generations before the one it was archived
+	// at, where there are any; endedLogs says that those places are written back too.
+	bases     map[string]float64
+	endedLogs bool
 	// deferred is what could not be written yet because its parent in the same table is neither
 	// in the target nor written so far - a child the export ordered before its parent. By
 	// entity name, in the order staged, each with the position it was read at.
@@ -778,6 +820,7 @@ func (a Applier) prepare(ctx context.Context, p plan) (*state, error) {
 		passed:   map[string]int{},
 
 		withheldKeys: map[string]map[string]bool{},
+		bases:        map[string]float64{},
 		// What an earlier attempt got through, and the report it had counted by then. A resumed
 		// restore continues both rather than starting either again (BK-7).
 		resumeFrom: p.restore.Progress,
@@ -798,6 +841,14 @@ func (a Applier) prepare(ctx context.Context, p plan) (*state, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	// A document written without a generation has no base either, and would hand out the places of
+	// the generations before with its own. An attempt before this one may have written it so.
+	if a.Live != nil && p.restore.Progress[liveDocumentEntity] == 0 {
+		if out.endedLogs, err = a.Live.KeepsGenerations(ctx); err != nil {
+			return nil, err
+		}
 	}
 
 	if p.restore.Mode == domain.RestoreSelective {
@@ -969,6 +1020,7 @@ var namedByKey = func() map[string][]string {
 // on every attempt - which is what makes DUPLICATE resumable at all: without it, the second attempt
 // would meet the rows the first one wrote and duplicate them (BK-7).
 func (s *state) stage(ctx context.Context, entity archive.Entity, record archive.Record) error {
+	s.learnBase(entity, record)
 	if s.skip(entity) {
 		// Decided and counted by an earlier attempt, but what it kept out still keeps out what
 		// points at it: the journal names only the deleted rows themselves.
@@ -985,6 +1037,15 @@ func (s *state) stage(ctx context.Context, entity archive.Entity, record archive
 	if reason, out := s.keptOut(entity, record); out {
 		s.withholdRecord(entity, record)
 		s.report.Withhold(reason)
+		return nil
+	}
+	// Before the owner is asked for: a page outside a selection was not deleted.
+	if s.keepsLiveLog(entity, record) {
+		s.report.Withhold(domain.WithheldExcluded)
+		return nil
+	}
+	if s.ownerKeptOut(entity, record) {
+		s.report.Withhold(domain.WithheldDeleted)
 		return nil
 	}
 	s.clearWithheld(entity, record)
@@ -1016,6 +1077,89 @@ func (s *state) stage(ctx context.Context, entity archive.Entity, record archive
 		return nil
 	}
 	return s.flush(ctx)
+}
+
+// learnBase remembers where a live document's archived generation starts. The documents come before
+// their updates and snapshots, and a resumed attempt reads them again.
+func (s *state) learnBase(entity archive.Entity, record archive.Record) {
+	if entity.Name != liveDocumentEntity {
+		return
+	}
+	if base, _ := record.Data["base_seq"].(float64); base > 0 {
+		s.bases[liveDocumentKey(record)] = base
+	}
+}
+
+// keepsLiveLog answers whether a live document's row stays out: every one of them where the
+// workspace lives on - its own documents have grown since, and each page and board written starts
+// one anew instead - and, where no document has a generation yet, the rows of an ended one.
+func (s *state) keepsLiveLog(entity archive.Entity, record archive.Record) bool {
+	if !entity.RestoredWhole {
+		return false
+	}
+	if s.intoLiving() {
+		return true
+	}
+	if s.endedLogs {
+		return false
+	}
+	place, named := record.Data["seq"].(float64)
+	if !named {
+		place, named = record.Data["up_to_seq"].(float64)
+	}
+	return named && place <= s.bases[liveDocumentKey(record)]
+}
+
+func liveDocumentKey(record archive.Record) string {
+	id, _ := record.Data["document_id"].(string)
+	kind, _ := record.Data["kind"].(string)
+	return kind + "/" + id
+}
+
+// intoLiving answers whether the restore writes beside what the workspace holds.
+func (s *state) intoLiving() bool {
+	return s.plan.restore.Mode == domain.RestoreMerge || s.plan.restore.Mode == domain.RestoreSelective
+}
+
+// liveOwners are the tables whose rows hold a live document's text, by the kind of the document and
+// the column naming it.
+var liveOwners = map[string]struct {
+	kind  realtime.Kind
+	field string
+}{
+	"page":       {knowledge.DocumentKind, "id"},
+	"page_draft": {knowledge.DocumentKind, "page_id"},
+	"whiteboard": {whiteboard.DocumentKind, "id"},
+}
+
+// followOwner names the copied page or board a live document's row belongs to: the document carries
+// its owner's identity, and in a copy of a workspace every page and board has a new one.
+func (s *state) followOwner(data map[string]any) {
+	id, _ := data["document_id"].(string)
+	kind, _ := data["kind"].(string)
+	for table, owner := range liveOwners {
+		if string(owner.kind) != kind || owner.field != "id" {
+			continue
+		}
+		if entity, known := archive.FindEntityByTable(table); known {
+			data["document_id"] = domain.DuplicateID(s.plan.restore.ID, entity.Name, id).String()
+		}
+	}
+}
+
+// startLiveAnew starts the live document of a page or board just written anew, so that no editor
+// open meanwhile writes back what the restore replaced.
+func (s *state) startLiveAnew(ctx context.Context, table string, data map[string]any) error {
+	owner, owns := liveOwners[table]
+	if !owns || s.applier.Live == nil || !s.intoLiving() {
+		return nil
+	}
+	raw, _ := data[owner.field].(string)
+	id, err := shared.ParseID(raw)
+	if err != nil {
+		return err
+	}
+	return s.applier.Live.Reset(ctx, realtime.Ref{Kind: owner.kind, ID: id}, realtime.CauseImport)
 }
 
 // settleDeferred writes what the entity's stream left behind: the children that arrived before
@@ -1283,6 +1427,9 @@ func (s *state) write(ctx context.Context, item staged) error {
 	if s.plan.remapAll && item.entity.HasOwnIdentity() && item.entity.Table != tenantTable {
 		s.mint(item.entity, data, item.record.ID)
 	}
+	if s.plan.remapAll && item.entity.RestoredWhole {
+		s.followOwner(data)
+	}
 
 	// A medium's storage key is minted from the tenant it belongs to, and this restore may be
 	// going somewhere else. Keeping the archive's key would put two tenants' rows on one object,
@@ -1328,6 +1475,14 @@ func (s *state) write(ctx context.Context, item staged) error {
 			s.deferred[item.entity.Name] = append(s.deferred[item.entity.Name], item)
 			return nil
 		}
+		owned, err := s.ownerLanded(ctx, item.entity, data)
+		if err != nil {
+			return err
+		}
+		if !owned {
+			s.report.Withhold(domain.WithheldOrphaned)
+			return nil
+		}
 	}
 
 	rule := ruleOf(s.plan.restore)
@@ -1350,6 +1505,11 @@ func (s *state) write(ctx context.Context, item staged) error {
 			outcome == domain.ConflictOverwrite)
 		if err != nil {
 			return err
+		}
+		if written {
+			if err := s.startLiveAnew(ctx, item.entity.Table, data); err != nil {
+				return err
+			}
 		}
 	}
 	if !written {
@@ -1438,6 +1598,8 @@ func (s *state) lapse(entity archive.Entity, data map[string]any) {
 const (
 	reminderTable     = "reminder"
 	calendarFeedTable = "calendar_feed"
+	// liveDocumentEntity is the archive's name of the live documents' heads.
+	liveDocumentEntity = "realtime_documents"
 )
 
 // mint gives a duplicated row an identity of its own.

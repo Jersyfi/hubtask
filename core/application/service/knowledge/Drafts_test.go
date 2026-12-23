@@ -7,13 +7,16 @@ import (
 	"context"
 	"testing"
 
+	repository "github.com/Jersyfi/hubtask/core/application/repository/knowledge"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/knowledge"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/setting"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	"github.com/Jersyfi/hubtask/core/domain/service"
+	"github.com/Jersyfi/hubtask/core/port/persistence"
 )
 
 var carl = shared.MustParseID("01936f2a-7c1e-7000-8000-00000000b0c1")
@@ -48,7 +51,11 @@ func (g readersGate) Permitted(_ context.Context, actor appshared.ActorContext, 
 	return out, nil
 }
 
-type draftStore struct{ drafts map[shared.ID]domain.Draft }
+type draftStore struct {
+	drafts map[shared.ID]domain.Draft
+	// meanwhile runs once when a draft was deleted: another transaction's write.
+	meanwhile func()
+}
 
 func (d *draftStore) Find(_ context.Context, id shared.ID) (domain.Draft, bool, error) {
 	draft, ok := d.drafts[id]
@@ -61,6 +68,10 @@ func (d *draftStore) Put(_ context.Context, draft domain.Draft) error {
 func (d *draftStore) Delete(_ context.Context, id shared.ID) (bool, error) {
 	_, ok := d.drafts[id]
 	delete(d.drafts, id)
+	if meanwhile := d.meanwhile; meanwhile != nil {
+		d.meanwhile = nil
+		meanwhile()
+	}
 	return ok, nil
 }
 func (d *draftStore) Pending(context.Context, shared.ID) (int, error) {
@@ -177,6 +188,38 @@ func TestASpaceWithDraftsPublishesWhatItsWritersPrepared(t *testing.T) {
 	}
 }
 
+// A page's live document starts from what its writers last wrote: the draft where one waits, else
+// the page itself - and no draft left over in a space that keeps none.
+func TestALiveDocumentStartsFromWhatTheWritersLastWrote(t *testing.T) {
+	f := draftsFixture()
+	ctx := context.Background()
+	seed := func(id shared.ID) string {
+		t.Helper()
+		text, err := (Locator{Space: f.space}).SeedText(ctx, as(anna), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return text
+	}
+	page := f.create(t, anna, hub, "", "Handbook", "v1")
+	leftover := domain.Draft{TenantID: page.TenantID, PageID: page.ID, Title: page.Title, Body: "left over"}
+	f.space.Drafting.Drafts.(*draftStore).drafts[page.ID] = leftover
+	if got := seed(page.ID); got != "v1" {
+		t.Errorf("in a space without drafts the document starts from %q, want the page's body", got)
+	}
+
+	if _, err := (SetSpaceDrafts{Space: f.space}).Execute(ctx, as(anna), SetSpaceDraftsCommand{HubID: hub, Drafts: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := seed(page.ID); got != "left over" {
+		t.Errorf("with a draft waiting the document starts from %q, want the draft's body", got)
+	}
+	unpublished := f.create(t, anna, hub, "", "New", "mine")
+	if got := seed(unpublished.ID); got != "mine" {
+		t.Errorf("a page never published starts from %q, want its own body", got)
+	}
+}
+
 // UC-DOC-15 check 2: bringing an older version back is a change to a published page's title and
 // body, so in a space with drafts it waits in the draft - readers keep reading what was published.
 func TestARestoredVersionWaitsInTheDraft(t *testing.T) {
@@ -213,5 +256,83 @@ func TestARestoredVersionWaitsInTheDraft(t *testing.T) {
 	published, err := (PublishPage{Space: f.space}).Execute(ctx, as(anna), PublishPageCommand{PageID: page.ID})
 	if err != nil || published.Body != "v1" {
 		t.Fatalf("published %+v, %v", published, err)
+	}
+}
+
+// lockedPage is a page's row lock: held from FindForUpdate to the end of the transaction, and a
+// write that meets it waits until then.
+type lockedPage struct {
+	repository.Pages
+	held    bool
+	waiting []func()
+}
+
+func (l *lockedPage) FindForUpdate(ctx context.Context, id shared.ID) (domain.Page, error) {
+	l.held = true
+	return l.Pages.FindForUpdate(ctx, id)
+}
+
+func (l *lockedPage) arrive(write func()) {
+	if l.held {
+		l.waiting = append(l.waiting, write)
+		return
+	}
+	write()
+}
+
+func (l *lockedPage) Within(ctx context.Context, _ persistence.Scope, fn func(context.Context) error) error {
+	err := fn(ctx)
+	waiting := l.waiting
+	l.held, l.waiting = false, nil
+	for _, write := range waiting {
+		write()
+	}
+	return err
+}
+
+func (l *lockedPage) WithinReadOnly(ctx context.Context, _ persistence.Scope, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
+// UC-DOC-15 check 3: a draft thrown away stays away. An editor's save that arrives while it is
+// thrown away waits for the page, and names a generation that has ended.
+func TestADiscardedDraftDoesNotComeBackWithASave(t *testing.T) {
+	f := draftsFixture()
+	ctx := context.Background()
+	page := f.create(t, anna, hub, "", "Handbook", "published")
+	if _, err := (SetSpaceDrafts{Space: f.space}).Execute(ctx, as(anna), SetSpaceDraftsCommand{HubID: hub, Drafts: true}); err != nil {
+		t.Fatal(err)
+	}
+	live := f.written(page.ID)
+	held := int64(7)
+	save := func(body string) error {
+		_, err := (UpdatePage{Space: f.space}).Execute(ctx, as(bert), UpdatePageCommand{
+			PageID: page.ID, Change: domain.Change{Body: &body}, Save: realtime.Save{Generation: &held, FirstParty: true},
+		})
+		return err
+	}
+	if err := save("drafted"); err != nil {
+		t.Fatal(err)
+	}
+
+	row := &lockedPage{Pages: f.space.Pages}
+	f.space.Pages, f.space.UnitOfWork = row, row
+	drafts := f.space.Drafting.Drafts.(*draftStore)
+	var late error
+	saved := false
+	drafts.meanwhile = func() {
+		row.arrive(func() { saved, late = true, save("drafted, and more") })
+	}
+	if err := (DiscardPageDraft{Space: f.space}).Execute(ctx, as(anna), page.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !saved || code(late) != "realtime.generation_moved" {
+		t.Errorf("the save that raced the discard ran %t and answered %v, want the refusal of its generation", saved, late)
+	}
+	if draft, found := drafts.drafts[page.ID]; found {
+		t.Errorf("the discarded draft came back as %q", draft.Body)
+	}
+	if head := live.heads[pageDocument(page.ID)]; head.Generation == 7 || head.Cause != realtime.CauseDiscard {
+		t.Errorf("the live document stands at %+v, want a new generation", head)
 	}
 }

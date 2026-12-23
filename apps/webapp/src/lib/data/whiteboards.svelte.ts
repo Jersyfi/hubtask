@@ -12,14 +12,14 @@
  */
 
 import type {
-  Whiteboard, WhiteboardChange, WhiteboardConversion, WhiteboardConvertRequest, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionRead,
+  Whiteboard, WhiteboardChange, WhiteboardConversion, WhiteboardConvertRequest, WhiteboardCreate, WhiteboardExport, WhiteboardRead, WhiteboardVersionList, WhiteboardVersionName, WhiteboardVersionRead,
   WhiteboardBacklinkList, WhiteboardComment, WhiteboardCommentCreate, WhiteboardMediaPlacement, WhiteboardMove,
 } from '@hubtask/sync-engine';
-import { SCENE_VERSION } from '@hubtask/whiteboard';
+import { SCENE_VERSION, type Element } from '@hubtask/whiteboard';
 
 import { engine, INTENT } from './engine.ts';
 import { etagFor } from './etag.ts';
-import { BoardVersions, liveBoardPath, sceneChange } from './whiteboards.ts';
+import { BoardVersions, liveBoardPath, placeCarried, renameOnceMore, sceneChange } from './whiteboards.ts';
 
 export * from './whiteboards.ts';
 
@@ -47,10 +47,16 @@ class Whiteboards {
 
   rename(board: Whiteboard, title: string): Promise<WhiteboardRead> {
     const change: WhiteboardChange = { title };
-    return engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), change, {
-      ifMatch: `"${this.#versions.of(board)}"`,
+    const send = (version: number) => engine.mutate<WhiteboardRead>('PATCH', boardPath(board.id), change, {
+      ifMatch: `"${version}"`,
       invalidates: touched(board.hub_id, board.id),
-    }).then((read) => this.#saw(read));
+    });
+    const read = async () => {
+      const state = await engine.refresh<WhiteboardRead>({ path: boardPath(board.id) });
+      if (state.status !== 'ready') throw state.status === 'failed' ? state.error : new Error('board');
+      return state.data;
+    };
+    return renameOnceMore(board.title, this.#versions.of(board), send, read).then((answered) => this.#saw(answered));
   }
 
   /**
@@ -133,9 +139,26 @@ class Whiteboards {
     return engine.mutate('PATCH', `${boardPath(boardId)}/versions/${seq}`, { name }, { invalidates: [`${boardPath(boardId)}/versions`] });
   }
 
+  /** Marks a version as kept right before `broughtBack` came back, and names it in the same request (UC-CNV-06 check 3). */
+  markVersion(boardId: string, seq: number, broughtBack: number, name: string): Promise<{ seq: number; name: string | null }> {
+    const change: WhiteboardVersionName = { name, before_restore_of: broughtBack };
+    return engine.mutate('PATCH', `${boardPath(boardId)}/versions/${seq}`, change, { invalidates: [`${boardPath(boardId)}/versions`] });
+  }
+
   /** An upload made one of the board's files, so its readers read it (UC-CNV-08). */
   placeMedia(boardId: string, mediaId: string): Promise<WhiteboardMediaPlacement> {
     return engine.mutate('POST', `${boardPath(boardId)}/media`, { media_id: mediaId }, { invalidates: [] });
+  }
+
+  /**
+   * The files of a board just made from an export placed on it, and its scene saved again where an
+   * office file became the board's own copy, so the board draws that copy (UC-CNV-08 check 2).
+   * Answers the uploads that could not be placed.
+   */
+  async placeOnNew(made: WhiteboardRead, elements: readonly Element[]): Promise<string[]> {
+    const placed = await placeCarried(elements, (id) => this.placeMedia(made.id, id));
+    if (placed.elements.some((e, i) => e !== elements[i])) await this.saveScene(made, placed.elements as never);
+    return placed.failed;
   }
 
   /** What points at the board: pages, entries' texts and other boards, each the reader may see (UC-CNV-07). */
@@ -167,8 +190,8 @@ class Whiteboards {
   }
 
   /** The board's live document socket; the connection asks for a new one on every reconnect. */
-  liveSocket(boardId: string): WebSocket {
-    return engine.liveSocket<WebSocket>(liveBoardPath(boardId));
+  liveSocket(boardId: string, stated: string): WebSocket {
+    return engine.liveSocket<WebSocket>(liveBoardPath(boardId), stated);
   }
 }
 

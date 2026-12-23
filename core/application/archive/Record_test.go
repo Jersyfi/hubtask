@@ -252,28 +252,36 @@ func TestParentsComeBeforeChildren(t *testing.T) {
 }
 
 // The format writes media_objects after accounts and work_items, and account.avatar_media_id and
-// work_item.cover_media_id are immediate foreign keys into it. A restore applies the media first;
-// everything else keeps the format's order.
+// work_item.cover_media_id are immediate foreign keys into it. A restore applies the media first, and
+// the live documents last, once it is settled which pages and boards own them; everything else keeps
+// the format's order.
 func TestARestoreAppliesTheMediaBeforeThoseThatShowThem(t *testing.T) {
-	var written, restored []string
+	var written, restored, live []string
 	for _, entity := range Entities() {
 		if _, kept := NotRestored()[entity.Table]; !kept {
 			written = append(written, entity.Name)
+		}
+		if entity.IsLiveDocument() {
+			live = append(live, entity.Name)
 		}
 	}
 	for _, entity := range RestoredEntities() {
 		restored = append(restored, entity.Name)
 	}
 
+	if len(live) != 3 || !slices.Equal(restored[len(restored)-3:], live) {
+		t.Errorf("a restore ends with %v, want the live documents %v", restored[len(restored)-3:], live)
+	}
 	for _, showing := range []string{"accounts", "work_items"} {
 		if slices.Index(restored, "media_objects") > slices.Index(restored, showing) {
 			t.Fatalf("a restore writes media_objects after %s: %v", showing, restored)
 		}
 	}
-	moved := slices.DeleteFunc(slices.Clone(restored), func(name string) bool { return name == "media_objects" })
-	kept := slices.DeleteFunc(slices.Clone(written), func(name string) bool { return name == "media_objects" })
+	placed := func(name string) bool { return name == "media_objects" || slices.Contains(live, name) }
+	moved := slices.DeleteFunc(slices.Clone(restored), placed)
+	kept := slices.DeleteFunc(slices.Clone(written), placed)
 	if !slices.Equal(moved, kept) || len(restored) != len(written) {
-		t.Errorf("the restore order is %v, want the format's %v with only media_objects moved",
+		t.Errorf("the restore order is %v, want the format's %v with only the media and the live documents moved",
 			restored, written)
 	}
 }
