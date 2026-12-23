@@ -29,6 +29,7 @@ import (
 // page is one page's live document behind the realtime service itself: the store in memory, moved as
 // the database's statements move it, and what the service asks beside it. Each write rings.
 type page struct {
+	bytes     BudgetRate
 	mu        sync.Mutex
 	head      domain.Head
 	updates   []domain.Update
@@ -260,7 +261,7 @@ func (p *page) open(t *testing.T, writes bool, offered ...string) *websocket.Con
 		actor.Scopes = append(actor.Scopes, writerScope)
 	}
 	// No poll and no workspace bell: what arrives was rung by the document itself.
-	handler := Handler{Documents: overtaken{p.service(), p}, Relay: NewRelay(), Wakeups: bell{ring: make(chan struct{})}, DocumentWakeups: p, Signals: p}
+	handler := Handler{Documents: overtaken{p.service(), p}, Relay: NewRelay(), Wakeups: bell{ring: make(chan struct{})}, DocumentWakeups: p, Signals: p, ConnectionBytes: p.bytes}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := handler.Serve(w, r, actor, doc, nil, Credential{}); err != nil {
 			http.Error(w, "refused", http.StatusForbidden)
@@ -606,6 +607,22 @@ func TestASeedTooLargeIsCountedOnce(t *testing.T) {
 	want(t, conn, Seeded())
 	if !slices.Equal(p.seeds, []string{"too_large", "stored"}) {
 		t.Errorf("counted %v", p.seeds)
+	}
+}
+
+// A seed is written bytes as an update is: past the connection's budget it ends the connection, and
+// the generation still owes it.
+func TestASeedPastTheByteBudgetIsRefusedAndNotStored(t *testing.T) {
+	p := &page{gate: true, bytes: BudgetRate{PerMinute: 4, Burst: 4}}
+	conn := p.open(t, true, none)
+	want(t, conn, Generation(7, true, true, pageText), HandedOut(0), SyncStep1())
+	send(t, conn, seedMessage(typed(5)))
+	ended, _ := closed(t, conn)
+	if ended.Code != closeTooFast {
+		t.Errorf("closed with %v, want %d", ended, closeTooFast)
+	}
+	if !p.head.SeedOwed || len(p.snapshots) != 0 {
+		t.Errorf("stored %v", p.snapshots)
 	}
 }
 
