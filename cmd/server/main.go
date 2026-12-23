@@ -5415,7 +5415,7 @@ func run() error {
 	// writing an archive would be a second archive format to keep in step.
 	backupApplier := backupservice.Applier{
 		Restores: backupRestores, Targets: backupTargets,
-		Import:  postgres.NewBackupImportRepository(),
+		Import:  postgres.BackupImportRepository{Generations: liveDocuments},
 		Journal: postgres.NewDeletionJournalRepository(postgres.DefaultJournalBatch),
 		Opener:  backupAdapters, Encryptor: encryptor, Keys: encryptor,
 		Cipher: crypto.NewStream(clockadapter.CryptoRandom{}), Objects: mediaStore,
@@ -5429,7 +5429,9 @@ func run() error {
 		Epochs: postgres.NewEpochRepository(),
 		// A purchase platform learns of a restore in place and of one into a new workspace.
 		Platform: platformEvents,
-		Clock:    clockadapter.System{}, IDs: ids,
+		// A page or a board a merge writes over starts its live document anew.
+		Live:  liveDocuments,
+		Clock: clockadapter.System{}, IDs: ids,
 		SchemaVersion: schemaVersion(), Batch: backupservice.DefaultRestoreBatch,
 		// The archive carries no timers (§8.4): what a restore wrote gets its clocks back.
 		Clocks: []backupservice.ClockRearmer{

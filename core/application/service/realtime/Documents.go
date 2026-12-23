@@ -147,7 +147,7 @@ func (d Documents) Open(
 	if err != nil {
 		return Opened{}, err
 	}
-	kept, err := d.keepsGenerations(ctx)
+	kept, err := d.KeepsGenerations(ctx)
 	if err != nil {
 		return Opened{}, err
 	}
@@ -260,8 +260,8 @@ func (d Documents) seeder(ref domain.Ref) (Seeder, bool) {
 // drawn.
 func (d Documents) draw() int64 { return int64(d.Random.IntN(int(domain.MaxGeneration))) + 1 }
 
-// keepsGenerations reports whether the release gate is open.
-func (d Documents) keepsGenerations(ctx context.Context) (bool, error) {
+// KeepsGenerations reports whether the release gate is open.
+func (d Documents) KeepsGenerations(ctx context.Context) (bool, error) {
 	if d.Floor == nil || d.GateMigration == 0 {
 		return false, nil
 	}
@@ -446,7 +446,7 @@ func (d Documents) Compact(
 // authorised here. An erasure leaves nothing of the generations before. Behind a closed gate a
 // document has no generation to start; an erasure removes it whole.
 func (d Documents) Reset(ctx context.Context, ref domain.Ref, cause domain.Cause) error {
-	kept, err := d.keepsGenerations(ctx)
+	kept, err := d.KeepsGenerations(ctx)
 	if err != nil {
 		return err
 	}

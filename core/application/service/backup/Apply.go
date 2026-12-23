@@ -16,9 +16,12 @@ import (
 	"github.com/Jersyfi/hubtask/core/application/service/platform"
 	"github.com/Jersyfi/hubtask/core/domain/event"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/backup"
+	"github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/lifecycle"
 	"github.com/Jersyfi/hubtask/core/domain/model/media"
+	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/model/whiteboard"
 	"github.com/Jersyfi/hubtask/core/domain/model/work"
 	"github.com/Jersyfi/hubtask/core/port/backupstorage"
 	"github.com/Jersyfi/hubtask/core/port/clock"
@@ -76,6 +79,9 @@ type Applier struct {
 	// Clocks re-arm the durable timers of what a restore wrote: the archive carries no timers
 	// (§8.4), so a goal, an approval or a page review it brought back would otherwise never fire.
 	Clocks []ClockRearmer
+	// Live are the live documents of the pages and boards a restore writes into a living workspace;
+	// nil starts none anew.
+	Live LiveDocuments
 	// SchemaVersion is the migration this build stands at. An archive from a newer one is refused
 	// rather than half-read: a restore migrates upwards and cannot go the other way.
 	SchemaVersion string
@@ -89,6 +95,14 @@ type Applier struct {
 // workspace the transaction is in.
 type ClockRearmer interface {
 	Rearm(ctx context.Context, tenant shared.ID) error
+}
+
+// LiveDocuments is what a restore asks of the live documents (offline-sync.md §13).
+type LiveDocuments interface {
+	// Reset starts a page's or a board's document anew, in the transaction that wrote its owner.
+	Reset(ctx context.Context, ref realtime.Ref, cause realtime.Cause) error
+	// KeepsGenerations reports whether a document written now has a generation.
+	KeepsGenerations(ctx context.Context) (bool, error)
 }
 
 // EpochAdvancer is the slice of the synchronisation epoch a restore moves.
@@ -767,6 +781,10 @@ type state struct {
 	// landed is what this restore has written or found in place, by table and identity as
 	// written, so that a row whose parent is in an earlier batch is told so without a query.
 	landed map[string]map[string]bool
+	// bases is, by live document, the last place of its generations before the one it was archived
+	// at, where there are any; endedLogs says that those places are written back too.
+	bases     map[string]float64
+	endedLogs bool
 	// deferred is what could not be written yet because its parent in the same table is neither
 	// in the target nor written so far - a child the export ordered before its parent. By
 	// entity name, in the order staged, each with the position it was read at.
@@ -802,6 +820,7 @@ func (a Applier) prepare(ctx context.Context, p plan) (*state, error) {
 		passed:   map[string]int{},
 
 		withheldKeys: map[string]map[string]bool{},
+		bases:        map[string]float64{},
 		// What an earlier attempt got through, and the report it had counted by then. A resumed
 		// restore continues both rather than starting either again (BK-7).
 		resumeFrom: p.restore.Progress,
@@ -822,6 +841,14 @@ func (a Applier) prepare(ctx context.Context, p plan) (*state, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	// A document written without a generation has no base either, and would hand out the places of
+	// the generations before with its own. An attempt before this one may have written it so.
+	if a.Live != nil && p.restore.Progress[liveDocumentEntity] == 0 {
+		if out.endedLogs, err = a.Live.KeepsGenerations(ctx); err != nil {
+			return nil, err
+		}
 	}
 
 	if p.restore.Mode == domain.RestoreSelective {
@@ -993,6 +1020,7 @@ var namedByKey = func() map[string][]string {
 // on every attempt - which is what makes DUPLICATE resumable at all: without it, the second attempt
 // would meet the rows the first one wrote and duplicate them (BK-7).
 func (s *state) stage(ctx context.Context, entity archive.Entity, record archive.Record) error {
+	s.learnBase(entity, record)
 	if s.skip(entity) {
 		// Decided and counted by an earlier attempt, but what it kept out still keeps out what
 		// points at it: the journal names only the deleted rows themselves.
@@ -1020,6 +1048,10 @@ func (s *state) stage(ctx context.Context, entity archive.Entity, record archive
 		s.report.Withhold(domain.WithheldLegalHoldKept)
 		return nil
 	}
+	if s.keepsLiveLog(entity, record) {
+		s.report.Withhold(domain.WithheldExcluded)
+		return nil
+	}
 	if !s.inSelection(entity, record) {
 		s.withhold(entity.Table, record.ID)
 		s.report.Withhold(domain.WithheldNotSelected)
@@ -1040,6 +1072,74 @@ func (s *state) stage(ctx context.Context, entity archive.Entity, record archive
 		return nil
 	}
 	return s.flush(ctx)
+}
+
+// learnBase remembers where a live document's archived generation starts. The documents come before
+// their updates and snapshots, and a resumed attempt reads them again.
+func (s *state) learnBase(entity archive.Entity, record archive.Record) {
+	if entity.Name != liveDocumentEntity {
+		return
+	}
+	if base, _ := record.Data["base_seq"].(float64); base > 0 {
+		s.bases[liveDocumentKey(record)] = base
+	}
+}
+
+// keepsLiveLog answers whether a live document's row stays out: every one of them where the
+// workspace lives on - its own documents have grown since, and each page and board written starts
+// one anew instead - and, where no document has a generation yet, the rows of an ended one.
+func (s *state) keepsLiveLog(entity archive.Entity, record archive.Record) bool {
+	if !entity.RestoredWhole {
+		return false
+	}
+	if s.intoLiving() {
+		return true
+	}
+	if s.endedLogs {
+		return false
+	}
+	place, named := record.Data["seq"].(float64)
+	if !named {
+		place, named = record.Data["up_to_seq"].(float64)
+	}
+	return named && place <= s.bases[liveDocumentKey(record)]
+}
+
+func liveDocumentKey(record archive.Record) string {
+	id, _ := record.Data["document_id"].(string)
+	kind, _ := record.Data["kind"].(string)
+	return kind + "/" + id
+}
+
+// intoLiving answers whether the restore writes beside what the workspace holds.
+func (s *state) intoLiving() bool {
+	return s.plan.restore.Mode == domain.RestoreMerge || s.plan.restore.Mode == domain.RestoreSelective
+}
+
+// liveOwners are the tables whose rows hold a live document's text, by the kind of the document and
+// the column naming it.
+var liveOwners = map[string]struct {
+	kind  realtime.Kind
+	field string
+}{
+	"page":       {knowledge.DocumentKind, "id"},
+	"page_draft": {knowledge.DocumentKind, "page_id"},
+	"whiteboard": {whiteboard.DocumentKind, "id"},
+}
+
+// startLiveAnew starts the live document of a page or board just written anew, so that no editor
+// open meanwhile writes back what the restore replaced.
+func (s *state) startLiveAnew(ctx context.Context, table string, data map[string]any) error {
+	owner, owns := liveOwners[table]
+	if !owns || s.applier.Live == nil || !s.intoLiving() {
+		return nil
+	}
+	raw, _ := data[owner.field].(string)
+	id, err := shared.ParseID(raw)
+	if err != nil {
+		return err
+	}
+	return s.applier.Live.Reset(ctx, realtime.Ref{Kind: owner.kind, ID: id}, realtime.CauseImport)
 }
 
 // settleDeferred writes what the entity's stream left behind: the children that arrived before
@@ -1375,6 +1475,11 @@ func (s *state) write(ctx context.Context, item staged) error {
 		if err != nil {
 			return err
 		}
+		if written {
+			if err := s.startLiveAnew(ctx, item.entity.Table, data); err != nil {
+				return err
+			}
+		}
 	}
 	if !written {
 		// Nothing went in. Either the rule said to leave the living object alone, or the row's key
@@ -1462,6 +1567,8 @@ func (s *state) lapse(entity archive.Entity, data map[string]any) {
 const (
 	reminderTable     = "reminder"
 	calendarFeedTable = "calendar_feed"
+	// liveDocumentEntity is the archive's name of the live documents' heads.
+	liveDocumentEntity = "realtime_documents"
 )
 
 // mint gives a duplicated row an identity of its own.

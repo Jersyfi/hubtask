@@ -238,6 +238,10 @@ type Entity struct {
 	// An incremental learns of such a deletion only from the complete set, so it is Whole although
 	// its table carries a change stamp (backup-restore.md §3: deleted objects would come back).
 	Unmarked bool
+	// RestoredWhole marks an entity that comes back only where the workspace is restored whole - a
+	// replace, or into a new one. A live document's log is the case: its rows are places in one
+	// order, and the archive's among those written since are neither document (backup-restore.md §8.2).
+	RestoredWhole bool
 	// Keys are the columns that make up a record's identity, in the order Record.ID joins them
 	// with "/" - the primary key without `tenant_id`, because the tenant comes from the scope a
 	// restore runs in rather than from the archive.
@@ -679,17 +683,17 @@ var entities = []Entity{
 	// row says when it changed, and retention removes compacted history without a marker. The head
 	// precedes what names it; an author erased since is cleared.
 	{
-		Name: "realtime_documents", Table: "realtime_document", Whole: true, Unmarked: true, Later: true,
+		Name: "realtime_documents", Table: "realtime_document", Whole: true, Unmarked: true, Later: true, RestoredWhole: true,
 		Keys: []string{"document_id", "kind"},
 	},
 	{
-		Name: "realtime_updates", Table: "realtime_update", Whole: true, Later: true,
+		Name: "realtime_updates", Table: "realtime_update", Whole: true, Later: true, RestoredWhole: true,
 		Keys:       []string{"document_id", "kind", "seq"},
 		References: []Reference{{Field: "author_id", Table: "account", Clearable: true}},
 		ByKey:      realtimeHead,
 	},
 	{
-		Name: "realtime_snapshots", Table: "realtime_snapshot", Whole: true, Later: true,
+		Name: "realtime_snapshots", Table: "realtime_snapshot", Whole: true, Later: true, RestoredWhole: true,
 		Keys:  []string{"document_id", "kind", "up_to_seq"},
 		ByKey: realtimeHead,
 	},
