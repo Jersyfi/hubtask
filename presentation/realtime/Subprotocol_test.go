@@ -134,7 +134,6 @@ socket.onclose = () => tell(-1);
 
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	//nolint:gosec // G204: the browser the person running the trial names
 	run := exec.CommandContext(ctx, browser, "--headless", "--no-first-run", "--remote-debugging-port=0",
 		"--user-data-dir="+t.TempDir(), server.URL+"/")
 	if err := run.Start(); err != nil {
