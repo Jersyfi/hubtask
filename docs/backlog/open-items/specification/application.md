@@ -780,8 +780,8 @@ The complete list of what the ledger (`README.md`, `specification/README.md`, `b
 4. `TrailRetention.MoveDefaultMonth` answers an outcome (`moved`, `left_over`) beside month and
    count.
 5. The privacy cases repository's `Block`, beside the query `BlockDataSubjectRequest`.
-6. The grouped count behind `viewer.pages_to_review` (#1974): a repository method of the hub list
-   with its cross-tenant test; its query is `CountPagesToReviewByHub` (`data.md` §5.4).
+6. The pages behind `viewer.pages_to_review` (#1974): a repository method of the hub list
+   with its cross-tenant test; its query is `ListPagesToReviewByHub` (`data.md` §5.4).
 7. One "may write a holder of this file" function in the media service, called by `Studio`,
    `AttachPageMedia` and `WopiHost`; `WopiHost.StartEditing` takes the optional holder, and the
    editing grant records it.

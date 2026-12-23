@@ -1390,15 +1390,17 @@ sequence number, nothing personal.
 
 The hub list with `expand=viewer` answers each hub's `pages_to_review`: the pages there the reader
 owns whose verification ran out (the rule of `apps/webapp/src/lib/product/home.ts:344-350`). One
-grouped statement over `page`, name not in the ledger, proposed `CountPagesToReviewByHub :many`:
-`WHERE owner_id = $reader AND verified_until <= $now AND deleted_at IS NULL AND hub_id = ANY($hubs)
-GROUP BY hub_id`, plus the content conditions the hub's page list applies: not archived, not a
+statement over `page`, `ListPagesToReviewByHub :many`, names them with their hub:
+`WHERE owner_id = $reader AND verified_until <= $now AND deleted_at IS NULL AND hub_id =
+ANY($hubs)`, plus the content conditions the hub's page list applies: not archived, not a
 template, not a daily note, not a post's page (`db/queries/Page.sql`). `<=`, because
-`knowledge.Page.DueForReview` is `!now.Before(verified_until)`.
+`knowledge.Page.DueForReview` is `!now.Before(verified_until)`. The hub list then reads the
+restrictions of the pages named and counts those that admit the reader (`stages/s5.md`, C-150).
 
-**Index.** None added. `page_owner_id_ref_idx (tenant_id, owner_id)` exists (migration 0356), and the
-plan reads it: an index scan of the reader's pages, no scan of the table (`stages/s5.md`,
-*Measurements*, step 14).
+**Index.** None added. `page_owner_id_ref_idx (tenant_id, owner_id)` exists (migration 0356). The
+plan measured is that of the first form of this query, which grouped and counted under the same
+conditions: an index scan of the reader's pages, no scan of the table (`stages/s5.md`,
+*Measurements*, step 14). Today's form was not measured.
 
 ### 5.5 #1964 — trashed reference targets, no migration
 
@@ -1646,7 +1648,7 @@ The complete list of what the ledger (`README.md`, `specification/README.md`, `b
     `UpdateDataSubjectRequest` writes the three refusal columns.
 11. #1819: the queries are the page-restore proposal's (`page-restore.md`, "For the ledger"); Part 2
     changes `ImportPage`.
-12. Stage 5 and 6, new: `CountPagesToReviewByHub` (#1974), `TrashedReferenceTargets` (#1964,
+12. Stage 5 and 6, new: `ListPagesToReviewByHub` (#1974), `TrashedReferenceTargets` (#1964,
     D-07's name), `PlaceSavedViews` (#1811).
 
 **Audit (ledger §4.3).** 13. `dsr.erased` gains seven counts, not six: the file store connections

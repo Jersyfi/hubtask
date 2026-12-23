@@ -318,7 +318,7 @@ a code for `position` on a view that is not shared, if #1811's brief refuses one
   `GREATEST` on overwrite); the strip's page write raises `live_erasures`; the page reads answer it
   to the locator; `realtime.Place.Erasures`.
 - `idempotency.Key.Account` — change: new field; stage: 5; item: #2011.
-- query `CountPagesToReviewByHub` and its repository method of the hub list — change: new; stage:
+- query `ListPagesToReviewByHub` and its repository method of the hub list — change: new; stage:
   5; item: #1974.
 - query `TrashedReferenceTargets` — change: new; stage: 5; item: #1964.
 - query `PlaceSavedViews` — change: new; stage: 6; item: #1811.
@@ -945,7 +945,7 @@ does not exist on `main` at `05ba18b48`.
   `apps/webapp/src/lib/workspace/structureDraft.test.ts`.
 - §4.5 (#1974) — specification: contract.md §5, clients.md §5; stage: 5; test:
   `apps/webapp/e2e/pageload.test.mjs` at 10 and 60 hubs; the cross-tenant case of
-  `CountPagesToReviewByHub` in `test/integration/container_test.go`.
+  `ListPagesToReviewByHub` in `test/integration/container_test.go`.
 - §4.6, UC-CNV-09 check 7 — specification: clients.md §6; stage: 6; test: walk `whiteboardcards`
   without and with *Comments*.
 - §4.6, UC-WRK-19 *Where it ends* — specification: application.md §6; stage: 6; test:

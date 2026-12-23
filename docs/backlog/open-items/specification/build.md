@@ -446,7 +446,7 @@ left out whole, as the owner decides point 73; 5e waits for 5p1.
 13. #2028. Red: a unit test of the embed's label after a failed chunk (new, beside
     `apps/webapp/src/lib/pages/LiveEmbed.svelte`).
 14. #1974: the contract's `expand=viewer` with the shared `Expand` parameter; the hub list fills it;
-    `CountPagesToReviewByHub` with its cross-tenant case in `test/integration/container_test.go`;
+    `ListPagesToReviewByHub` with its cross-tenant case in `test/integration/container_test.go`;
     the sidebar and the other readers use it. Red: walk `pageload` — the same request count at 10
     and 60 hubs.
 15. **Measured after step 14**, on `make dev` with production limits: #2015 (a burst of reloads)
