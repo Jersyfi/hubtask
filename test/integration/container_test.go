@@ -430,7 +430,7 @@ func pageToReview(ctx context.Context, t *testing.T, tenant, hub, owner shared.I
 	}
 }
 
-// The hub list's review count (Container.viewer.pages_to_review): a page whose verification ran
+// The pages the hub list's review count counts (Container.viewer.pages_to_review): a page whose verification ran
 // out at this very moment counts, as knowledge.Page.DueForReview says; only the owner's, only
 // content; and a hub of another workspace is never counted (the cross-tenant case).
 func TestThePagesToReviewAreCountedPerHubWithinTheWorkspace(t *testing.T) {
@@ -451,8 +451,8 @@ func TestThePagesToReviewAreCountedPerHubWithinTheWorkspace(t *testing.T) {
 	pageToReview(ctx, t, tenantA, first, authorA, now.Add(-5*time.Hour), "daily_for = current_date")
 	pageToReview(ctx, t, tenantA, second, authorA, now.Add(-time.Minute), "")
 
-	repo := postgres.NewReviewCountRepository()
-	var counted map[shared.ID]int
+	repo := postgres.NewReviewPageRepository()
+	var counted map[shared.ID][]shared.ID
 	if err := read(ctx, t, tenantA, func(ctx context.Context) error {
 		var err error
 		counted, err = repo.PagesToReview(ctx, authorA, []shared.ID{first, second}, now)
@@ -460,7 +460,7 @@ func TestThePagesToReviewAreCountedPerHubWithinTheWorkspace(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("counting: %v", err)
 	}
-	if counted[first] != 2 || counted[second] != 1 || len(counted) != 2 {
+	if len(counted[first]) != 2 || len(counted[second]) != 1 || len(counted) != 2 {
 		t.Fatalf("counted %v, want 2 in the first hub (one ran out at this moment) and 1 in the second", counted)
 	}
 

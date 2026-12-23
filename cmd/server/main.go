@@ -3817,8 +3817,9 @@ func run() error {
 			UnitOfWork: unitOfWork, Structure: structures, Figures: figures, HubFigures: hubFigures,
 			Milestones: milestones,
 			Viewer: work.HubViewer{
-				Roles: authorizer, Modules: modules, Reviews: postgres.NewReviewCountRepository(),
-				UnitOfWork: unitOfWork, Clock: clockadapter.System{},
+				Roles: authorizer, Modules: modules, Reviews: postgres.NewReviewPageRepository(),
+				PageReaders: postgres.NewPageRepository(),
+				UnitOfWork:  unitOfWork, Clock: clockadapter.System{},
 			},
 		}.Descriptor(),
 		work.ListPresets{

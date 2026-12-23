@@ -13,6 +13,7 @@ import (
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
+	"github.com/Jersyfi/hubtask/core/domain/model/knowledge"
 	"github.com/Jersyfi/hubtask/core/domain/model/module"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
 	domain "github.com/Jersyfi/hubtask/core/domain/model/work"
@@ -54,16 +55,34 @@ type viewerReviews struct {
 	calls int
 }
 
-func (r *viewerReviews) PagesToReview(_ context.Context, owner shared.ID, hubs []shared.ID, now time.Time) (map[shared.ID]int, error) {
+func (r *viewerReviews) PagesToReview(_ context.Context, owner shared.ID, hubs []shared.ID, now time.Time) (map[shared.ID][]shared.ID, error) {
 	r.owner, r.hubs, r.now, r.calls = owner, hubs, now, r.calls+1
-	found := map[shared.ID]int{}
+	found := map[shared.ID][]shared.ID{}
 	for _, hub := range hubs {
-		found[hub] = 3
+		found[hub] = []shared.ID{duePage, sharedPage, closedPage, secondDuePage}
 	}
 	return found, nil
 }
 
-var _ repository.ReviewCounts = (*viewerReviews)(nil)
+var _ repository.ReviewPages = (*viewerReviews)(nil)
+
+var (
+	duePage       = shared.MustParseID("0192f000-0000-7000-8000-000000000241")
+	secondDuePage = shared.MustParseID("0192f000-0000-7000-8000-000000000242")
+	// sharedPage is restricted to the caller among others, closedPage to somebody else.
+	sharedPage = shared.MustParseID("0192f000-0000-7000-8000-000000000243")
+	closedPage = shared.MustParseID("0192f000-0000-7000-8000-000000000244")
+)
+
+type viewerReaders struct{ calls int }
+
+func (r *viewerReaders) Readers(context.Context, []shared.ID) (map[shared.ID]knowledge.Readers, error) {
+	r.calls++
+	return map[shared.ID]knowledge.Readers{
+		sharedPage: {Restricted: true, Accounts: []shared.ID{accountID}},
+		closedPage: {Restricted: true, Accounts: []shared.ID{shared.MustParseID("0192f000-0000-7000-8000-000000000245")}},
+	}, nil
+}
 
 // expand=viewer (Container.viewer): each hub the caller may read carries their own role, the
 // modules on there and their pages to review, counted only where the Wiki is on; a hub they may not
@@ -78,14 +97,17 @@ func TestTheHubListAnswersTheCallersViewOfEachHubItMayRead(t *testing.T) {
 	}}}
 	roles := &viewerRoles{}
 	modules := &viewerModules{on: map[shared.ID]module.Set{wiki: {module.Knowledge, module.Planning}, plain: {module.Planning}}}
-	reviews := &viewerReviews{}
+	reviews, readers := &viewerReviews{}, &viewerReaders{}
 	list := ListContainers{
 		Containers: store, Authorizer: &authorizer{}, Reader: &reader{permit: map[shared.ID]bool{wiki: true, plain: true}},
 		UnitOfWork: &unitOfWork{},
-		Viewer:     HubViewer{Roles: roles, Modules: modules, Reviews: reviews, UnitOfWork: &unitOfWork{}, Clock: clock.Fixed(now)},
+		Viewer:     HubViewer{Roles: roles, Modules: modules, Reviews: reviews, PageReaders: readers, UnitOfWork: &unitOfWork{}, Clock: clock.Fixed(now)},
 	}
 
-	out, err := list.invoke(t.Context(), actorFixture(), usecase.Input{"expand_viewer": true})
+	reader := actorFixture()
+	reader.Scopes = []string{"containers:read", "items:read"}
+
+	out, err := list.invoke(t.Context(), reader, usecase.Input{"expand_viewer": true})
 	if err != nil {
 		t.Fatalf("listing: %v", err)
 	}
@@ -101,13 +123,23 @@ func TestTheHubListAnswersTheCallersViewOfEachHubItMayRead(t *testing.T) {
 		t.Errorf("modules %v", first["modules_on"])
 	}
 	if first["pages_to_review"] != 3 || second["pages_to_review"] != 0 {
-		t.Errorf("pages to review %v and %v, want 3 where the Wiki is on and 0 where it is off", first["pages_to_review"], second["pages_to_review"])
+		t.Errorf("pages to review %v and %v, want the 3 a restriction does not keep from the caller where the Wiki is on and 0 where it is off", first["pages_to_review"], second["pages_to_review"])
 	}
-	if len(roles.asked) != 2 || roles.calls != 1 || modules.calls != 1 || reviews.calls != 1 {
-		t.Errorf("asked %d paths in %d, %d and %d reads, want 2 in one each", len(roles.asked), roles.calls, modules.calls, reviews.calls)
+	if len(roles.asked) != 2 || roles.calls != 1 || modules.calls != 1 || reviews.calls != 1 || readers.calls != 1 {
+		t.Errorf("asked %d paths in %d, %d, %d and %d reads, want 2 in one each", len(roles.asked), roles.calls, modules.calls, reviews.calls, readers.calls)
 	}
 	if reviews.owner != accountID || !slices.Equal(reviews.hubs, []shared.ID{wiki}) || !reviews.now.Equal(now) {
 		t.Errorf("counted for %s in %v at %s, want the caller's own in the Wiki hub now", reviews.owner, reviews.hubs, reviews.now)
+	}
+
+	// The hub's page list needs `items:read`; a token without it learns no count of its pages.
+	reader.Scopes = []string{"containers:read"}
+	out, err = list.invoke(t.Context(), reader, usecase.Input{"expand_viewer": true})
+	if err != nil {
+		t.Fatalf("listing without items:read: %v", err)
+	}
+	if got := out["data"].([]usecase.Output)[0]["viewer"].(usecase.Output)["pages_to_review"]; got != 0 || reviews.calls != 1 {
+		t.Errorf("a token that reads no page was told of %v, in %d reads", got, reviews.calls)
 	}
 
 	out, err = list.invoke(t.Context(), actorFixture(), usecase.Input{})

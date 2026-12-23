@@ -62836,7 +62836,7 @@
               "pages_to_review": {
                 "type": "integer",
                 "minimum": 0,
-                "description": "Pages of the hub the caller owns whose verification ran out; 0 without the Wiki.\n"
+                "description": "Pages of the hub the caller owns and may read whose verification ran out; 0 without the Wiki, and 0 for a token without `items:read`.\n"
               }
             }
           }

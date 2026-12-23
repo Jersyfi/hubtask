@@ -1768,12 +1768,13 @@ type Milestone struct {
 	OpenSince int
 }
 
-// ReviewCounts counts the pages due for review in the hub list's hubs (Container.viewer).
-type ReviewCounts interface {
-	// PagesToReview answers, per hub named, how many of its pages the owner owns whose verification
-	// ran out by `now` (verified_until <= now, as knowledge.Page.DueForReview) - neither trashed,
-	// archived, a template, a daily note nor a post's page. A hub without one is absent.
-	PagesToReview(ctx context.Context, owner shared.ID, hubIDs []shared.ID, now time.Time) (map[shared.ID]int, error)
+// ReviewPages finds the pages due for review in the hub list's hubs (Container.viewer).
+type ReviewPages interface {
+	// PagesToReview answers, per hub named, the pages the owner owns whose verification ran out by
+	// `now` (verified_until <= now, as knowledge.Page.DueForReview) - neither trashed, archived, a
+	// template, a daily note nor a post's page. Whether a restriction lets the owner read one is the
+	// caller's question. A hub without one is absent.
+	PagesToReview(ctx context.Context, owner shared.ID, hubIDs []shared.ID, now time.Time) (map[shared.ID][]shared.ID, error)
 }
 
 // Milestones records and reads the last moment a collection or hub was left with nothing open

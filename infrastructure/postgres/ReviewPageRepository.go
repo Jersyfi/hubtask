@@ -13,19 +13,19 @@ import (
 	"github.com/Jersyfi/hubtask/infrastructure/postgres/sqlc"
 )
 
-// ReviewCountRepository counts the hub list's pages due for review in one grouped statement
-// (db/queries/Page.sql, CountPagesToReviewByHub).
-type ReviewCountRepository struct{}
+// ReviewPageRepository finds the hub list's pages due for review in one statement
+// (db/queries/Page.sql, ListPagesToReviewByHub).
+type ReviewPageRepository struct{}
 
-func NewReviewCountRepository() ReviewCountRepository { return ReviewCountRepository{} }
+func NewReviewPageRepository() ReviewPageRepository { return ReviewPageRepository{} }
 
-var _ repository.ReviewCounts = ReviewCountRepository{}
+var _ repository.ReviewPages = ReviewPageRepository{}
 
 // PagesToReview answers, per hub named, the owner's pages whose verification ran out by now.
-func (ReviewCountRepository) PagesToReview(
+func (ReviewPageRepository) PagesToReview(
 	ctx context.Context, owner shared.ID, hubIDs []shared.ID, now time.Time,
-) (map[shared.ID]int, error) {
-	found := make(map[shared.ID]int, len(hubIDs))
+) (map[shared.ID][]shared.ID, error) {
+	found := make(map[shared.ID][]shared.ID, len(hubIDs))
 	if len(hubIDs) == 0 || owner.IsZero() {
 		return found, nil
 	}
@@ -41,19 +41,23 @@ func (ReviewCountRepository) PagesToReview(
 	if err != nil {
 		return nil, err
 	}
-	rows, err := queries.CountPagesToReviewByHub(ctx, sqlc.CountPagesToReviewByHubParams{
+	rows, err := queries.ListPagesToReviewByHub(ctx, sqlc.ListPagesToReviewByHubParams{
 		HubIds: hubs, OwnerID: ownerID, Now: timestampOf(now),
 	})
 	if err != nil {
 		return nil, shared.ErrUnavailable.WithDetail("postgres.query_failed").
-			WithCause(fmt.Errorf("counting the pages to review by hub: %w", err))
+			WithCause(fmt.Errorf("reading the pages to review by hub: %w", err))
 	}
 	for _, row := range rows {
-		id, err := idFrom(row.HubID)
+		hub, err := idFrom(row.HubID)
 		if err != nil {
 			return nil, err
 		}
-		found[id] = int(row.Pages)
+		page, err := idFrom(row.ID)
+		if err != nil {
+			return nil, err
+		}
+		found[hub] = append(found[hub], page)
 	}
 	return found, nil
 }

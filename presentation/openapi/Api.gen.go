@@ -18552,7 +18552,7 @@ type Container struct {
 	Viewer *struct {
 		ModulesOn []Module `json:"modules_on"`
 
-		// PagesToReview Pages of the hub the caller owns whose verification ran out; 0 without the Wiki.
+		// PagesToReview Pages of the hub the caller owns and may read whose verification ran out; 0 without the Wiki, and 0 for a token without `items:read`.
 		PagesToReview int `json:"pages_to_review"`
 
 		// Role The caller's role at the hub as the access service decides it; null where the caller reads it without a role of their own there.
