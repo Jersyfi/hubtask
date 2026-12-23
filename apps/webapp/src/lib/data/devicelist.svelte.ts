@@ -166,11 +166,16 @@ class DeviceList {
     platform.workspaces.forget(host, installation, back, location.pathname + location.search);
   }
 
-  /** Which of these entries the installation signed, and whether each answers; nothing on failure. */
+  /**
+   * Which of these entries the installation signed, and whether each answers; nothing on failure.
+   * It names no read as stale: the manifest read again would make the open sheet ask again. Nor is
+   * it declared a read, which the engine asks again after a `429`: the question is anonymous and
+   * spends the address's budget for signing in.
+   */
   async #check(entries: readonly string[]): Promise<Map<string, Checked> | undefined> {
     if (entries.length === 0) return new Map();
     try {
-      const answer = await engine.mutate<DeviceListChecked>('POST', CHECK, { entries });
+      const answer = await engine.mutate<DeviceListChecked>('POST', CHECK, { entries }, { invalidates: [] });
       const answers = new Map<string, Checked>();
       for (const each of answer.entries) answers.set(each.entry, { answers: each.answers, host: each.host });
       return answers;

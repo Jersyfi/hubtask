@@ -206,9 +206,14 @@ test('chromium: the current workspace\'s row shows its symbol, the others their 
   await small.page.locator('[data-phone-bar] button.account').click();
   const listed = small.page.getByRole('dialog', { name: 'You' }).locator('[data-workspaces]');
   const current = listed.locator('[aria-current="page"]');
-  await current.locator('img').waitFor({ timeout: 10_000 });
+  await current.locator('img').waitFor({ timeout: 10_000 }).catch((cause) => {
+    throw new Error(`no symbol on the current row; the open sheet asked ${phone.asked.checks.length} times which workspaces answer`, { cause });
+  });
   assert.equal((await current.innerText()).trim(), 'Northwind Studio');
   assert.equal(await listed.locator('img').count(), 1, 'another row drew a picture');
+  // The open sheet asks once which workspaces answer. Asked as a write, the question read every
+  // screen again, the manifest among them, and that asked it again without end.
+  assert.equal(phone.asked.checks.filter((entries) => entries.length === 2).length, 1, 'the open sheet asked more than once');
 });
 
 test('chromium: forgetting takes the workspace off the menu at once and off the installation\'s address (checks 3, 4)', async (t) => {
@@ -273,6 +278,33 @@ test('chromium: an entry whose address changed says so and is only forgotten; a 
   await home.goto(`${INSTALLATION}/workspaces#open=north.localhost`);
   await home.getByRole('heading', { name: 'Your workspaces' }).waitFor();
   assert.equal(new URL(home.url()).host, `localhost:${PORT}`);
+});
+
+// The question is anonymous, so it spends the address's budget for signing in: asked again after a
+// refusal, it would take the next token from a sign-in and hold the list back meanwhile.
+test('chromium: the installation\'s address asks once which workspaces answer, refused by the sign-in\'s limit too', async (t) => {
+  const browser = await sharedChromium(t);
+  const { context } = await device(browser);
+  t.after(() => context.close());
+  const home = await context.newPage();
+  await home.goto(`${INSTALLATION}/`);
+  await home.getByRole('heading', { name: 'No workspace on this device yet' }).waitFor();
+  await home.evaluate((list) => localStorage.setItem('hubtask.workspaces', JSON.stringify(list)), [entryFor('acme.localhost')]);
+
+  let asks = 0;
+  await context.route('**/api/v1/auth/device-list:check', (route) => {
+    asks += 1;
+    return route.fulfill({
+      status: 429, contentType: 'application/problem+json', headers: { 'Retry-After': '1' },
+      json: { type: 'about:blank', title: 'rate_limited', status: 429, code: 'rate_limited', detail_code: 'access.rate_limit_exceeded', params: { level: 'auth' }, request_id: 'e2e-limited' },
+    });
+  });
+  await home.reload();
+  // Asked again, the list would come only after the sixth refusal, five waits of up to 2 s later.
+  await home.getByRole('heading', { name: 'Your workspaces' }).waitFor({ timeout: 30_000 });
+  await home.getByRole('button', { name: 'Forget Acme Ltd on this device' }).waitFor();
+  assert.equal(asks, 1, 'the refused question was asked again');
+  assert.deepEqual(await listAtInstallation(context), [entryFor('acme.localhost')], 'a refusal took a workspace off the list');
 });
 
 test('chromium: in single mode there is no list and no Switch workspace (check 8)', async (t) => {
