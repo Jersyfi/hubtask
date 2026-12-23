@@ -132,10 +132,10 @@ Notes on each:
   §4).
 - **0489, 0495 to 0499** are the page-restore proposal's (`page-restore.md` §3.1, §10, §12.4) and
   are written only for the part the owner releases by point 73: 0489 and 0495 for Part 1, 0496 and
-  0497 for Part 1 with T-2's third outcome, which came true, 0498 and 0499 for Part 2. A number whose part or
-  outcome does not come stays unused. 0489 and 0498 are gate migrations, so their checks are
-  validated by 0495 and 0499, `NO TRANSACTION` files of their own. 0495 to 0499 take the next free
-  numbers after 0494, so no number between moves.
+  0497 for Part 1 with T-2's third outcome, which came true, 0498 and 0499 for Part 2. A number
+  whose part or outcome does not come stays unused. 0489 and 0498 are gate migrations, so their
+  checks are validated by 0495 and 0499, `NO TRANSACTION` files of their own. 0495 to 0499 take the
+  next free numbers after 0494, so no number between moves.
 - **0493** is written only if the measurement of #1795 shows that the judgement dominates.
 - **0494** is built in stage 2, after 0481, and takes a number after the stage 7 ones so that no
   number above moves; it is written only if point 13 chooses option (1).
@@ -754,8 +754,8 @@ Further premises the rework corrected, without a P-number of the concept:
 - 5 — document and section: `offline-sync.md` §13, with the kept live documents;
   `specification-client.md` §3.7, §10.2 to §10.4; `packages/sync-engine/README.md`;
   `known-traps.md:74` removed; `data-catalog.md` rows `idempotency_key` and the kept documents.
-  With point 73: `offline-sync.md` §13 (the generation's rule), `privacy.md` (the erasure's reset),
-  `backup-restore.md` §8 (what `MERGE` and `SELECTIVE` bring back), `versioning-release.md`
+  With point 73: `offline-sync.md` §13 (the generation's rule), `data-protection.md` (the erasure's
+  reset), `backup-restore.md` §8 (what `MERGE` and `SELECTIVE` bring back), `versioning-release.md`
   ("Scheduled contract steps"), a new ADR (`page-restore.md` §8), and `data-catalog.md` row
   `realtime_document`; with Part 2 also `offline-sync.md` §9.6 and `data-catalog.md` rows for the
   device's drafts and `page.live_erasures`.

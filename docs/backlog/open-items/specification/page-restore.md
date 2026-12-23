@@ -332,18 +332,20 @@ cutoff and its `base_seq` where `based_at` is older than the cutoff:
 
 A reset of a generation nothing was written in keeps `based_at`: it ends no history of its own, and
 a page restored again and again with no writer between would otherwise keep the first generation's
-rows for ever. So an earlier generation's text goes 30 days after its reset (`DOCUMENT_HISTORY`,
-under the same holds), whether or not the new generation is ever compacted; its snapshots were
-superseded at the reset and go by the same 30 days.
+rows for ever. So a page's earlier generation goes 30 days after its reset (`DOCUMENT_HISTORY`,
+under the same holds), whether or not the new generation is ever compacted, because its seed is a
+snapshot; its snapshots were superseded at the reset and go by the same 30 days. A board has no
+seed: one reset repeatedly, with writes in between and never compacted, keeps all its ended rows
+until 30 days after the last reset. Nothing goes earlier than 30 days after the reset that ended it.
 
 **The archive** (`db/queries/BackupImport.sql`). The export writes the whole row, so the new
 columns travel. Where the importer says the gate is open, `ImportRealtimeDocument` names
 `base_seq`, `seed_owed` and `based_at` from the archive, `generation` from
 `hubtask_realtime_generation()` and `generation_cause` as `import`, whatever began the archived
 generation: the import is what ends the connections to the row before (§3.6). Where it is closed,
-the row is of generation 0, with base 0, nothing owed, no date and no cause; `TestARestoreWritesBackEveryColumnTheSchemaHolds`
-lists `generation` as left out with "a restore starts a generation of its own". Which modes write
-these rows at all is §3.6.
+the row is of generation 0, with base 0, nothing owed, no date and no cause;
+`TestARestoreWritesBackEveryColumnTheSchemaHolds` lists `generation` as left out with "a restore
+starts a generation of its own". Which modes write these rows at all is §3.6.
 
 ### 3.2 Domain (`core/domain/model/realtime`)
 
@@ -395,15 +397,15 @@ answers the page's written text: the draft's body where a draft waits and `Pendi
   runs `Materialize` in a write unit of work (generation drawn, `owed` = the kind has a seeder).
   Then, in the read-only unit of work, it reads the head; if `!head.Admits(stated)` it answers
   `Opened` with `Moved` true, the cause in `Head.Cause`, and hands out nothing. An `Unannounced`
-  client of a document whose generation is not 0, or with no row, is answered `Writable: false` and handed the document, never
-  `Moved` (P-S5-38). Otherwise it reads the generation's snapshot (`up_to_seq > base_seq`) and the
-  updates after `max(snapshot, base)`, and answers `Head` (the generation is `Head.Generation`, the
-  base `Head.BaseSeq`), `Generations` true, and, for a writer of a generation that owes its seed,
-  `SeedOwed` with `SeedText` from the seeder, read in the same read-only unit of work after the read
-  was authorised. It reads the head once more at the end and starts over where the generation moved
-  or was seeded meanwhile: each statement of the unit of work sees what is committed when it runs
-  (C-170). The read-only decision for an older client
-  is here, not in the adapter (rule 2).
+  client of a document whose generation is not 0, or with no row, is answered `Writable: false` and
+  handed the document, never `Moved` (P-S5-38). Otherwise it reads the generation's snapshot
+  (`up_to_seq > base_seq`) and the updates after `max(snapshot, base)`, and answers `Head` (the
+  generation is `Head.Generation`, the base `Head.BaseSeq`), `Generations` true, and, for a writer
+  of a generation that owes its seed, `SeedOwed` with `SeedText` from the seeder, read in the same
+  read-only unit of work after the read was authorised. It reads the head once more at the end and
+  starts over where the generation moved or was seeded meanwhile: each statement of the unit of work
+  sees what is committed when it runs (C-170). The read-only decision for an older client is here,
+  not in the adapter (rule 2).
 - **`Since(ctx, actor, ref, after) ([]Update, Head, error)`** reads the head after the updates, in
   the same unit of work: while it answers the generation the connection holds, every update is of
   it, and a catch-up sees a new generation before it sends anything (C-170).
@@ -843,8 +845,8 @@ more import code for a history nobody reads. Recommendation: (1). It adds the se
 UC-BAK-06.
 
 **An ADR** records why a generation and not an applied update (§2); its rule goes to
-`docs/architecture/offline-sync.md` §13 and the erasure's to `docs/architecture/privacy.md` in the
-same pull request.
+`docs/architecture/offline-sync.md` §13 and the erasure's to `docs/architecture/data-protection.md`
+in the same pull request.
 
 ## 9. Tests (Part 1), each seen red first
 
@@ -1405,8 +1407,9 @@ with `app.pages.status_too_large` in its status line).
     the generation, the starts through the live editor, the board's teardown and its scene read
     again. Red: the app's unit tests. Before it: T-6.
 12. Measure T-2 and settle its outcome (0496 and 0497 only with its third outcome).
-13. Documents: `offline-sync.md` §13, `privacy.md`, `backup-restore.md` §8, `versioning-release.md`
-    (the scheduled step), the ADR; the use-case sentences of §7 as the owner decides them.
+13. Documents: `offline-sync.md` §13, `data-protection.md` §4, `data-retention.md` §3,
+    `backup-restore.md` §8, `versioning-release.md` (the scheduled step), the ADR; the use-case
+    sentences of §7 as the owner decides them.
 14. Walk `pagehistory`; checkpoint.
 
 ### Part 2 — drafts and kept words on the device, and the erasure count
@@ -1457,6 +1460,6 @@ kept text and with two from two tabs; *Show* open with *Copy text*; *Keep as a n
    Before it: T-6b, T-9.
 4. Removal with the record, the revoked root, the reads at sign-in, the involuntary end and its
    words. Red: the removal tests.
-5. Documents: `offline-sync.md` §13 and §9.6, `privacy.md`; the use-case sentences of §16 as the
-   owner decides them.
+5. Documents: `offline-sync.md` §13 and §9.6, `data-protection.md`; the use-case sentences of §16 as
+   the owner decides them.
 6. Walk `pagehistory` with the drafts; checkpoint.

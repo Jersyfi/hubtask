@@ -408,10 +408,11 @@ left out whole, as the owner decides point 73; 5e waits for 5p1.
 4. **Tried first: the merge library's split of an update** (`yjs` 13.6.33, installed; its
    `encodeStateAsUpdate` writes the whole delete set into every part, `stages/s5.md` P-S5-5). A
    trial in `packages/editor/test/live.test.ts` encodes a difference against a target vector
-   that names every other writer's identifier at its current clock. The design for each outcome (`contract.md` §5.2): it yields one identifier's changes at a
-   time — each part is one identifier's changes, and a part over the bound falls to the next
-   outcome; it cannot cut one identifier's changes — the client sends the person's unsent updates
-   as they were recorded, one by one, without merging them first.
+   that names every other writer's identifier at its current clock. The design for each outcome
+   (`contract.md` §5.2): it yields one identifier's changes at a time — each part is one
+   identifier's changes, and a part over the bound falls to the next outcome; it cannot cut one
+   identifier's changes — the client sends the person's unsent updates as they were recorded, one by
+   one, without merging them first.
 5. Contract: `openRealtimeDocument`'s description (`102` with the last place handed out, the
    relay's stamp); `make generate`.
 6. The realtime adapter: `102` with its one number (red: a reader receives the snapshot, the log
@@ -532,7 +533,8 @@ description (C-8), the design for each outcome written here:
 - **p19. After p2's third outcome, which came true:** 0496 adds the wider snapshot check `NOT
   VALID` and drops the narrower one, 0497 validates it; `MaxSnapshotBytes`, 32 MiB, and the read
   limit follow. Red: a seed of the measured largest state is stored.
-- **p20. Documents:** `offline-sync.md` §13, `privacy.md`, `backup-restore.md` §8,
+- **p20. Documents:** `offline-sync.md` §13, `data-protection.md` §4 (the open editor that writes an
+  erased line back), `data-retention.md` §3 (`DOCUMENT_HISTORY`), `backup-restore.md` §8,
   `versioning-release.md` ("Scheduled contract steps": the next release's first migration raises
   the floor to at least 0489, held by a test in the style of
   `TestTheSlimEntrysContractStepsAreDueOnTime`), the ADR; the use-case sentences of
@@ -570,7 +572,7 @@ is `page-restore.md` Part 2. Left out, 0498 and 0499 stay unused.
 - **q7. Removal** with the record, the revoked root, the reads at sign-in, an end of a session
   nobody chose and its words. Red: the removal tests (`packages/sync-engine/test/replica.test.ts`,
   `apps/webapp/src/lib/data/unsentdocs.test.ts`).
-- **q8. Documents:** `offline-sync.md` §13 and §9.6, `privacy.md`; the use-case sentences of
+- **q8. Documents:** `offline-sync.md` §13 and §9.6, `data-protection.md`; the use-case sentences of
   `page-restore.md` §16 as the owner decides them.
 - **q9. The walk** `pagehistory` with the drafts: the writer with unsaved text gets the draft
   banner; then checkpoint 5p2.
