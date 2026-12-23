@@ -136,10 +136,13 @@ State on 2026-12-23:
   The seventeenth worker: the tenth review whole (`s5.md`, *Reviews*): the question which
   workspaces answer is not asked again after a refusal, the review count is not read offline, a
   `refresh` behind a failed write or push held by tests.
-  Next, exactly: the checkpoint's CI result (`50a8aca4e` was red in the job fixed since); the two
-  pull requests to `main`, each merged once its CI is green: `fix/sync-operation-applied-once`
-  (`d41224501`, `aabdc3659`, `334f279f5`, in this order) and `fix/webapp-account-sheet-asks-once`
-  (`a4569e118`, then `324b00428`); then page restore Part 1 from its step p1. Open under *Not done*:
+  Checkpoint 5a to 5d (2026-12-23): CI run 51227930386 by hand is green in every job on
+  `2958bd91e`; the orchestrator's `make check` is green on `ec2d93096`, whose five commits after
+  that run change the web app, tests and documents and have not seen CI.
+  Next, exactly: the two pull requests to `main`, #2046 and #2047, each merged once its CI is
+  green: `fix/sync-operation-applied-once` (`d41224501`, `aabdc3659`, `334f279f5`) and
+  `fix/webapp-account-sheet-asks-once` (`a4569e118`, then `324b00428`); `main` merged into this
+  branch afterwards; page restore Part 1 from its step p1. Open under *Not done*:
   the focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died,
   the store rewritten per offline keystroke, the server storing an update it cannot apply. For the
   owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not told
