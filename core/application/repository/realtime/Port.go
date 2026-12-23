@@ -15,20 +15,17 @@ import (
 
 // Documents stores each document's update log and its snapshots.
 type Documents interface {
-	// Append writes the update as the document's next one, creating the document on its first,
-	// and answers the place it was given. The head is locked for the transaction, so two writers
-	// of one document are ordered and never share a place.
-	Append(ctx context.Context, ref realtime.Ref, data []byte, author shared.ID, at time.Time) (int64, error)
-
 	// Head answers where the document's log stands; a document never written stands at zero.
 	Head(ctx context.Context, ref realtime.Ref) (realtime.Head, error)
 
-	// Materialize writes the head of a document that has none, at a drawn generation; a document
-	// that has one is left as it stands.
+	// Materialize writes the head of a document that has none, at a drawn generation, or at 0 where
+	// none is kept; a document that has one is left as it stands.
 	Materialize(ctx context.Context, ref realtime.Ref, generation int64, owed bool, at time.Time) error
 
-	// AppendHeld is Append for a writer of one generation, on a document that has a head. False is
-	// a generation that is not the document's, or that still owes its seed: nothing is written.
+	// AppendHeld writes an update of one generation as the document's next one and answers the
+	// place it was given. The head is locked for the transaction, so two writers of one document
+	// are ordered and never share a place. False is a document without a head, a generation that is
+	// not the document's, or one that still owes its seed: nothing is written.
 	AppendHeld(
 		ctx context.Context, ref realtime.Ref, held int64, data []byte, author shared.ID, at time.Time,
 	) (seq int64, stored bool, err error)
@@ -55,14 +52,11 @@ type Documents interface {
 	// Since answers the updates after a place, oldest first, at most limit.
 	Since(ctx context.Context, ref realtime.Ref, after int64, limit int) ([]realtime.Update, error)
 
-	// StoreSnapshot writes a snapshot and marks the updates it covers as compacted at the moment,
-	// and the snapshot it replaces as superseded. Neither is removed here: the history behind a
-	// snapshot goes by retention (DOCUMENT_HISTORY), never by the write that made it redundant.
-	// False is a snapshot at or past this one stored meanwhile.
-	StoreSnapshot(ctx context.Context, ref realtime.Ref, snapshot realtime.Snapshot) (bool, error)
-
-	// StoreSnapshotHeld is StoreSnapshot for a writer of one generation: false is also a generation
-	// that is not the document's.
+	// StoreSnapshotHeld writes a snapshot of one generation, which compacts the updates it covers,
+	// and marks the snapshot it replaces as superseded. Neither is removed here: the history behind
+	// a snapshot goes by retention (DOCUMENT_HISTORY), never by the write that made it redundant.
+	// False is a snapshot at or past this one stored meanwhile, or a generation that is not the
+	// document's.
 	StoreSnapshotHeld(ctx context.Context, ref realtime.Ref, held int64, snapshot realtime.Snapshot) (bool, error)
 
 	// Erase removes the document whole: its log, its snapshots and its head. The owning kind

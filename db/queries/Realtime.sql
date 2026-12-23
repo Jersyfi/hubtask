@@ -1,21 +1,9 @@
 -- Live documents (migration 0237, F-8). The tenant is the transaction's in every statement
 -- (ADR-0010).
 
--- name: OpenRealtimeDocument :exec
--- The head of a document, created on its first update.
-INSERT INTO realtime_document (tenant_id, kind, document_id, created_at, updated_at)
-VALUES (current_tenant_id(), sqlc.arg('kind'), sqlc.arg('document_id'), sqlc.arg('at'), sqlc.arg('at'))
-ON CONFLICT (tenant_id, kind, document_id) DO NOTHING;
-
--- name: AdvanceRealtimeHead :one
--- Takes the next place; the row lock orders two writers of one document.
-UPDATE realtime_document SET head_seq = head_seq + 1, updated_at = sqlc.arg('at')
-WHERE tenant_id = current_tenant_id() AND kind = sqlc.arg('kind') AND document_id = sqlc.arg('document_id')
-RETURNING head_seq;
-
 -- name: AdvanceHeldRealtimeHead :one
--- As AdvanceRealtimeHead, for a writer of the document's own generation only; no row is a
--- generation that moved, or one that still owes its seed.
+-- Takes the next place; the row lock orders two writers of one document. No row is a generation
+-- that is not the document's, or one that still owes its seed.
 UPDATE realtime_document SET head_seq = head_seq + 1, updated_at = sqlc.arg('at')
 WHERE tenant_id = current_tenant_id() AND kind = sqlc.arg('kind') AND document_id = sqlc.arg('document_id')
   AND generation = sqlc.arg('held') AND NOT seed_owed

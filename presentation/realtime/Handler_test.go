@@ -52,7 +52,7 @@ type documents struct {
 	lacking bool
 }
 
-func (d *documents) Open(context.Context, appshared.ActorContext, domain.Ref) (realtimeservice.Opened, error) {
+func (d *documents) Open(context.Context, appshared.ActorContext, domain.Ref, domain.Stated) (realtimeservice.Opened, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return realtimeservice.Opened{
@@ -63,15 +63,15 @@ func (d *documents) Open(context.Context, appshared.ActorContext, domain.Ref) (r
 	}, nil
 }
 
-func (d *documents) Since(_ context.Context, _ appshared.ActorContext, _ domain.Ref, after int64) ([]domain.Update, error) {
+func (d *documents) Since(_ context.Context, _ appshared.ActorContext, _ domain.Ref, after int64) ([]domain.Update, domain.Head, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.asked++
 	if d.ended {
-		return nil, shared.ErrForbidden.WithDetail("realtime.access_ended")
+		return nil, domain.Head{}, shared.ErrForbidden.WithDetail("realtime.access_ended")
 	}
 	if d.off {
-		return nil, module.Set{}.Require(module.Whiteboard)
+		return nil, domain.Head{}, module.Set{}.Require(module.Whiteboard)
 	}
 	var out []domain.Update
 	for _, u := range d.updates {
@@ -79,10 +79,10 @@ func (d *documents) Since(_ context.Context, _ appshared.ActorContext, _ domain.
 			out = append(out, u)
 		}
 	}
-	return out, nil
+	return out, domain.Head{}, nil
 }
 
-func (d *documents) Append(_ context.Context, _ appshared.ActorContext, _ domain.Ref, data []byte) (realtimeservice.Appended, error) {
+func (d *documents) Append(_ context.Context, _ appshared.ActorContext, _ domain.Ref, _ int64, data []byte) (realtimeservice.Appended, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.refusing {
@@ -93,7 +93,7 @@ func (d *documents) Append(_ context.Context, _ appshared.ActorContext, _ domain
 	return realtimeservice.Appended{Seq: seq, CompactionDue: d.due}, nil
 }
 
-func (d *documents) Compact(_ context.Context, _ appshared.ActorContext, _ domain.Ref, upTo int64, _ []byte) error {
+func (d *documents) Compact(_ context.Context, _ appshared.ActorContext, _ domain.Ref, _, upTo int64, _ []byte) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.lacking {

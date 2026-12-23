@@ -25,32 +25,6 @@ type RealtimeRepository struct{}
 // NewRealtimeRepository answers the store.
 func NewRealtimeRepository() RealtimeRepository { return RealtimeRepository{} }
 
-// Append takes the document's next place and writes the update there.
-func (RealtimeRepository) Append(
-	ctx context.Context, ref realtime.Ref, data []byte, author shared.ID, at time.Time,
-) (int64, error) {
-	queries, id, err := realtimeOpen(ctx, ref)
-	if err != nil {
-		return 0, err
-	}
-	stamp := pgtype.Timestamptz{Time: at, Valid: true}
-	if err := queries.OpenRealtimeDocument(ctx, sqlc.OpenRealtimeDocumentParams{
-		Kind: string(ref.Kind), DocumentID: id, At: stamp,
-	}); err != nil {
-		return 0, realtimeFailed("opening the document", err)
-	}
-	seq, err := queries.AdvanceRealtimeHead(ctx, sqlc.AdvanceRealtimeHeadParams{
-		At: stamp, Kind: string(ref.Kind), DocumentID: id,
-	})
-	if err != nil {
-		return 0, realtimeFailed("taking the next place", err)
-	}
-	if err := insertUpdate(ctx, queries, ref, id, realtime.Update{Seq: seq, Data: data, AuthorID: author, At: at}); err != nil {
-		return 0, err
-	}
-	return seq, nil
-}
-
 // Head answers where the log stands; a document never written stands at zero.
 func (RealtimeRepository) Head(ctx context.Context, ref realtime.Ref) (realtime.Head, error) {
 	queries, id, err := realtimeOpen(ctx, ref)
@@ -219,14 +193,9 @@ func (RealtimeRepository) Since(ctx context.Context, ref realtime.Ref, after int
 	})
 }
 
-// StoreSnapshot writes the snapshot of a document of generation 0 and marks the one it replaces.
-// The updates it covers are not touched: an update at or below a snapshot's place is compacted by
-// that (migration 0361).
-func (r RealtimeRepository) StoreSnapshot(ctx context.Context, ref realtime.Ref, snapshot realtime.Snapshot) (bool, error) {
-	return r.StoreSnapshotHeld(ctx, ref, 0, snapshot)
-}
-
-// StoreSnapshotHeld is StoreSnapshot for a writer of one generation.
+// StoreSnapshotHeld writes the generation's snapshot and marks the one it replaces. The updates it
+// covers are not touched: an update at or below a snapshot's place is compacted by that (migration
+// 0361).
 func (RealtimeRepository) StoreSnapshotHeld(
 	ctx context.Context, ref realtime.Ref, held int64, snapshot realtime.Snapshot,
 ) (bool, error) {

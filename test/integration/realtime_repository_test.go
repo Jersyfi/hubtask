@@ -27,7 +27,7 @@ func TestADocumentLogIsOrderedCompactedAndPrunedByRetention(t *testing.T) {
 
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
 		for i := 1; i <= 3; i++ {
-			seq, err := repo.Append(ctx, ref, []byte{byte(i)}, authorA, at)
+			seq, err := appendLive(ctx, repo, ref, []byte{byte(i)}, authorA, at)
 			if err != nil {
 				return err
 			}
@@ -35,11 +35,11 @@ func TestADocumentLogIsOrderedCompactedAndPrunedByRetention(t *testing.T) {
 				t.Errorf("update %d took place %d", i, seq)
 			}
 		}
-		stored, err := repo.StoreSnapshot(ctx, ref, realtime.Snapshot{UpToSeq: 2, State: []byte("ab"), At: at})
+		stored, err := repo.StoreSnapshotHeld(ctx, ref, 0, realtime.Snapshot{UpToSeq: 2, State: []byte("ab"), At: at})
 		if err != nil || !stored {
 			t.Errorf("the snapshot was not stored: %v", err)
 		}
-		again, err := repo.StoreSnapshot(ctx, ref, realtime.Snapshot{UpToSeq: 2, State: []byte("ab"), At: at})
+		again, err := repo.StoreSnapshotHeld(ctx, ref, 0, realtime.Snapshot{UpToSeq: 2, State: []byte("ab"), At: at})
 		if err != nil || again {
 			t.Errorf("a second snapshot at the same place was stored: %v", err)
 		}
@@ -105,10 +105,10 @@ func TestADocumentIsInvisibleToTheWorkspaceNextDoor(t *testing.T) {
 	ref := realtime.Ref{Kind: "page", ID: freshID(t)}
 	at := time.Date(2026, 10, 1, 9, 0, 0, 0, time.UTC)
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
-		if _, err := repo.Append(ctx, ref, []byte{1}, authorA, at); err != nil {
+		if _, err := appendLive(ctx, repo, ref, []byte{1}, authorA, at); err != nil {
 			return err
 		}
-		_, err := repo.StoreSnapshot(ctx, ref, realtime.Snapshot{UpToSeq: 1, State: []byte{1}, At: at})
+		_, err := repo.StoreSnapshotHeld(ctx, ref, 0, realtime.Snapshot{UpToSeq: 1, State: []byte{1}, At: at})
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -135,7 +135,7 @@ func TestADocumentIsInvisibleToTheWorkspaceNextDoor(t *testing.T) {
 			return err
 		}
 		// An append under the same reference opens a document of its own workspace.
-		seq, err := repo.Append(ctx, ref, []byte{2}, authorB, at)
+		seq, err := appendLive(ctx, repo, ref, []byte{2}, authorB, at)
 		if err != nil || seq != 1 {
 			t.Errorf("the workspace next door appended at %d, %v; want its own first place", seq, err)
 		}
@@ -175,10 +175,10 @@ func TestAHubPurgedTakesItsLiveDocuments(t *testing.T) {
 
 	if err := write(ctx, t, tenantA, func(ctx context.Context) error {
 		for _, ref := range refs {
-			if _, err := repo.Append(ctx, ref, []byte{1}, authorA, at); err != nil {
+			if _, err := appendLive(ctx, repo, ref, []byte{1}, authorA, at); err != nil {
 				return err
 			}
-			if _, err := repo.StoreSnapshot(ctx, ref, realtime.Snapshot{UpToSeq: 1, State: []byte{1}, At: at}); err != nil {
+			if _, err := repo.StoreSnapshotHeld(ctx, ref, 0, realtime.Snapshot{UpToSeq: 1, State: []byte{1}, At: at}); err != nil {
 				return err
 			}
 		}
@@ -199,4 +199,18 @@ func TestAHubPurgedTakesItsLiveDocuments(t *testing.T) {
 	if rows := countIn(ctx, t, `SELECT count(*) FROM realtime_snapshot WHERE document_id = $1`, otherPage.String()); rows != 1 {
 		t.Errorf("a page in another hub lost its live document: %d snapshots", rows)
 	}
+}
+
+// appendLive writes an update of a document that keeps no generations, as the service does.
+func appendLive(
+	ctx context.Context, repo postgres.RealtimeRepository, ref realtime.Ref, data []byte, author shared.ID, at time.Time,
+) (int64, error) {
+	if err := repo.Materialize(ctx, ref, 0, false, at); err != nil {
+		return 0, err
+	}
+	seq, stored, err := repo.AppendHeld(ctx, ref, 0, data, author, at)
+	if err == nil && !stored {
+		err = shared.ErrConflict.WithDetail("realtime.generation_moved")
+	}
+	return seq, err
 }

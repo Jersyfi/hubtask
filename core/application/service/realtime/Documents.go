@@ -12,6 +12,7 @@ package realtime
 
 import (
 	"context"
+	"strings"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/realtime"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
@@ -71,6 +72,13 @@ type Locator interface {
 	Locate(ctx context.Context, actor appshared.ActorContext, id shared.ID) (Place, error)
 }
 
+// Seeder is a Locator whose documents start from a text their owner holds: a page's body. It is
+// asked inside a read-only transaction, after the read was authorised. A kind that is none, a
+// whiteboard, starts its documents empty and owes them nothing.
+type Seeder interface {
+	SeedText(ctx context.Context, actor appshared.ActorContext, id shared.ID) (string, error)
+}
+
 // Authorizer records a refusal and answers it as an error; Permits answers without a record, for
 // a question that is not anybody trying anything (whether to offer writing, a connection's
 // re-check after a wake).
@@ -89,6 +97,13 @@ type Documents struct {
 	Modules    ModulesInUse
 	UnitOfWork persistence.UnitOfWork
 	Clock      clock.Clock
+	// Random draws a generation.
+	Random clock.RandomSource
+	// Floor and GateMigration are the release gate of the generations (versioning-release.md §4):
+	// an older binary hands out an earlier generation's rows and stores under none, so no document
+	// starts one until the floor has reached the migration that brought them. A zero gate is closed.
+	Floor         persistence.CompatibilityFloor
+	GateMigration int64
 }
 
 // Opened is what a connection starts from: the snapshot, the updates after it, where the log
@@ -100,10 +115,23 @@ type Opened struct {
 	// More is a log longer past its snapshot than one opening reads; the rest follows with Since.
 	More     bool
 	Writable bool
+	// Generations says that the server keeps generations: the client is told the document's, which
+	// is Head's, and every write names the one it was handed.
+	Generations bool
+	// Moved is a client whose document is not of the store's generation: nothing is handed out.
+	// Head.Cause says what started the one that stands.
+	Moved bool
+	// SeedOwed asks this writer for the generation's seed, made from SeedText.
+	SeedOwed bool
+	SeedText string
 }
 
-// Open authorises the reader and reads the document.
-func (d Documents) Open(ctx context.Context, actor appshared.ActorContext, ref domain.Ref) (Opened, error) {
+// Open authorises the reader and reads the document: the generation's snapshot and the updates
+// after it. Where generations are kept, a writer's opening draws the first one of a document that
+// has none, and a client whose document is of another generation is handed nothing.
+func (d Documents) Open(
+	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, stated domain.Stated,
+) (Opened, error) {
 	place, err := d.locate(ctx, actor, ref)
 	if err != nil {
 		return Opened{}, err
@@ -118,58 +146,138 @@ func (d Documents) Open(ctx context.Context, actor appshared.ActorContext, ref d
 	if err != nil {
 		return Opened{}, err
 	}
-	out := Opened{Writable: writable}
-	err = d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+	kept, err := d.keepsGenerations(ctx)
+	if err != nil {
+		return Opened{}, err
+	}
+	opened, err := d.read(ctx, actor, ref, stated, Opened{Writable: writable, Generations: kept})
+	if err != nil || !kept || !writable || stated.Unannounced() || opened.Head.Exists {
+		return opened, err
+	}
+	if err := d.materialize(ctx, actor, ref); err != nil {
+		return Opened{}, err
+	}
+	return d.read(ctx, actor, ref, stated, Opened{Writable: writable, Generations: kept})
+}
+
+// read fills an opening from the store, in one snapshot of it.
+func (d Documents) read(
+	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, stated domain.Stated, opened Opened,
+) (Opened, error) {
+	err := d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
-		if out.Head, err = d.Store.Head(ctx, ref); err != nil {
+		if opened.Head, err = d.Store.Head(ctx, ref); err != nil {
 			return err
 		}
-		snapshot, found, err := d.Store.Snapshot(ctx, ref, 0)
+		if opened.Generations {
+			if err := d.admit(ctx, actor, ref, stated, &opened); err != nil || opened.Moved {
+				return err
+			}
+		}
+		snapshot, found, err := d.Store.Snapshot(ctx, ref, opened.Head.BaseSeq)
 		if err != nil {
 			return err
 		}
-		after := int64(0)
+		after := opened.Head.BaseSeq
 		if found {
-			out.Snapshot, after = &snapshot, snapshot.UpToSeq
+			opened.Snapshot, after = &snapshot, snapshot.UpToSeq
 		}
-		out.Updates, err = d.Store.Since(ctx, ref, after, domain.MaxOpenUpdates)
+		opened.Updates, err = d.Store.Since(ctx, ref, after, domain.MaxOpenUpdates)
 		return err
 	})
 	if err != nil {
 		return Opened{}, err
 	}
-	out.More = len(out.Updates) == domain.MaxOpenUpdates
-	return out, nil
+	opened.More = len(opened.Updates) == domain.MaxOpenUpdates
+	return opened, nil
+}
+
+// admit judges what the client's document holds against the store's, and hands a writer of an
+// owed generation the text to seed it from. A client of an earlier release is never told that a
+// generation moved before it opened: it reads the document, and writes it only at generation 0.
+func (d Documents) admit(
+	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, stated domain.Stated, opened *Opened,
+) error {
+	if stated.Unannounced() {
+		opened.Writable = opened.Writable && opened.Head.Exists && opened.Head.Admits(stated, false)
+		return nil
+	}
+	text := ""
+	if seeder, seeds := d.seeder(ref); seeds && opened.Head.SeedOwed && opened.Writable {
+		var err error
+		if text, err = seeder.SeedText(ctx, actor, ref.ID); err != nil {
+			return err
+		}
+	}
+	if !opened.Head.Admits(stated, strings.TrimSpace(text) == "") {
+		opened.Moved = true
+		return nil
+	}
+	if opened.Head.SeedOwed && opened.Writable {
+		opened.SeedOwed, opened.SeedText = true, text
+	}
+	return nil
+}
+
+// materialize draws the first generation of a document that has no row; of two writers opening at
+// once the first one's stands.
+func (d Documents) materialize(ctx context.Context, actor appshared.ActorContext, ref domain.Ref) error {
+	_, seeds := d.seeder(ref)
+	return d.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		return d.Store.Materialize(ctx, ref, d.draw(), seeds, d.Clock.Now())
+	})
+}
+
+func (d Documents) seeder(ref domain.Ref) (Seeder, bool) {
+	seeder, seeds := d.Kinds[ref.Kind].(Seeder)
+	return seeder, seeds
+}
+
+// draw answers a generation; 0, the generation of a document made before they were kept, is never
+// drawn.
+func (d Documents) draw() int64 { return int64(d.Random.IntN(int(domain.MaxGeneration))) + 1 }
+
+// keepsGenerations reports whether the release gate is open.
+func (d Documents) keepsGenerations(ctx context.Context) (bool, error) {
+	if d.Floor == nil || d.GateMigration == 0 {
+		return false, nil
+	}
+	return d.Floor.Reached(ctx, d.GateMigration)
 }
 
 // Since answers the updates after a place, for a connection woken by a write or catching up. The
 // product and the reader are asked again, the reader without a record: a product switched off or
 // access ended while connected ends the connection on the next update rather than at the next
-// opening.
+// opening. The head is of the same moment: updates of a generation the connection does not hold are
+// not its document's.
 func (d Documents) Since(
 	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, after int64,
-) ([]domain.Update, error) {
+) ([]domain.Update, domain.Head, error) {
 	place, err := d.locate(ctx, actor, ref)
 	if err != nil {
-		return nil, err
+		return nil, domain.Head{}, err
 	}
 	if err := d.productOn(ctx, actor, place); err != nil {
-		return nil, err
+		return nil, domain.Head{}, err
 	}
 	may, err := d.Authorizer.Permits(ctx, actor, d.request(ref, place, place.Read, DocumentReadAction, documentsRead))
 	if err != nil {
-		return nil, err
+		return nil, domain.Head{}, err
 	}
 	if !may {
-		return nil, shared.ErrForbidden.WithDetail("realtime.access_ended")
+		return nil, domain.Head{}, shared.ErrForbidden.WithDetail("realtime.access_ended")
 	}
 	var updates []domain.Update
+	var head domain.Head
 	err = d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
-		updates, err = d.Store.Since(ctx, ref, after, domain.MaxOpenUpdates)
+		if head, err = d.Store.Head(ctx, ref); err != nil {
+			return err
+		}
+		updates, err = d.Store.Since(ctx, ref, max(after, head.BaseSeq), domain.MaxOpenUpdates)
 		return err
 	})
-	return updates, err
+	return updates, head, err
 }
 
 // Appended is where an update landed, and whether the writer should send a snapshot.
@@ -181,17 +289,22 @@ type Appended struct {
 	Overdue bool
 }
 
-// Append stores one update from a writer, unless the editors could not read it
-// (realtime.update_unreadable) or the log has reached domain.MaxUncompacted without a snapshot:
-// then it is refused (realtime.compaction_overdue) and nothing is stored.
+// Append stores one update from a writer of the generation it was handed, 0 where it was told none,
+// unless the editors could not read it (realtime.update_unreadable), the document is of another
+// generation or owes its seed (realtime.generation_moved), or the log has reached
+// domain.MaxUncompacted without a snapshot (realtime.compaction_overdue): then nothing is stored. An
+// update of nothing is answered as stored and takes no place.
 func (d Documents) Append(
-	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, data []byte,
+	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held int64, data []byte,
 ) (Appended, error) {
 	if err := domain.CheckUpdate(data); err != nil {
 		return Appended{}, err
 	}
 	if err := d.authorizeWrite(ctx, actor, ref); err != nil {
 		return Appended{}, err
+	}
+	if domain.IsEmptyUpdate(data) {
+		return Appended{}, nil
 	}
 	if _, err := ReadCoverage(data); err != nil {
 		return Appended{}, err
@@ -202,25 +315,67 @@ func (d Documents) Append(
 		if err != nil {
 			return err
 		}
+		if head.Generation != held {
+			return generationMoved(head)
+		}
 		if err := head.CheckAppend(); err != nil {
 			return err
 		}
-		seq, err := d.Store.Append(ctx, ref, data, actor.AccountID, d.Clock.Now())
+		now := d.Clock.Now()
+		if !head.Exists {
+			// Generation 0: the gate is closed, or opened under this connection.
+			if err := d.Store.Materialize(ctx, ref, 0, false, now); err != nil {
+				return err
+			}
+		}
+		seq, stored, err := d.Store.AppendHeld(ctx, ref, held, data, actor.AccountID, now)
 		if err != nil {
 			return err
 		}
-		after := domain.Head{Seq: seq, SnapshotSeq: head.SnapshotSeq}
-		out = Appended{Seq: seq, CompactionDue: after.CompactionDue(), Overdue: after.Overdue()}
+		if !stored {
+			return d.moved(ctx, ref)
+		}
+		head.Seq = seq
+		out = Appended{Seq: seq, CompactionDue: head.CompactionDue(), Overdue: head.Overdue()}
 		return nil
 	})
 	return out, err
 }
 
-// Compact stores a writer's snapshot of the document up to an update, unless it lacks part of what
+// Seed stores a writer's state as the first of the generation that owes one, and answers its place.
+// The second of two is refused (realtime.generation_moved): its client discards what it seeded.
+func (d Documents) Seed(
+	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held int64, state []byte,
+) (int64, error) {
+	if err := domain.CheckSeed(state); err != nil {
+		return 0, err
+	}
+	if err := d.authorizeWrite(ctx, actor, ref); err != nil {
+		return 0, err
+	}
+	if _, err := ReadCoverage(state); err != nil {
+		return 0, err
+	}
+	var seq int64
+	err := d.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		var stored bool
+		var err error
+		if seq, stored, err = d.Store.Seed(ctx, ref, held, state, d.Clock.Now()); err != nil {
+			return err
+		}
+		if !stored {
+			return d.moved(ctx, ref)
+		}
+		return nil
+	})
+	return seq, err
+}
+
+// Compact stores a writer's snapshot of its generation up to an update, unless it lacks part of what
 // the log held up to there (realtime.snapshot_incomplete). The updates it covers stay until the
 // history's retention period has passed (DOCUMENT_HISTORY).
 func (d Documents) Compact(
-	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, upTo int64, state []byte,
+	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held, upTo int64, state []byte,
 ) error {
 	if err := d.authorizeWrite(ctx, actor, ref); err != nil {
 		return err
@@ -231,34 +386,94 @@ func (d Documents) Compact(
 		if err != nil {
 			return err
 		}
-		if err := domain.CheckSnapshot(snapshot, head.Seq, head.SnapshotSeq); err != nil {
+		if head.Generation != held {
+			return generationMoved(head)
+		}
+		if err := domain.CheckSnapshot(snapshot, head.Seq, head.Covered()); err != nil {
 			return err
 		}
-		log, err := d.logUpTo(ctx, ref, head.SnapshotSeq, upTo)
+		log, err := d.logUpTo(ctx, ref, head, upTo)
 		if err != nil {
 			return err
 		}
 		if err := CheckCovers(state, log); err != nil {
 			return err
 		}
-		stored, err := d.Store.StoreSnapshot(ctx, ref, snapshot)
-		if err != nil {
+		stored, err := d.Store.StoreSnapshotHeld(ctx, ref, held, snapshot)
+		if err != nil || stored {
 			return err
 		}
-		if !stored {
-			return shared.ErrVersionConflict.WithDetail("realtime.snapshot_superseded")
+		if head, err = d.Store.Head(ctx, ref); err != nil {
+			return err
 		}
-		return nil
+		if head.Generation != held {
+			return generationMoved(head)
+		}
+		return shared.ErrVersionConflict.WithDetail("realtime.snapshot_superseded")
 	})
 }
 
-// logUpTo reads what the held snapshot and the updates after it up to a place cover, a page at a
-// time. A row the editors could not read - stored before updates were checked - holds nothing an
+// Reset starts a new generation of a document whose owner's text another use case just replaced, in
+// that use case's unit of work: it authorised the write and holds the owner's lock, and nothing is
+// authorised here. An erasure leaves nothing of the generations before. Behind a closed gate a
+// document has no generation to start; an erasure removes it whole.
+func (d Documents) Reset(ctx context.Context, ref domain.Ref, cause domain.Cause) error {
+	kept, err := d.keepsGenerations(ctx)
+	if err != nil {
+		return err
+	}
+	if !kept {
+		if cause == domain.CauseErasure {
+			return d.Store.Erase(ctx, ref)
+		}
+		return nil
+	}
+	_, seeds := d.seeder(ref)
+	generation, now := d.draw(), d.Clock.Now()
+	base, reset, err := d.Store.Reset(ctx, ref, generation, seeds, cause, now)
+	if err == nil && !reset {
+		// The draw is the generation held; the next number is not.
+		base, reset, err = d.Store.Reset(ctx, ref, generation%domain.MaxGeneration+1, seeds, cause, now)
+	}
+	if err != nil {
+		return err
+	}
+	if !reset {
+		return d.moved(ctx, ref)
+	}
+	if cause == domain.CauseErasure {
+		return d.Store.EraseHistory(ctx, ref, base)
+	}
+	return nil
+}
+
+// Generation answers a document's head to another use case that holds a save to its generation, in
+// that use case's unit of work.
+func (d Documents) Generation(ctx context.Context, ref domain.Ref) (domain.Head, error) {
+	return d.Store.Head(ctx, ref)
+}
+
+// moved is the refusal of a write whose generation ended while it was stored.
+func (d Documents) moved(ctx context.Context, ref domain.Ref) error {
+	head, err := d.Store.Head(ctx, ref)
+	if err != nil {
+		return err
+	}
+	return generationMoved(head)
+}
+
+func generationMoved(head domain.Head) error {
+	return shared.ErrConflict.WithDetail("realtime.generation_moved").
+		WithParams(map[string]string{"cause": string(head.Cause)})
+}
+
+// logUpTo reads what the generation's snapshot and the updates after it up to a place cover, a page
+// at a time. A row the editors could not read - stored before updates were checked - holds nothing an
 // editor applied, so it asks nothing of a snapshot.
-func (d Documents) logUpTo(ctx context.Context, ref domain.Ref, snapshotSeq, upTo int64) (Coverage, error) {
+func (d Documents) logUpTo(ctx context.Context, ref domain.Ref, head domain.Head, upTo int64) (Coverage, error) {
 	var log Coverage
-	if snapshotSeq > 0 {
-		held, found, err := d.Store.Snapshot(ctx, ref, 0)
+	if head.SnapshotSeq > head.BaseSeq {
+		held, found, err := d.Store.Snapshot(ctx, ref, head.BaseSeq)
 		if err != nil {
 			return log, err
 		}
@@ -266,7 +481,7 @@ func (d Documents) logUpTo(ctx context.Context, ref domain.Ref, snapshotSeq, upT
 			log.Add(c)
 		}
 	}
-	for after := snapshotSeq; after < upTo; {
+	for after := head.Covered(); after < upTo; {
 		updates, err := d.Store.Since(ctx, ref, after, domain.MaxOpenUpdates)
 		if err != nil {
 			return log, err

@@ -46807,7 +46807,8 @@ type ClientInterface interface {
 	//
 	// A connection whose generation is not the document's, at its opening or later, is closed
 	// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
-	// `restore`, `discard`, `import` or `erasure`; the client opens again with an empty
+	// `restore`, `discard`, `import` or `erasure`, or nothing for a document's first
+	// generation; the client opens again with an empty
 	// document. A connection that offered no generation is closed with code 4403 and the same
 	// reason when the document's generation moves under it.
 	//
@@ -70552,7 +70553,8 @@ func (c *Client) ReadQuotas(ctx context.Context, reqEditors ...RequestEditorFn) 
 //
 // A connection whose generation is not the document's, at its opening or later, is closed
 // with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
-// `restore`, `discard`, `import` or `erasure`; the client opens again with an empty
+// `restore`, `discard`, `import` or `erasure`, or nothing for a document's first
+// generation; the client opens again with an empty
 // document. A connection that offered no generation is closed with code 4403 and the same
 // reason when the document's generation moves under it.
 //
@@ -132568,7 +132570,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// A connection whose generation is not the document's, at its opening or later, is closed
 	// with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
-	// `restore`, `discard`, `import` or `erasure`; the client opens again with an empty
+	// `restore`, `discard`, `import` or `erasure`, or nothing for a document's first
+	// generation; the client opens again with an empty
 	// document. A connection that offered no generation is closed with code 4403 and the same
 	// reason when the document's generation moves under it.
 	//
@@ -199599,7 +199602,8 @@ func (c *ClientWithResponses) ReadQuotasWithResponse(ctx context.Context, reqEdi
 //
 // A connection whose generation is not the document's, at its opening or later, is closed
 // with code 4409 and the reason `realtime.generation_moved:<cause>`, the cause being
-// `restore`, `discard`, `import` or `erasure`; the client opens again with an empty
+// `restore`, `discard`, `import` or `erasure`, or nothing for a document's first
+// generation; the client opens again with an empty
 // document. A connection that offered no generation is closed with code 4403 and the same
 // reason when the document's generation moves under it.
 //

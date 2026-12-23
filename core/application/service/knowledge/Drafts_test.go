@@ -177,6 +177,38 @@ func TestASpaceWithDraftsPublishesWhatItsWritersPrepared(t *testing.T) {
 	}
 }
 
+// A page's live document starts from what its writers last wrote: the draft where one waits, else
+// the page itself - and no draft left over in a space that keeps none.
+func TestALiveDocumentStartsFromWhatTheWritersLastWrote(t *testing.T) {
+	f := draftsFixture()
+	ctx := context.Background()
+	seed := func(id shared.ID) string {
+		t.Helper()
+		text, err := (Locator{Space: f.space}).SeedText(ctx, as(anna), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return text
+	}
+	page := f.create(t, anna, hub, "", "Handbook", "v1")
+	leftover := domain.Draft{TenantID: page.TenantID, PageID: page.ID, Title: page.Title, Body: "left over"}
+	f.space.Drafting.Drafts.(*draftStore).drafts[page.ID] = leftover
+	if got := seed(page.ID); got != "v1" {
+		t.Errorf("in a space without drafts the document starts from %q, want the page's body", got)
+	}
+
+	if _, err := (SetSpaceDrafts{Space: f.space}).Execute(ctx, as(anna), SetSpaceDraftsCommand{HubID: hub, Drafts: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := seed(page.ID); got != "left over" {
+		t.Errorf("with a draft waiting the document starts from %q, want the draft's body", got)
+	}
+	unpublished := f.create(t, anna, hub, "", "New", "mine")
+	if got := seed(unpublished.ID); got != "mine" {
+		t.Errorf("a page never published starts from %q, want its own body", got)
+	}
+}
+
 // UC-DOC-15 check 2: bringing an older version back is a change to a published page's title and
 // body, so in a space with drafts it waits in the draft - readers keep reading what was published.
 func TestARestoredVersionWaitsInTheDraft(t *testing.T) {

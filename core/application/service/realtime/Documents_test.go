@@ -61,10 +61,6 @@ func (m *memory) put(data []byte, author shared.ID, at time.Time) int64 {
 
 func (m *memory) holds(held int64) bool { return m.head.Exists && m.head.Generation == held }
 
-func (m *memory) Append(_ context.Context, _ domain.Ref, data []byte, author shared.ID, at time.Time) (int64, error) {
-	return m.put(data, author, at), nil
-}
-
 func (m *memory) Head(context.Context, domain.Ref) (domain.Head, error) { return m.head, nil }
 
 func (m *memory) Materialize(_ context.Context, _ domain.Ref, generation int64, owed bool, _ time.Time) error {
@@ -127,10 +123,6 @@ func (m *memory) Since(_ context.Context, _ domain.Ref, after int64, limit int) 
 		}
 	}
 	return out, nil
-}
-
-func (m *memory) StoreSnapshot(ctx context.Context, ref domain.Ref, snapshot domain.Snapshot) (bool, error) {
-	return m.StoreSnapshotHeld(ctx, ref, 0, snapshot)
 }
 
 func (m *memory) StoreSnapshotHeld(_ context.Context, _ domain.Ref, held int64, snapshot domain.Snapshot) (bool, error) {
@@ -209,7 +201,7 @@ var page = domain.Ref{Kind: "page", ID: document}
 func TestAWriterAppendsInOrderAndAReaderOpensFromTheSnapshot(t *testing.T) {
 	docs, store, _ := documents(service.PermissionRead, service.PermissionWriteItems)
 	for i := range 4 {
-		appended, err := docs.Append(t.Context(), reader(), page, edit(i))
+		appended, err := docs.Append(t.Context(), reader(), page, 0, edit(i))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -217,11 +209,11 @@ func TestAWriterAppendsInOrderAndAReaderOpensFromTheSnapshot(t *testing.T) {
 			t.Fatalf("update %d landed at %d", i+1, appended.Seq)
 		}
 	}
-	if err := docs.Compact(t.Context(), reader(), page, 3, state(3)); err != nil {
+	if err := docs.Compact(t.Context(), reader(), page, 0, 3, state(3)); err != nil {
 		t.Fatal(err)
 	}
 
-	opened, err := docs.Open(t.Context(), reader(), page)
+	opened, err := docs.Open(t.Context(), reader(), page, domain.StatedNone())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,18 +238,18 @@ func TestAWriterAppendsInOrderAndAReaderOpensFromTheSnapshot(t *testing.T) {
 func TestAReaderMayOpenButNotWrite(t *testing.T) {
 	docs, store, g := documents(service.PermissionRead)
 
-	opened, err := docs.Open(t.Context(), reader(), page)
+	opened, err := docs.Open(t.Context(), reader(), page, domain.StatedNone())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if opened.Writable {
 		t.Error("a reader was offered writing")
 	}
-	_, err = docs.Append(t.Context(), reader(), page, edit(0))
+	_, err = docs.Append(t.Context(), reader(), page, 0, edit(0))
 	if !errors.Is(err, shared.ErrForbidden) {
 		t.Errorf("a reader's update answered %v, want forbidden", err)
 	}
-	if err := docs.Compact(t.Context(), reader(), page, 1, state(1)); !errors.Is(err, shared.ErrForbidden) {
+	if err := docs.Compact(t.Context(), reader(), page, 0, 1, state(1)); !errors.Is(err, shared.ErrForbidden) {
 		t.Errorf("a reader's snapshot answered %v, want forbidden", err)
 	}
 	if len(store.updates) != 0 || g.refused != 2 {
@@ -269,7 +261,7 @@ func TestAReaderMayOpenButNotWrite(t *testing.T) {
 func TestSomebodyWithoutReadIsRefusedAndRecorded(t *testing.T) {
 	docs, _, g := documents()
 
-	if _, err := docs.Open(t.Context(), reader(), page); !errors.Is(err, shared.ErrForbidden) {
+	if _, err := docs.Open(t.Context(), reader(), page, domain.StatedNone()); !errors.Is(err, shared.ErrForbidden) {
 		t.Errorf("open answered %v, want forbidden", err)
 	}
 	if g.refused != 1 {
@@ -279,23 +271,23 @@ func TestSomebodyWithoutReadIsRefusedAndRecorded(t *testing.T) {
 
 func TestAccessEndedWhileConnectedEndsTheCatchUp(t *testing.T) {
 	docs, _, g := documents(service.PermissionRead, service.PermissionWriteItems)
-	if _, err := docs.Append(t.Context(), reader(), page, edit(0)); err != nil {
+	if _, err := docs.Append(t.Context(), reader(), page, 0, edit(0)); err != nil {
 		t.Fatal(err)
 	}
-	updates, err := docs.Since(t.Context(), reader(), page, 0)
+	updates, _, err := docs.Since(t.Context(), reader(), page, 0)
 	if err != nil || len(updates) != 1 {
 		t.Fatalf("catching up answered %v, %v", updates, err)
 	}
 
 	delete(g.held, service.PermissionRead)
-	if _, err := docs.Since(t.Context(), reader(), page, 0); !errors.Is(err, shared.ErrForbidden) {
+	if _, _, err := docs.Since(t.Context(), reader(), page, 0); !errors.Is(err, shared.ErrForbidden) {
 		t.Errorf("catching up after access ended answered %v, want forbidden", err)
 	}
 }
 
 func TestAnUnknownKindIsNotFound(t *testing.T) {
 	docs, _, _ := documents(service.PermissionRead)
-	_, err := docs.Open(t.Context(), reader(), domain.Ref{Kind: "whiteboard", ID: document})
+	_, err := docs.Open(t.Context(), reader(), domain.Ref{Kind: "whiteboard", ID: document}, domain.StatedNone())
 	if !errors.Is(err, shared.ErrNotFound) {
 		t.Errorf("an unregistered kind answered %v, want not found", err)
 	}
@@ -304,24 +296,24 @@ func TestAnUnknownKindIsNotFound(t *testing.T) {
 func TestASnapshotPastTheHeadOrBehindTheLastIsRefused(t *testing.T) {
 	docs, _, _ := documents(service.PermissionRead, service.PermissionWriteItems)
 	for range 3 {
-		if _, err := docs.Append(t.Context(), reader(), page, edit(0)); err != nil {
+		if _, err := docs.Append(t.Context(), reader(), page, 0, edit(0)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := docs.Compact(t.Context(), reader(), page, 4, state(4)); !errors.Is(err, shared.ErrValidation) {
+	if err := docs.Compact(t.Context(), reader(), page, 0, 4, state(4)); !errors.Is(err, shared.ErrValidation) {
 		t.Errorf("a snapshot past the head answered %v", err)
 	}
-	if err := docs.Compact(t.Context(), reader(), page, 2, state(2)); err != nil {
+	if err := docs.Compact(t.Context(), reader(), page, 0, 2, state(2)); err != nil {
 		t.Fatal(err)
 	}
-	if err := docs.Compact(t.Context(), reader(), page, 2, state(2)); !errors.Is(err, shared.ErrVersionConflict) {
+	if err := docs.Compact(t.Context(), reader(), page, 0, 2, state(2)); !errors.Is(err, shared.ErrVersionConflict) {
 		t.Errorf("a second snapshot at the same place answered %v, want a conflict", err)
 	}
 }
 
 func TestAnOversizedUpdateIsRefusedBeforeAnythingIsAsked(t *testing.T) {
 	docs, _, g := documents(service.PermissionRead, service.PermissionWriteItems)
-	_, err := docs.Append(t.Context(), reader(), page, make([]byte, domain.MaxUpdateBytes+1))
+	_, err := docs.Append(t.Context(), reader(), page, 0, make([]byte, domain.MaxUpdateBytes+1))
 	if !errors.Is(err, shared.ErrValidation) || len(g.asked) != 0 {
 		t.Errorf("an oversized update answered %v after %d questions", err, len(g.asked))
 	}
@@ -332,7 +324,7 @@ func TestTheWriterIsToldWhenCompactionIsDue(t *testing.T) {
 	var last Appended
 	for range domain.CompactAfter {
 		var err error
-		if last, err = docs.Append(t.Context(), reader(), page, edit(0)); err != nil {
+		if last, err = docs.Append(t.Context(), reader(), page, 0, edit(0)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -375,7 +367,7 @@ func TestAPresenceOnlyDocumentIsOpenedButNeverWritten(t *testing.T) {
 	}
 	ref := domain.Ref{Kind: "entry", ID: entry}
 
-	opened, err := docs.Open(t.Context(), reader(), ref)
+	opened, err := docs.Open(t.Context(), reader(), ref, domain.StatedNone())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,10 +377,10 @@ func TestAPresenceOnlyDocumentIsOpenedButNeverWritten(t *testing.T) {
 	if len(g.requests) != 1 || g.requests[0].On != subject {
 		t.Errorf("the opening asked %+v, want one request naming the entry", g.requests)
 	}
-	if _, err := docs.Append(t.Context(), reader(), ref, edit(0)); !errors.Is(err, shared.ErrForbidden) {
+	if _, err := docs.Append(t.Context(), reader(), ref, 0, edit(0)); !errors.Is(err, shared.ErrForbidden) {
 		t.Errorf("an update to a presence-only document answered %v, want forbidden", err)
 	}
-	if err := docs.Compact(t.Context(), reader(), ref, 1, state(1)); !errors.Is(err, shared.ErrForbidden) {
+	if err := docs.Compact(t.Context(), reader(), ref, 0, 1, state(1)); !errors.Is(err, shared.ErrForbidden) {
 		t.Errorf("a snapshot of a presence-only document answered %v, want forbidden", err)
 	}
 	if len(store.updates) != 0 || len(store.snapshots) != 0 {
@@ -403,14 +395,14 @@ func TestALogNobodyCompactsRefusesUpdatesUntilASnapshot(t *testing.T) {
 	for seq := 1; seq <= domain.MaxUncompacted; seq++ {
 		store.put(edit(seq-1), account, now)
 	}
-	_, err := docs.Append(t.Context(), reader(), page, edit(0))
+	_, err := docs.Append(t.Context(), reader(), page, 0, edit(0))
 	if !errors.Is(err, shared.ErrConflict) || len(store.updates) != domain.MaxUncompacted {
 		t.Fatalf("appended past the ceiling: %v, %d updates", err, len(store.updates))
 	}
-	if err := docs.Compact(t.Context(), reader(), page, domain.MaxUncompacted, state(domain.MaxUncompacted)); err != nil {
+	if err := docs.Compact(t.Context(), reader(), page, 0, domain.MaxUncompacted, state(domain.MaxUncompacted)); err != nil {
 		t.Fatal(err)
 	}
-	appended, err := docs.Append(t.Context(), reader(), page, edit(0))
+	appended, err := docs.Append(t.Context(), reader(), page, 0, edit(0))
 	if err != nil || appended.Seq != domain.MaxUncompacted+1 || appended.CompactionDue || appended.Overdue {
 		t.Fatalf("after the snapshot: %+v %v", appended, err)
 	}
@@ -419,7 +411,7 @@ func TestALogNobodyCompactsRefusesUpdatesUntilASnapshot(t *testing.T) {
 	for seq := 1; seq < domain.BacklogAlarm; seq++ {
 		store.put(edit(seq-1), account, now)
 	}
-	if appended, err := docs.Append(t.Context(), reader(), page, edit(0)); err != nil || !appended.Overdue || !appended.CompactionDue {
+	if appended, err := docs.Append(t.Context(), reader(), page, 0, edit(0)); err != nil || !appended.Overdue || !appended.CompactionDue {
 		t.Fatalf("past the alarm: %+v %v", appended, err)
 	}
 }
@@ -443,30 +435,30 @@ func state(n int) []byte {
 func TestASnapshotThatLacksPartOfTheLogIsNotStored(t *testing.T) {
 	docs, store, _ := documents(service.PermissionRead, service.PermissionWriteItems)
 	for i := range 4 {
-		if _, err := docs.Append(t.Context(), reader(), page, edit(i)); err != nil {
+		if _, err := docs.Append(t.Context(), reader(), page, 0, edit(i)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	err := docs.Compact(t.Context(), reader(), page, 3, state(2))
+	err := docs.Compact(t.Context(), reader(), page, 0, 3, state(2))
 	if !errors.Is(err, shared.ErrValidation) || len(store.snapshots) != 0 {
 		t.Fatalf("a snapshot without the third update: %v, stored %v", err, store.snapshots)
 	}
 	// More than the log up to its place is a writer's words not yet sent.
-	if err := docs.Compact(t.Context(), reader(), page, 3, state(4)); err != nil {
+	if err := docs.Compact(t.Context(), reader(), page, 0, 3, state(4)); err != nil {
 		t.Fatal(err)
 	}
 	// The next one is held to the stored snapshot too, not only to the updates after it.
-	if _, err := docs.Append(t.Context(), reader(), page, edit(4)); err != nil {
+	if _, err := docs.Append(t.Context(), reader(), page, 0, edit(4)); err != nil {
 		t.Fatal(err)
 	}
-	if err := docs.Compact(t.Context(), reader(), page, 5, edit(4)); !errors.Is(err, shared.ErrValidation) {
+	if err := docs.Compact(t.Context(), reader(), page, 0, 5, edit(4)); !errors.Is(err, shared.ErrValidation) {
 		t.Fatalf("a snapshot of only the last update: %v", err)
 	}
 }
 
 func TestAnUpdateTheEditorsCouldNotReadIsNotStored(t *testing.T) {
 	docs, store, _ := documents(service.PermissionRead, service.PermissionWriteItems)
-	if _, err := docs.Append(t.Context(), reader(), page, []byte("not an update")); !errors.Is(err, shared.ErrValidation) {
+	if _, err := docs.Append(t.Context(), reader(), page, 0, []byte("not an update")); !errors.Is(err, shared.ErrValidation) {
 		t.Fatalf("appended garbage: %v", err)
 	}
 	if len(store.updates) != 0 {
@@ -474,7 +466,7 @@ func TestAnUpdateTheEditorsCouldNotReadIsNotStored(t *testing.T) {
 	}
 	// A row stored before updates were read holds nothing an editor applied.
 	store.put([]byte{1}, account, now)
-	if err := docs.Compact(t.Context(), reader(), page, 1, state(0)); err != nil {
+	if err := docs.Compact(t.Context(), reader(), page, 0, 1, state(0)); err != nil {
 		t.Fatalf("an unreadable row asked something of the snapshot: %v", err)
 	}
 }
@@ -508,13 +500,13 @@ func TestAWhiteboardsLiveDocumentIsRefusedWhereWhiteboardsIsOff(t *testing.T) {
 	ref := domain.Ref{Kind: "whiteboard", ID: document}
 
 	var refusal *shared.Error
-	if _, err := docs.Open(t.Context(), reader(), ref); !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode {
+	if _, err := docs.Open(t.Context(), reader(), ref, domain.StatedNone()); !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode {
 		t.Fatalf("opening a board with Whiteboards off answered %v, want module.off", err)
 	}
 	if refusal.Params["module"] != string(module.Whiteboard) {
 		t.Errorf("the refusal names %v, want WHITEBOARD", refusal.Params)
 	}
-	if _, err := docs.Append(t.Context(), reader(), ref, edit(0)); !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode {
+	if _, err := docs.Append(t.Context(), reader(), ref, 0, edit(0)); !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode {
 		t.Fatalf("an update to a board with Whiteboards off answered %v, want module.off", err)
 	}
 	if len(store.updates) != 0 {
@@ -526,10 +518,10 @@ func TestAWhiteboardsLiveDocumentIsRefusedWhereWhiteboardsIsOff(t *testing.T) {
 		}
 	}
 
-	if _, err := docs.Open(t.Context(), reader(), page); err != nil {
+	if _, err := docs.Open(t.Context(), reader(), page, domain.StatedNone()); err != nil {
 		t.Fatalf("a note's document with every product off: %v", err)
 	}
-	if _, err := docs.Append(t.Context(), reader(), page, edit(0)); err != nil {
+	if _, err := docs.Append(t.Context(), reader(), page, 0, edit(0)); err != nil {
 		t.Fatalf("an update to a note's document with every product off: %v", err)
 	}
 	if len(off.asked) != 2 {
@@ -537,7 +529,7 @@ func TestAWhiteboardsLiveDocumentIsRefusedWhereWhiteboardsIsOff(t *testing.T) {
 	}
 
 	docs.Modules = nil
-	if _, err := docs.Open(t.Context(), reader(), ref); !errors.Is(err, shared.ErrForbidden) {
+	if _, err := docs.Open(t.Context(), reader(), ref, domain.StatedNone()); !errors.Is(err, shared.ErrForbidden) {
 		t.Errorf("a board with nobody to ask answered %v, want refused", err)
 	}
 }
@@ -561,23 +553,402 @@ func TestAnOpenBoardStopsOnceWhiteboardsGoesOff(t *testing.T) {
 	docs.Modules = products
 	docs.Kinds["whiteboard"] = boardLocator{hub: shared.MustParseID("01936f2a-7c1e-7000-8000-00000000a005")}
 	ref := domain.Ref{Kind: "whiteboard", ID: document}
-	if _, err := docs.Open(t.Context(), reader(), ref); err != nil {
+	if _, err := docs.Open(t.Context(), reader(), ref, domain.StatedNone()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := docs.Append(t.Context(), reader(), ref, edit(0)); err != nil {
+	if _, err := docs.Append(t.Context(), reader(), ref, 0, edit(0)); err != nil {
 		t.Fatal(err)
 	}
-	if updates, err := docs.Since(t.Context(), reader(), ref, 0); err != nil || len(updates) != 1 {
+	if updates, _, err := docs.Since(t.Context(), reader(), ref, 0); err != nil || len(updates) != 1 {
 		t.Fatalf("with Whiteboards on the catch-up answered %d updates (%v), want 1", len(updates), err)
 	}
 
 	products.off = true
 	var refusal *shared.Error
-	updates, err := docs.Since(t.Context(), reader(), ref, 0)
+	updates, _, err := docs.Since(t.Context(), reader(), ref, 0)
 	if !errors.As(err, &refusal) || refusal.DetailCode != module.OffCode || refusal.Params["module"] != string(module.Whiteboard) {
 		t.Fatalf("with Whiteboards off the catch-up answered %v, want module.off for WHITEBOARD", err)
 	}
 	if len(updates) != 0 {
 		t.Errorf("a refused catch-up handed out %d updates", len(updates))
+	}
+}
+
+// reached is the release gate, open or closed.
+type reached bool
+
+func (r reached) Reached(_ context.Context, migration int64) (bool, error) {
+	return bool(r) && migration == 489, nil
+}
+
+// draws answers one number after another, the last one for ever.
+type draws struct {
+	next  []int
+	drawn int
+}
+
+func (d *draws) IntN(int) int {
+	n := d.next[min(d.drawn, len(d.next)-1)]
+	d.drawn++
+	return n
+}
+
+// seedingLocator is a kind whose documents start from a text.
+type seedingLocator struct {
+	pageLocator
+	text  *string
+	asked *int
+}
+
+func (l seedingLocator) SeedText(context.Context, appshared.ActorContext, shared.ID) (string, error) {
+	*l.asked++
+	return *l.text, nil
+}
+
+type generations struct {
+	Documents
+	store *memory
+	gate  *gate
+	text  string
+	asked int
+}
+
+// kept is a service that keeps generations: a page starts from a text, a board from nothing. The
+// first generation drawn is 7, the next 9.
+func kept(held ...service.Permission) *generations {
+	docs, store, g := documents(held...)
+	out := &generations{Documents: docs, store: store, gate: g, text: "# The page"}
+	out.Kinds = map[domain.Kind]Locator{"page": seedingLocator{text: &out.text, asked: &out.asked}, "whiteboard": pageLocator{}}
+	out.Random, out.Floor, out.GateMigration = &draws{next: []int{6, 8}}, reached(true), 489
+	return out
+}
+
+func writer(t *testing.T) *generations {
+	t.Helper()
+	return kept(service.PermissionRead, service.PermissionWriteItems)
+}
+
+func (g *generations) open(t *testing.T, ref domain.Ref, stated domain.Stated) Opened {
+	t.Helper()
+	opened, err := g.Open(t.Context(), reader(), ref, stated)
+	if err != nil {
+		t.Fatalf("opening: %v", err)
+	}
+	return opened
+}
+
+func (g *generations) seed(t *testing.T, held int64) {
+	t.Helper()
+	if _, err := g.Seed(t.Context(), reader(), page, held, state(1)); err != nil {
+		t.Fatalf("seeding: %v", err)
+	}
+}
+
+func (g *generations) reset(t *testing.T, cause domain.Cause) {
+	t.Helper()
+	if err := g.Reset(t.Context(), page, cause); err != nil {
+		t.Fatalf("resetting: %v", err)
+	}
+}
+
+// moved reports the refusal of a write under another generation, and its cause.
+func moved(err error) (string, bool) {
+	var coded *shared.Error
+	if !errors.Is(err, shared.ErrConflict) || !errors.As(err, &coded) || coded.DetailCode != "realtime.generation_moved" {
+		return "", false
+	}
+	return coded.Params["cause"], true
+}
+
+var board = domain.Ref{Kind: "whiteboard", ID: document}
+
+// A writer's first opening draws the document's generation, and a page's owes the seed made from
+// its text; a board owes none and is written at once.
+func TestAFirstOpeningStartsAGeneration(t *testing.T) {
+	g := writer(t)
+	opened := g.open(t, page, domain.StatedNone())
+	if !opened.Generations || opened.Moved || !opened.Writable || opened.Head.Generation != 7 ||
+		!opened.SeedOwed || opened.SeedText != "# The page" {
+		t.Errorf("a page opened as %+v", opened)
+	}
+	g.seed(t, 7)
+	opened = g.open(t, page, domain.StatedKnown(7))
+	if opened.Moved || opened.SeedOwed || opened.SeedText != "" || opened.Head.Generation != 7 ||
+		opened.Snapshot == nil || opened.Snapshot.UpToSeq != 1 || g.asked != 1 {
+		t.Errorf("a seeded page opened as %+v, its text asked %d times", opened, g.asked)
+	}
+
+	b := writer(t)
+	opened = b.open(t, board, domain.StatedNone())
+	if opened.SeedOwed || opened.Head.Generation != 7 || !opened.Writable {
+		t.Errorf("a board opened as %+v", opened)
+	}
+	if appended, err := b.Append(t.Context(), reader(), board, 7, edit(0)); err != nil || appended.Seq != 1 {
+		t.Errorf("a board's first update answered %+v, %v", appended, err)
+	}
+}
+
+// A reader draws nothing, is asked for no seed and is not handed the text of one.
+func TestAReadersOpeningStartsNothing(t *testing.T) {
+	g := kept(service.PermissionRead)
+	opened := g.open(t, page, domain.StatedNone())
+	if opened.Writable || opened.SeedOwed || opened.Head.Exists || g.store.head.Exists || !opened.Generations {
+		t.Errorf("a reader's opening answered %+v and left %+v", opened, g.store.head)
+	}
+	g.store.head = domain.Head{Exists: true, Generation: 7, SeedOwed: true}
+	if opened = g.open(t, page, domain.StatedNone()); opened.SeedOwed || opened.SeedText != "" || opened.Moved {
+		t.Errorf("a reader of an owed page was answered %+v", opened)
+	}
+	if g.asked != 0 {
+		t.Errorf("the text was read %d times for a reader", g.asked)
+	}
+}
+
+// After a reset an opening hands out nothing of the generation before, and a client that still
+// holds it is handed nothing at all.
+func TestAnOpeningAfterAResetStartsFromItsBase(t *testing.T) {
+	g := writer(t)
+	g.open(t, page, domain.StatedNone())
+	g.seed(t, 7)
+	for i := range 3 {
+		if _, err := g.Append(t.Context(), reader(), page, 7, edit(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.text = "# Restored"
+	g.reset(t, domain.CauseRestore)
+
+	opened := g.open(t, page, domain.StatedKnown(7))
+	if !opened.Moved || opened.Head.Cause != domain.CauseRestore || opened.Head.Generation != 9 ||
+		opened.Snapshot != nil || len(opened.Updates) != 0 || opened.SeedText != "" {
+		t.Errorf("a client of the generation before was answered %+v", opened)
+	}
+	opened = g.open(t, page, domain.StatedNone())
+	if opened.Moved || !opened.SeedOwed || opened.SeedText != "# Restored" || opened.Snapshot != nil || len(opened.Updates) != 0 {
+		t.Errorf("a fresh opening after the reset was answered %+v", opened)
+	}
+	updates, head, err := g.Since(t.Context(), reader(), page, 0)
+	if err != nil || head.Generation != 9 || len(updates) != 0 {
+		t.Errorf("a catch-up from the start answered %d updates at %+v, %v", len(updates), head, err)
+	}
+}
+
+// Words a device kept before generations were told start a page nobody wrote, and only one whose
+// text is blank: over a text they are another generation's.
+func TestWordsKeptWithoutAGenerationStartABlankPageAlone(t *testing.T) {
+	g := writer(t)
+	g.text = " \n"
+	if opened := g.open(t, page, domain.StatedLegacy()); opened.Moved || !opened.SeedOwed {
+		t.Errorf("legacy words on a blank page were answered %+v", opened)
+	}
+	g = writer(t)
+	if opened := g.open(t, page, domain.StatedLegacy()); !opened.Moved || opened.SeedText != "" {
+		t.Errorf("legacy words over a page's text were answered %+v", opened)
+	}
+}
+
+// A client of an earlier release says nothing: it reads every document and writes those of
+// generation 0, and it starts none.
+func TestAnUnannouncedClientWritesGenerationZeroAlone(t *testing.T) {
+	g := writer(t)
+	if opened := g.open(t, page, domain.Stated{}); opened.Writable || opened.Moved || g.store.head.Exists {
+		t.Errorf("a page without a document opened as %+v for an older client", opened)
+	}
+	g.store.head = domain.Head{Exists: true, Seq: 2}
+	if opened := g.open(t, page, domain.Stated{}); !opened.Writable || opened.Moved {
+		t.Errorf("a document of generation 0 opened as %+v for an older client", opened)
+	}
+	g.store.head = domain.Head{Exists: true, Seq: 1, SnapshotSeq: 1, Generation: 7}
+	g.store.snapshots = []domain.Snapshot{{UpToSeq: 1, State: state(1)}}
+	if opened := g.open(t, page, domain.Stated{}); opened.Writable || opened.Moved || opened.Snapshot == nil || opened.SeedOwed {
+		t.Errorf("a document of a drawn generation opened as %+v for an older client; want it read-only", opened)
+	}
+}
+
+// Nothing written under a generation that ended is stored: no update, no seed, no snapshot. The
+// refusal names what started the one that stands.
+func TestNothingOfAnEndedGenerationIsStored(t *testing.T) {
+	g := writer(t)
+	g.open(t, page, domain.StatedNone())
+	g.seed(t, 7)
+	if _, err := g.Append(t.Context(), reader(), page, 7, edit(0)); err != nil {
+		t.Fatal(err)
+	}
+	g.reset(t, domain.CauseDiscard)
+	before := g.store.head
+
+	_, appendErr := g.Append(t.Context(), reader(), page, 7, edit(1))
+	_, seedErr := g.Seed(t.Context(), reader(), page, 7, state(1))
+	for name, err := range map[string]error{
+		"an update": appendErr, "a seed": seedErr,
+		"a snapshot": g.Compact(t.Context(), reader(), page, 7, 2, state(1)),
+	} {
+		if cause, ok := moved(err); !ok || cause != "discard" {
+			t.Errorf("%s of the generation before answered %v", name, err)
+		}
+	}
+	if _, err := g.Append(t.Context(), reader(), page, 9, edit(1)); err == nil {
+		t.Error("an update was stored before the generation's seed")
+	}
+	if g.store.head != before || len(g.store.updates) != 1 {
+		t.Errorf("the document moved from %+v to %+v with %d updates", before, g.store.head, len(g.store.updates))
+	}
+}
+
+// Of two seeds of one generation the first is stored, as a snapshot and no update.
+func TestAGenerationIsSeededOnce(t *testing.T) {
+	g := writer(t)
+	g.open(t, page, domain.StatedNone())
+	seq, err := g.Seed(t.Context(), reader(), page, 7, []byte{0, 0})
+	if err != nil || seq != 1 {
+		t.Fatalf("an empty page's seed answered %d, %v", seq, err)
+	}
+	if _, err := g.Seed(t.Context(), reader(), page, 7, state(1)); err == nil {
+		t.Error("a second seed was stored")
+	} else if _, ok := moved(err); !ok {
+		t.Errorf("a second seed answered %v", err)
+	}
+	if len(g.store.snapshots) != 1 || len(g.store.updates) != 0 {
+		t.Errorf("stored %d snapshots and %d updates", len(g.store.snapshots), len(g.store.updates))
+	}
+	for name, sent := range map[string][]byte{"nothing": nil, "garbage": []byte("not a state")} {
+		if _, err := g.Seed(t.Context(), reader(), page, 7, sent); !errors.Is(err, shared.ErrValidation) {
+			t.Errorf("%s as a seed answered %v", name, err)
+		}
+	}
+	r := kept(service.PermissionRead)
+	r.store.head = domain.Head{Exists: true, Generation: 7, SeedOwed: true}
+	if _, err := r.Seed(t.Context(), reader(), page, 7, state(1)); !errors.Is(err, shared.ErrForbidden) || !r.store.head.SeedOwed {
+		t.Errorf("a reader's seed answered %v", err)
+	}
+}
+
+// An update of nothing is answered as stored and takes no place, whoever may write.
+func TestAnUpdateOfNothingIsNotStored(t *testing.T) {
+	docs, store, g := documents(service.PermissionRead, service.PermissionWriteItems)
+	if appended, err := docs.Append(t.Context(), reader(), page, 0, []byte{0, 0}); err != nil || appended != (Appended{}) || store.head.Exists {
+		t.Errorf("an update of nothing answered %+v, %v and left %+v", appended, err, store.head)
+	}
+	delete(g.held, service.PermissionWriteItems)
+	if _, err := docs.Append(t.Context(), reader(), page, 0, []byte{0, 0}); !errors.Is(err, shared.ErrForbidden) {
+		t.Errorf("a reader's update of nothing answered %v", err)
+	}
+}
+
+// A connection opened before the gate goes on writing a document that has no generation, with a
+// row and without one; a drawn generation refuses it.
+func TestTheGateOpeningUnderAConnectionLosesNothing(t *testing.T) {
+	docs, store, _ := documents(service.PermissionRead, service.PermissionWriteItems)
+	if opened, err := docs.Open(t.Context(), reader(), page, domain.StatedNone()); err != nil || opened.Generations || store.head.Exists {
+		t.Fatalf("before the gate the page opened as %+v, %v", opened, err)
+	}
+	g := writer(t)
+	for want := int64(1); want <= 2; want++ {
+		if appended, err := g.Append(t.Context(), reader(), page, 0, edit(int(want-1))); err != nil || appended.Seq != want {
+			t.Errorf("an update after the gate opened answered %+v, %v; want place %d", appended, err, want)
+		}
+	}
+	if err := g.Compact(t.Context(), reader(), page, 0, 2, state(2)); err != nil {
+		t.Errorf("a snapshot after the gate opened answered %v", err)
+	}
+	g.reset(t, domain.CauseImport)
+	if cause, ok := moved(second(g.Append(t.Context(), reader(), page, 0, edit(2)))); !ok || cause != "import" {
+		t.Error("an update of generation 0 entered a drawn one")
+	}
+}
+
+func second[A any](_ A, err error) error { return err }
+
+// While the gate is closed an opening says nothing of generations and reads nothing of what the
+// client states, and a reset starts none; an erasure removes the document, as before.
+func TestAClosedGateKeepsNoGenerations(t *testing.T) {
+	g := writer(t)
+	g.Floor = reached(false)
+	if _, err := g.Append(t.Context(), reader(), page, 0, edit(0)); err != nil {
+		t.Fatal(err)
+	}
+	for _, stated := range []domain.Stated{{}, domain.StatedNone(), domain.StatedKnown(7), domain.StatedLegacy()} {
+		if opened := g.open(t, page, stated); opened.Generations || opened.Moved || opened.SeedOwed || !opened.Writable || len(opened.Updates) != 1 {
+			t.Errorf("%+v opened as %+v", stated, opened)
+		}
+	}
+	before := g.store.head
+	g.reset(t, domain.CauseRestore)
+	if g.store.head != before {
+		t.Errorf("a reset behind the gate left %+v", g.store.head)
+	}
+	g.reset(t, domain.CauseErasure)
+	if g.store.head.Exists || len(g.store.updates) != 0 {
+		t.Errorf("an erasure behind the gate left %+v", g.store.head)
+	}
+	g.Floor, g.GateMigration = nil, 0
+	if opened := g.open(t, page, domain.StatedNone()); opened.Generations {
+		t.Error("a service without a gate keeps generations")
+	}
+}
+
+// A reset draws anew when it drew the generation held, creates the head of a document that has
+// none, and an erasure removes what stood before it.
+func TestAResetStartsAGeneration(t *testing.T) {
+	g := writer(t)
+	g.open(t, page, domain.StatedNone())
+	g.seed(t, 7)
+	if _, err := g.Append(t.Context(), reader(), page, 7, edit(0)); err != nil {
+		t.Fatal(err)
+	}
+	g.Random = &draws{next: []int{6}}
+	g.reset(t, domain.CauseRestore)
+	want := domain.Head{Exists: true, Seq: 2, SnapshotSeq: 1, BaseSeq: 2, SeedOwed: true, Cause: domain.CauseRestore}
+	if got := g.store.head; got.Generation == 7 || got.Generation == 0 {
+		t.Errorf("the reset kept generation %d", got.Generation)
+	} else if want.Generation = got.Generation; got != want {
+		t.Errorf("the reset left %+v, want %+v", got, want)
+	}
+	if len(g.store.updates) != 1 || len(g.store.snapshots) != 1 {
+		t.Error("a restore removed the history of the generation before")
+	}
+	g.Random = &draws{next: []int{8}}
+	g.reset(t, domain.CauseErasure)
+	if len(g.store.updates) != 0 || len(g.store.snapshots) != 0 || !g.store.head.SeedOwed {
+		t.Errorf("an erasure left %d updates and %d snapshots", len(g.store.updates), len(g.store.snapshots))
+	}
+
+	b := writer(t)
+	if err := b.Reset(t.Context(), board, domain.CauseImport); err != nil || !b.store.head.Exists || b.store.head.SeedOwed {
+		t.Errorf("a board's reset answered %v and left %+v", err, b.store.head)
+	}
+	if head, err := b.Generation(t.Context(), board); err != nil || head != b.store.head {
+		t.Errorf("the generation read is %+v, %v", head, err)
+	}
+	for _, drawn := range []int{0, 1<<53 - 2} {
+		b.Random = &draws{next: []int{drawn}}
+		if err := b.Reset(t.Context(), board, domain.CauseImport); err != nil || b.store.head.Generation != int64(drawn)+1 {
+			t.Errorf("a draw of %d started generation %d, %v", drawn, b.store.head.Generation, err)
+		}
+	}
+}
+
+// A new generation is compacted from its base: the log before it asks nothing of the snapshot.
+func TestAGenerationIsCompactedOnItsOwn(t *testing.T) {
+	g := writer(t)
+	g.open(t, page, domain.StatedNone())
+	g.seed(t, 7)
+	for i := range 4 {
+		if _, err := g.Append(t.Context(), reader(), page, 7, edit(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.reset(t, domain.CauseRestore)
+	if _, err := g.Seed(t.Context(), reader(), page, 9, []byte{0, 0}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Append(t.Context(), reader(), page, 9, edit(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Compact(t.Context(), reader(), page, 9, 7, state(1)); err != nil {
+		t.Errorf("the generation's snapshot answered %v", err)
+	}
+	if err := g.Compact(t.Context(), reader(), page, 9, 7, state(1)); !errors.Is(err, shared.ErrVersionConflict) {
+		t.Errorf("a second snapshot answered %v", err)
 	}
 }

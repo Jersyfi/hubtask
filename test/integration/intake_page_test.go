@@ -62,7 +62,7 @@ func TestAPagesIntakeLineIsRemovedInItsWorkspaceAlone(t *testing.T) {
 			}
 		}
 		if err := write(ctx, t, tenant, func(ctx context.Context) error {
-			_, err := postgres.NewRealtimeRepository().Append(ctx, realtime.Ref{Kind: "page", ID: page}, []byte{1}, author, at)
+			_, err := appendLive(ctx, postgres.NewRealtimeRepository(), realtime.Ref{Kind: "page", ID: page}, []byte{1}, author, at)
 			return err
 		}); err != nil {
 			t.Fatalf("writing the live document: %v", err)

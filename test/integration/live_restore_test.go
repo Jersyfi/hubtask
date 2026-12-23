@@ -7,14 +7,21 @@ package integration
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Jersyfi/hubtask/core/application/service/access"
+	realtimeservice "github.com/Jersyfi/hubtask/core/application/service/realtime"
+	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/realtime"
+	"github.com/Jersyfi/hubtask/core/domain/model/shared"
+	"github.com/Jersyfi/hubtask/core/domain/service"
 	"github.com/Jersyfi/hubtask/core/shared/concurrency"
+	clockadapter "github.com/Jersyfi/hubtask/infrastructure/clock"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres"
 	"github.com/Jersyfi/hubtask/infrastructure/postgres/sqlc"
 )
@@ -286,6 +293,78 @@ func TestAnImportedDocumentStartsAGenerationOfItsOwn(t *testing.T) {
 			t.Errorf("%s: generation %d, base %d, owed %t, cause %v", c.name, generation, base, owed, cause)
 		}
 	}
+}
+
+// The service over the real store: the gate reads the schema's floor, a writer's first opening
+// starts a generation, and after a reset in another use case's transaction the writer before it
+// stores nothing.
+func TestAWriterOfTheGenerationBeforeStoresNothing(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	work := postgres.NewUnitOfWork(appPool(ctx, t))
+	docs := realtimeservice.Documents{
+		Store: postgres.NewRealtimeRepository(), Kinds: map[realtime.Kind]realtimeservice.Locator{"page": textLocator("# Before")},
+		Authorizer: everythingPermitted{}, UnitOfWork: work, Clock: clockadapter.System{}, Random: clockadapter.CryptoRandom{},
+		Floor: postgres.SchemaLedger{UnitOfWork: work}, GateMigration: 489,
+	}
+	ref := realtime.Ref{Kind: "page", ID: freshID(t)}
+	actor := appshared.ActorContext{
+		TenantID: tenantA, AccountID: authorA, Kind: shared.ActorUser, Scopes: []string{"items:read", "items:write"},
+	}
+	empty := []byte{0, 0}
+	letter := []byte{1, 1, 5, 0, 4, 1, 4, 't', 'e', 'x', 't', 1, 'a', 0}
+
+	opened, err := docs.Open(ctx, actor, ref, realtime.StatedNone())
+	if err != nil || !opened.Generations || !opened.SeedOwed || opened.SeedText != "# Before" || opened.Head.Generation == 0 {
+		t.Fatalf("the first opening answered %+v, %v", opened, err)
+	}
+	before := opened.Head.Generation
+	if _, err := docs.Seed(ctx, actor, ref, before, empty); err != nil {
+		t.Fatalf("seeding: %v", err)
+	}
+	if _, err := docs.Append(ctx, actor, ref, before, letter); err != nil {
+		t.Fatalf("appending: %v", err)
+	}
+	if err := work.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+		return docs.Reset(ctx, ref, realtime.CauseRestore)
+	}); err != nil {
+		t.Fatalf("resetting: %v", err)
+	}
+
+	_, appendErr := docs.Append(ctx, actor, ref, before, letter)
+	for name, err := range map[string]error{"update": appendErr, "snapshot": docs.Compact(ctx, actor, ref, before, 2, letter)} {
+		var coded *shared.Error
+		if !errors.As(err, &coded) || coded.DetailCode != "realtime.generation_moved" || coded.Params["cause"] != "restore" {
+			t.Errorf("the %s of the writer before answered %v", name, err)
+		}
+	}
+	if opened, err = docs.Open(ctx, actor, ref, realtime.StatedKnown(before)); err != nil || !opened.Moved || opened.Snapshot != nil {
+		t.Errorf("its reconnect was answered %+v, %v", opened, err)
+	}
+	opened, err = docs.Open(ctx, actor, ref, realtime.StatedNone())
+	if err != nil || opened.Moved || !opened.SeedOwed || opened.Snapshot != nil || len(opened.Updates) != 0 || opened.Head.BaseSeq != 2 {
+		t.Errorf("a fresh opening was answered %+v, %v", opened, err)
+	}
+}
+
+type textLocator string
+
+func (textLocator) Locate(context.Context, appshared.ActorContext, shared.ID) (realtimeservice.Place, error) {
+	return realtimeservice.Place{Read: service.PermissionRead, Write: service.PermissionWriteItems}, nil
+}
+
+func (l textLocator) SeedText(context.Context, appshared.ActorContext, shared.ID) (string, error) {
+	return string(l), nil
+}
+
+type everythingPermitted struct{}
+
+func (everythingPermitted) Authorize(context.Context, appshared.ActorContext, access.Request) error {
+	return nil
+}
+
+func (everythingPermitted) Permits(context.Context, appshared.ActorContext, access.Request) (bool, error) {
+	return true, nil
 }
 
 func importLiveDocument(ctx context.Context, pool *pgxpool.Pool, payload []byte, open bool) error {

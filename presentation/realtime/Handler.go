@@ -71,10 +71,10 @@ func Probe(w http.ResponseWriter, r *http.Request, origins []string) {
 
 // Documents is the whole of what the adapter may do with a document: the realtime service.
 type Documents interface {
-	Open(ctx context.Context, actor appshared.ActorContext, ref domain.Ref) (realtimeservice.Opened, error)
-	Since(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, after int64) ([]domain.Update, error)
-	Append(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, data []byte) (realtimeservice.Appended, error)
-	Compact(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, upTo int64, state []byte) error
+	Open(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, stated domain.Stated) (realtimeservice.Opened, error)
+	Since(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, after int64) ([]domain.Update, domain.Head, error)
+	Append(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held int64, data []byte) (realtimeservice.Appended, error)
+	Compact(ctx context.Context, actor appshared.ActorContext, ref domain.Ref, held, upTo int64, state []byte) error
 	Relayable(data []byte) error
 }
 
@@ -144,7 +144,7 @@ func (h Handler) Serve(
 	w http.ResponseWriter, r *http.Request, actor appshared.ActorContext, ref domain.Ref, closing <-chan struct{},
 	credential Credential,
 ) error {
-	opened, err := h.Documents.Open(r.Context(), actor, ref)
+	opened, err := h.Documents.Open(r.Context(), actor, ref, domain.Stated{})
 	if err != nil {
 		return err
 	}
@@ -435,7 +435,7 @@ func (c *connection) receive(ctx context.Context, raw []byte, relayID int64) err
 		if err := c.spend(len(message.Payload)); err != nil {
 			return err
 		}
-		appended, err := c.h.Documents.Append(ctx, c.actor, c.ref, message.Payload)
+		appended, err := c.h.Documents.Append(ctx, c.actor, c.ref, 0, message.Payload)
 		if coded := (*shared.Error)(nil); errors.As(err, &coded) && coded.DetailCode == "realtime.compaction_overdue" {
 			// Not the connection's end: the writer's snapshot is its whole state, these words
 			// included, and it lifts the refusal.
@@ -475,7 +475,7 @@ func (c *connection) receive(ctx context.Context, raw []byte, relayID int64) err
 			// Not asked for on this connection: it may name updates the writer never held.
 			return nil
 		}
-		err := c.h.Documents.Compact(ctx, c.actor, c.ref, int64(message.Seq), message.Payload) //nolint:gosec // bounded by the head
+		err := c.h.Documents.Compact(ctx, c.actor, c.ref, 0, int64(message.Seq), message.Payload) //nolint:gosec // bounded by the head
 		if errors.Is(err, shared.ErrVersionConflict) {
 			// Another writer's snapshot came first; this one is not needed.
 			return nil
@@ -503,7 +503,7 @@ func (c *connection) signal(ctx context.Context, outcome string) {
 func (c *connection) catchUp(ctx context.Context) error {
 	c.checked = time.Now()
 	for {
-		updates, err := c.h.Documents.Since(ctx, c.actor, c.ref, c.last)
+		updates, _, err := c.h.Documents.Since(ctx, c.actor, c.ref, c.last)
 		if err != nil {
 			return err
 		}

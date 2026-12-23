@@ -12,6 +12,7 @@ import (
 )
 
 const advanceHeldRealtimeHead = `-- name: AdvanceHeldRealtimeHead :one
+
 UPDATE realtime_document SET head_seq = head_seq + 1, updated_at = $1
 WHERE tenant_id = current_tenant_id() AND kind = $2 AND document_id = $3
   AND generation = $4 AND NOT seed_owed
@@ -25,8 +26,10 @@ type AdvanceHeldRealtimeHeadParams struct {
 	Held       int64
 }
 
-// As AdvanceRealtimeHead, for a writer of the document's own generation only; no row is a
-// generation that moved, or one that still owes its seed.
+// Live documents (migration 0237, F-8). The tenant is the transaction's in every statement
+// (ADR-0010).
+// Takes the next place; the row lock orders two writers of one document. No row is a generation
+// that is not the document's, or one that still owes its seed.
 func (q *Queries) AdvanceHeldRealtimeHead(ctx context.Context, arg AdvanceHeldRealtimeHeadParams) (int64, error) {
 	row := q.db.QueryRow(ctx, advanceHeldRealtimeHead,
 		arg.At,
@@ -34,26 +37,6 @@ func (q *Queries) AdvanceHeldRealtimeHead(ctx context.Context, arg AdvanceHeldRe
 		arg.DocumentID,
 		arg.Held,
 	)
-	var head_seq int64
-	err := row.Scan(&head_seq)
-	return head_seq, err
-}
-
-const advanceRealtimeHead = `-- name: AdvanceRealtimeHead :one
-UPDATE realtime_document SET head_seq = head_seq + 1, updated_at = $1
-WHERE tenant_id = current_tenant_id() AND kind = $2 AND document_id = $3
-RETURNING head_seq
-`
-
-type AdvanceRealtimeHeadParams struct {
-	At         pgtype.Timestamptz
-	Kind       string
-	DocumentID pgtype.UUID
-}
-
-// Takes the next place; the row lock orders two writers of one document.
-func (q *Queries) AdvanceRealtimeHead(ctx context.Context, arg AdvanceRealtimeHeadParams) (int64, error) {
-	row := q.db.QueryRow(ctx, advanceRealtimeHead, arg.At, arg.Kind, arg.DocumentID)
 	var head_seq int64
 	err := row.Scan(&head_seq)
 	return head_seq, err
@@ -360,27 +343,6 @@ SELECT pg_notify('hubtask_awareness', $1::text)
 // bounded framing; PostgreSQL refuses one of 8000 bytes or more.
 func (q *Queries) NotifyAwareness(ctx context.Context, payload string) error {
 	_, err := q.db.Exec(ctx, notifyAwareness, payload)
-	return err
-}
-
-const openRealtimeDocument = `-- name: OpenRealtimeDocument :exec
-
-INSERT INTO realtime_document (tenant_id, kind, document_id, created_at, updated_at)
-VALUES (current_tenant_id(), $1, $2, $3, $3)
-ON CONFLICT (tenant_id, kind, document_id) DO NOTHING
-`
-
-type OpenRealtimeDocumentParams struct {
-	Kind       string
-	DocumentID pgtype.UUID
-	At         pgtype.Timestamptz
-}
-
-// Live documents (migration 0237, F-8). The tenant is the transaction's in every statement
-// (ADR-0010).
-// The head of a document, created on its first update.
-func (q *Queries) OpenRealtimeDocument(ctx context.Context, arg OpenRealtimeDocumentParams) error {
-	_, err := q.db.Exec(ctx, openRealtimeDocument, arg.Kind, arg.DocumentID, arg.At)
 	return err
 }
 
