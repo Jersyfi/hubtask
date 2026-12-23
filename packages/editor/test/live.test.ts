@@ -252,7 +252,8 @@ function keeper() {
     forget: async (seen: KeptRecords) => {
       const held = groups.get(seen.owner);
       const now = held?.updates;
-      if (now && held?.generation === seen.generation && now.length === seen.updates.length && now.every((update, at) => sameBytes(update, seen.updates[at]!))) groups.delete(seen.owner);
+      if (now && held?.generation === seen.generation && now.length === seen.updates.length && now.every((update, at) => sameBytes(update, seen.updates[at]!))) return groups.delete(seen.owner);
+      return false;
     },
   };
 }
@@ -1934,4 +1935,56 @@ test('a store that answers after its connection ended decides nothing: ended wor
   assert.deepEqual([server.words, server.appended, page.words], ['', [], '']);
   assert.deepEqual([page.lost, store.kept], [[3], []]);
   page.live.destroy();
+});
+
+test('a loss is told only where a key was deleted: not of one stamped anew meanwhile, nor by a store that refuses', async () => {
+  const server = new PageServer(8);
+  const store = keeper();
+  const kept = keptWords('mine');
+  // The tab the key belongs to stamps it with the generation it was just told.
+  const stamping = tab(server, { keep: { ...store, forget: async (seen) => {
+    store.groups.set(kept.owner, { ...kept, generation: 8 });
+    return store.forget(seen);
+  } } });
+  store.groups.set(kept.owner, kept);
+  await settled();
+  assert.deepEqual([stamping.lost, store.kept.length], [[], 1]);
+  server.drop();
+  await settled();
+  assert.deepEqual([server.words, stamping.lost], ['mine', []], 'words that were sent were told as lost');
+  stamping.live.destroy();
+
+  const standing = new PageServer(8);
+  const full = keeper();
+  let isRefusing = true;
+  const page = tab(standing, { keep: { ...full, forget: async (seen) => {
+    if (isRefusing) throw new Error('refused');
+    return full.forget(seen);
+  } } });
+  const old = keptWords('old', 7);
+  full.groups.set(old.owner, old);
+  await settled();
+  standing.drop();
+  await settled();
+  assert.deepEqual([page.lost, full.kept.length], [[], 1], 'told although the key still stands');
+  isRefusing = false;
+  standing.drop();
+  await settled();
+  assert.deepEqual([page.lost, full.kept], [[3], []]);
+  page.live.destroy();
+});
+
+test('two tabs that judge one ended key tell its loss once', async () => {
+  const server = new PageServer(8);
+  const store = keeper();
+  const slow = { ...store, load: async () => { const read = await store.load(); await flush(); return read; } };
+  const tabs = [tab(server, { keep: slow }), tab(server, { keep: slow })];
+  await settled();
+  const kept = keptWords('old', 7);
+  store.groups.set(kept.owner, kept);
+  server.drop();
+  await settled();
+  assert.deepEqual(tabs.flatMap(({ lost }) => lost), [3]);
+  assert.deepEqual(store.kept, []);
+  for (const { live } of tabs) live.destroy();
 });

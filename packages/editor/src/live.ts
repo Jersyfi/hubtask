@@ -198,8 +198,8 @@ export interface UpdateKeeper {
   load(): Promise<readonly KeptRecords[]>;
   /** Replaces what tab `owner` keeps; an empty list removes it. */
   save(owner: number, updates: readonly Uint8Array[], counts: readonly number[], generation?: number): Promise<void>;
-  /** Removes another tab's records, unless they changed since `seen` was loaded. */
-  forget(seen: KeptRecords): Promise<void>;
+  /** Removes another tab's records, unless they changed since `seen` was loaded; whether it did. */
+  forget(seen: KeptRecords): Promise<boolean>;
 }
 
 const OPEN = 1;
@@ -406,7 +406,7 @@ export class LiveDocument {
     for (const group of groups) {
       if (group.owner === this.doc.clientID) continue;
       const whole = group.updates.every((update) => covered?.(update) || extents.some((held) => holds(held, extentOf(update))));
-      if (whole) await keep.forget(group).catch(() => {});
+      if (whole) await keep.forget(group).catch(() => false);
     }
   }
 
@@ -417,7 +417,7 @@ export class LiveDocument {
    * refused at its answer, where the person can make it smaller (offline-sync.md §13).
    *
    * A key of another generation is never sent: its words belong to a text that no longer stands.
-   * It is forgotten, and what the hand-out does not hold of it is told.
+   * It is forgotten, and what the hand-out does not hold of it is told by the tab that deleted it.
    *
    * What the server told and handed out is this connection's: where it ended while the store
    * answered, nothing is decided, and the next connection's answer reads the store again.
@@ -447,7 +447,8 @@ export class LiveDocument {
     await this.#forgetTaken(others, covered);
     let lost = 0;
     for (const group of ended) {
-      await keep.forget(group).catch(() => {});
+      // Stamped anew or judged by another tab meanwhile, or the store refuses: not let go here.
+      if (!(await keep.forget(group).catch(() => false))) continue;
       group.updates.forEach((update, at) => { if (!covered(update)) lost += group.counts?.[at] ?? 1; });
     }
     if (lost > 0) this.#options.onLost?.(lost);

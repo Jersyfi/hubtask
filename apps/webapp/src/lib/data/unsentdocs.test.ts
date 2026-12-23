@@ -50,14 +50,14 @@ test('a tab\'s record is forgotten only while it holds the bytes that were read'
   await page.save(1, [new Uint8Array([1, 2])], [1]);
   const seen = (await page.load())[0]!;
   await page.save(1, [new Uint8Array([3, 4])], [1]);
-  await page.forget(seen);
+  assert.equal(await page.forget(seen), false);
   assert.deepEqual((await page.load()).map((group) => group.updates), [[new Uint8Array([3, 4])]], 'a newer record of the same size was forgotten');
   // The same bytes, made another generation's meanwhile: judged ended as read, it stands as stored.
   const unstamped = (await page.load())[0]!;
   await page.save(1, unstamped.updates, [1], 8);
-  await page.forget(unstamped);
+  assert.equal(await page.forget(unstamped), false);
   assert.deepEqual((await page.load()).map((group) => group.generation), [8], 'a record stamped with its generation since it was read was forgotten');
-  await page.forget((await page.load())[0]!);
+  assert.equal(await page.forget((await page.load())[0]!), true, 'the store deleted it and the keeper does not say so');
   assert.deepEqual(await page.load(), []);
 });
 
