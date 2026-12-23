@@ -704,6 +704,35 @@ func TestAReadersOpeningStartsNothing(t *testing.T) {
 	}
 }
 
+// seededMeanwhile is a store another writer seeds between an opening's reading the head and its
+// reading the rows.
+type seededMeanwhile struct {
+	*memory
+	done bool
+}
+
+func (s *seededMeanwhile) Snapshot(ctx context.Context, ref domain.Ref, base int64) (domain.Snapshot, bool, error) {
+	if !s.done {
+		s.done = true
+		if _, _, err := s.Seed(ctx, ref, s.head.Generation, state(1), now); err != nil {
+			return domain.Snapshot{}, false, err
+		}
+	}
+	return s.memory.Snapshot(ctx, ref, base)
+}
+
+// A page seeded while a second writer's opening is read is handed out as seeded: with its seed, and
+// without the request to make one.
+func TestAnOpeningOvertakenByASeedAsksForNone(t *testing.T) {
+	g := writer(t)
+	g.store.head = domain.Head{Exists: true, Generation: 7, SeedOwed: true}
+	g.Store = &seededMeanwhile{memory: g.store}
+	opened := g.open(t, page, domain.StatedNone())
+	if opened.SeedOwed || opened.SeedText != "" || opened.Head.SeedOwed || opened.Snapshot == nil || opened.Snapshot.UpToSeq != 1 {
+		t.Errorf("the page opened as %+v, want the seed and no request for one", opened)
+	}
+}
+
 // After a reset an opening hands out nothing of the generation before, and a client that still
 // holds it is handed nothing at all.
 func TestAnOpeningAfterAResetStartsFromItsBase(t *testing.T) {
