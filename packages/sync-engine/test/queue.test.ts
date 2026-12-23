@@ -1155,6 +1155,27 @@ test('a read held behind a push that does not reach the server leaves the predic
   assert.ok(shown.at(-1)?.endsWith(':Offline edit'));
 });
 
+test('a first read answered behind a push that does not reach the server is shown once the push ends', async () => {
+  const { transport, engine } = await synced();
+  transport.down = true;
+  await engine.mutate('PATCH', `/items/${ITEM}`, { title: 'Offline edit' }, { invalidates: [`/items/${ITEM}`] });
+  transport.down = false;
+  let release!: () => void;
+  transport.held = new Promise<void>((resolve) => { release = resolve; });
+  const pushing = engine.push();
+  await settle();
+  const seen: string[] = [];
+  engine.subscribe<{ title: string }>({ path: `/items/${ITEM}` }, (state) => { seen.push(state.status === 'ready' ? state.data.title : state.status); });
+  await settle(20);
+  assert.equal(seen.at(-1), 'loading', 'an answer from before the push was shown');
+
+  transport.dropNextAnswer = true;
+  release();
+  await pushing;
+  await settle(20);
+  assert.equal(seen.at(-1), 'Buy milk', 'the screen was left at loading');
+});
+
 test('a queue listener that throws fails no write that was queued, and reaches onListenerError', async () => {
   const thrown: unknown[] = [];
   const { transport, engine } = await synced(new MemoryStorage(), new FixedClock(1_700_000_000_000), { onListenerError: (error) => thrown.push(error) });

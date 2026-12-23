@@ -1496,6 +1496,28 @@ test('a first read held behind a write that timed out is shown, and asked again 
   assert.equal(seen.at(-1)?.status, 'ready');
 });
 
+// The read answered while the write is still on its way, and only then the write fails: the answer
+// was held, not dropped, or the screen would wait for good.
+for (const kind of ['offline', 'timeout'] as const) {
+  test(`a first read answered while a write is on its way is shown when that write ends: ${kind}`, async () => {
+    const transport = new FakeTransport().answer('/items/i-1', { title: 'one' });
+    const engine = new SyncEngine({ transport });
+    transport.hold('/items/i-1/title').fail('/items/i-1/title', new TransportError(kind));
+    const writing = assert.rejects(engine.mutate('PATCH', '/items/i-1/title', { title: 'two' }, { invalidates: ['/items/i-1$'] }));
+    await settle();
+    const { seen } = record<{ title: string }>(engine, '/items/i-1');
+    await settle(20);
+    assert.equal(transport.calls.filter((call) => call.path === '/items/i-1').length, 1, 'the entry was not read');
+    assert.equal(seen.at(-1)?.status, 'loading', 'an answer from before the write was shown');
+
+    transport.release('/items/i-1/title');
+    await writing;
+    await settle(20);
+    const last = seen.at(-1);
+    assert.equal(last?.status === 'ready' && last.data.title, 'one', 'the screen was left at loading');
+  });
+}
+
 test('data held behind a write that timed out is replaced by the answer held back', async () => {
   const transport = new FakeTransport().answer('/items/i-1', { title: 'one' }).fail('/items/i-1/title', new TransportError('timeout'));
   const engine = new SyncEngine({ transport });
