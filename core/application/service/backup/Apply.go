@@ -1127,6 +1127,21 @@ var liveOwners = map[string]struct {
 	"whiteboard": {whiteboard.DocumentKind, "id"},
 }
 
+// followOwner names the copied page or board a live document's row belongs to: the document carries
+// its owner's identity, and in a copy of a workspace every page and board has a new one.
+func (s *state) followOwner(data map[string]any) {
+	id, _ := data["document_id"].(string)
+	kind, _ := data["kind"].(string)
+	for table, owner := range liveOwners {
+		if string(owner.kind) != kind || owner.field != "id" {
+			continue
+		}
+		if entity, known := archive.FindEntityByTable(table); known {
+			data["document_id"] = domain.DuplicateID(s.plan.restore.ID, entity.Name, id).String()
+		}
+	}
+}
+
 // startLiveAnew starts the live document of a page or board just written anew, so that no editor
 // open meanwhile writes back what the restore replaced.
 func (s *state) startLiveAnew(ctx context.Context, table string, data map[string]any) error {
@@ -1406,6 +1421,9 @@ func (s *state) write(ctx context.Context, item staged) error {
 	// it, and a key minted from the source's identity would collide the way the row would.
 	if s.plan.remapAll && item.entity.HasOwnIdentity() && item.entity.Table != tenantTable {
 		s.mint(item.entity, data, item.record.ID)
+	}
+	if s.plan.remapAll && item.entity.RestoredWhole {
+		s.followOwner(data)
 	}
 
 	// A medium's storage key is minted from the tenant it belongs to, and this restore may be

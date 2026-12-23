@@ -250,3 +250,36 @@ func TestAnArchiveOfGenerationsComesBackWhereNoneAreKept(t *testing.T) {
 		}
 	}
 }
+
+// A copy of a workspace has pages of its own, and each keeps its live document's history.
+func TestACopyOfAWorkspaceKeepsItsPagesLiveDocuments(t *testing.T) {
+	ctx := context.Background()
+	w := newLiveWorkspace(ctx, t)
+	minted := freshID(t)
+
+	w.restore(ctx, t, minted, domain.RestoreNewTenant, domain.ConflictSkip)
+
+	for table, kind := range map[string]realtime.Kind{"page": "page", "whiteboard": "whiteboard"} {
+		var id string
+		if err := adminPool(ctx, t).QueryRow(ctx, `SELECT id::text FROM `+table+` WHERE tenant_id = $1`, minted.String()).Scan(&id); err != nil {
+			t.Fatalf("the copy's %s: %v", table, err)
+		}
+		head := w.head(ctx, t, minted, realtime.Ref{Kind: kind, ID: shared.MustParseID(id)})
+		if head.Seq != 2 || head.Generation == 0 {
+			t.Errorf("the copy's %s has the live document %+v, want the archive's two updates", table, head)
+		}
+	}
+}
+
+func (w liveWorkspace) head(ctx context.Context, t *testing.T, tenant shared.ID, ref realtime.Ref) realtime.Head {
+	t.Helper()
+	var head realtime.Head
+	if err := read(ctx, t, tenant, func(ctx context.Context) error {
+		var err error
+		head, err = postgres.NewRealtimeRepository().Head(ctx, ref)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return head
+}

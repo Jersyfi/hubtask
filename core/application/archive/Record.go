@@ -357,7 +357,7 @@ type KeyReference struct {
 }
 
 // realtimeHead is how the update log and the snapshots name their document's head: by the
-// document's own identity and kind, which no restore remaps.
+// document's identity, which is its page's or board's and changes only with theirs, and its kind.
 var realtimeHead = []KeyReference{
 	{Field: "document_id", Table: "realtime_document", Key: "document_id"},
 	{Field: "kind", Table: "realtime_document", Key: "kind"},
