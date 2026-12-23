@@ -63,7 +63,8 @@ func TestAGenerationIsSeededOnceOverTheSocket(t *testing.T) {
 		for first[at]&0x80 != 0 {
 			at++
 		}
-		for frame(ctx, t, conn)[0] != 102 {
+		for ended := false; !ended; {
+			ended = frame(ctx, t, conn)[0] == 102
 		}
 		frame(ctx, t, conn) // step one
 		return conn, first[at+1]
