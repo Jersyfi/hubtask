@@ -310,6 +310,8 @@ func (p PushChanges) apply(
 			return err
 		}
 		var err error
+		// Saves applying what is on record. The answer does not depend on it: the record below would
+		// find itself unwritten and undo the application.
 		if stored, seen, err = p.answered(ctx, m.OpID); err != nil || seen {
 			return err
 		}

@@ -126,6 +126,11 @@ func asAnswered(t *testing.T, result syncservice.Result) string {
 	return string(encoded)
 }
 
+// The outcome, which either guard brings about alone: the reservation, or the record that says it was
+// not written. Each is held by its own test: the reservation by
+// TestAnOperationWhoseFirstPushRolledBackIsAppliedByTheSecond, the record by
+// TestAnOperationRecordedWithoutAReservationIsUndoneHere. The lookup after the reservation only
+// saves work, and no test holds it.
 func TestTwoSimultaneousPushesOfOneOperationApplyItOnceAndAnswerTheSame(t *testing.T) {
 	const pairs = 50
 	ctx := context.Background()
@@ -325,6 +330,63 @@ func TestAnOperationRecordedWithoutAReservationIsUndoneHere(t *testing.T) {
 	}
 	if asAnswered(t, answer.Results[0]) != asAnswered(t, olderAnswer.Results[0]) {
 		t.Errorf("the two were told %+v and %+v", answer.Results[0], olderAnswer.Results[0])
+	}
+}
+
+// refusing lets a use case write and then refuses it.
+type refusing struct{ syncservice.Catalogue }
+
+func (r refusing) Invoke(
+	ctx context.Context, name string, actor appshared.ActorContext, in usecase.Input,
+) (usecase.Output, error) {
+	if _, err := r.Catalogue.Invoke(ctx, name, actor, in); err != nil {
+		return nil, err
+	}
+	return nil, shared.ErrForbidden.WithDetail("test.refused")
+}
+
+// beforeRefusal runs something else once a refused application is rolled back and its reservation
+// with it, before the refusal is recorded.
+type beforeRefusal struct {
+	postgres.SyncOpLog
+	do func()
+}
+
+func (b beforeRefusal) Record(ctx context.Context, record repository.OpRecord) (bool, error) {
+	if record.Result == syncdomain.Rejected {
+		b.do()
+	}
+	return b.SyncOpLog.Record(ctx, record)
+}
+
+// A refusal is recorded in a transaction of its own. Where another push applied the operation
+// between the two, that push's record stands, and the refused caller is told what it says.
+func TestARefusalAnswersWhatAnotherPushRecordedFirst(t *testing.T) {
+	ctx := context.Background()
+	race := racingPush(ctx, t)
+	request := syncservice.PushRequest{DeviceID: freshID(t), Mutations: []syncservice.Mutation{race.application(t)}}
+
+	var applied syncservice.PushResponse
+	refused := race.push
+	refused.Catalogue = refusing{race.push.Catalogue}
+	refused.Ops = beforeRefusal{do: func() {
+		var err error
+		if applied, err = race.push.Push(ctx, race.actor, request); err != nil {
+			t.Errorf("the push in between: %v", err)
+		}
+	}}
+	answer, err := refused.Push(ctx, race.actor, request)
+	if err != nil {
+		t.Fatalf("pushing: %v", err)
+	}
+	if len(applied.Results) != 1 || applied.Results[0].Result != syncdomain.Applied {
+		t.Fatalf("the push in between answered %+v", applied.Results)
+	}
+	if asAnswered(t, answer.Results[0]) != asAnswered(t, applied.Results[0]) {
+		t.Errorf("the refused caller was told %+v, the record says %+v", answer.Results[0], applied.Results[0])
+	}
+	if rows := countIn(ctx, t, `SELECT count(*) FROM work_item WHERE title = $1`, race.templated); rows != 1 {
+		t.Errorf("%d entries, want one", rows)
 	}
 }
 
