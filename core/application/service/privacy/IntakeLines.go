@@ -11,7 +11,6 @@ import (
 	"time"
 
 	repository "github.com/Jersyfi/hubtask/core/application/repository/privacy"
-	realtimerepo "github.com/Jersyfi/hubtask/core/application/repository/realtime"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/application/usecase"
 	"github.com/Jersyfi/hubtask/core/domain/model/knowledge"
@@ -42,10 +41,16 @@ type StripIntakeLines struct {
 	Lines   repository.IntakeLines
 	Entries Invoker
 	// Pages and Documents remove a page's line from its body, its draft and every version, and
-	// erase its live document so that the editor builds it again from the stripped body (sixth
+	// start its live document anew so that the editor builds it again from the stripped body (sixth
 	// answers 11). Without them a page's line is passed over and stays.
 	Pages     repository.IntakePages
-	Documents realtimerepo.Documents
+	Documents LiveDocuments
+}
+
+// LiveDocuments starts a page's live document anew, in the transaction that wrote the page and holds
+// its lock. For an erasure nothing of what the document held before is left.
+type LiveDocuments interface {
+	Reset(ctx context.Context, ref realtime.Ref, cause realtime.Cause) error
 }
 
 // IntakeLinePage is how many lines one read answers. A requester who wrote for years has more
@@ -137,8 +142,10 @@ func (s StripIntakeLines) StripPage(
 	return step, nil
 }
 
-// stripPage removes the line from every text of the page that opens with it, and erases the page's
-// live document. A page gone meanwhile has nothing left to strip.
+// stripPage removes the line from every text of the page that opens with it, and starts the page's
+// live document anew: an editor still connected holds the line, and no save or update of the
+// generation it was written under is stored after this. A page gone meanwhile has nothing left to
+// strip.
 func (s StripIntakeLines) stripPage(ctx context.Context, pageID shared.ID, addresses []string) (bool, error) {
 	if s.Pages == nil || s.Documents == nil {
 		return false, nil
@@ -168,7 +175,7 @@ func (s StripIntakeLines) stripPage(ctx context.Context, pageID shared.ID, addre
 	if err := s.Pages.WritePageTexts(ctx, pageID, out); err != nil {
 		return false, err
 	}
-	return true, s.Documents.Erase(ctx, realtime.Ref{Kind: knowledge.DocumentKind, ID: pageID})
+	return true, s.Documents.Reset(ctx, realtime.Ref{Kind: knowledge.DocumentKind, ID: pageID}, realtime.CauseErasure)
 }
 
 // AllIntakeLines answers every line whose first line names one of the addresses, read page by page.
