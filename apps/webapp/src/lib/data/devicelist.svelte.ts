@@ -166,11 +166,14 @@ class DeviceList {
     platform.workspaces.forget(host, installation, back, location.pathname + location.search);
   }
 
-  /** Which of these entries the installation signed, and whether each answers; nothing on failure. */
+  /**
+   * Which of these entries the installation signed, and whether each answers; nothing on failure.
+   * A read: as a write it would make the manifest stale, and the open sheet asks again on that.
+   */
   async #check(entries: readonly string[]): Promise<Map<string, Checked> | undefined> {
     if (entries.length === 0) return new Map();
     try {
-      const answer = await engine.mutate<DeviceListChecked>('POST', CHECK, { entries });
+      const answer = await engine.mutate<DeviceListChecked>('POST', CHECK, { entries }, { read: true });
       const answers = new Map<string, Checked>();
       for (const each of answer.entries) answers.set(each.entry, { answers: each.answers, host: each.host });
       return answers;

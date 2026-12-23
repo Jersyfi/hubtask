@@ -206,9 +206,14 @@ test('chromium: the current workspace\'s row shows its symbol, the others their 
   await small.page.locator('[data-phone-bar] button.account').click();
   const listed = small.page.getByRole('dialog', { name: 'You' }).locator('[data-workspaces]');
   const current = listed.locator('[aria-current="page"]');
-  await current.locator('img').waitFor({ timeout: 10_000 });
+  await current.locator('img').waitFor({ timeout: 10_000 }).catch((cause) => {
+    throw new Error(`no symbol on the current row; the open sheet asked ${phone.asked.checks.length} times which workspaces answer`, { cause });
+  });
   assert.equal((await current.innerText()).trim(), 'Northwind Studio');
   assert.equal(await listed.locator('img').count(), 1, 'another row drew a picture');
+  // The open sheet asks once which workspaces answer. Asked as a write, the question read every
+  // screen again, the manifest among them, and that asked it again without end.
+  assert.equal(phone.asked.checks.filter((entries) => entries.length === 2).length, 1, 'the open sheet asked more than once');
 });
 
 test('chromium: forgetting takes the workspace off the menu at once and off the installation\'s address (checks 3, 4)', async (t) => {
