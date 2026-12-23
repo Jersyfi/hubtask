@@ -309,7 +309,9 @@ WHERE tenant_id = current_tenant_id() AND kind = sqlc.arg('kind')
   AND head_seq >= sqlc.arg('up_to_seq');
 ```
 
-`OpenRealtimeDocument` and `AdvanceRealtimeHead` stay unchanged for the gate's closed side.
+`OpenRealtimeDocument` and `AdvanceRealtimeHead` are removed: the guarded statements at generation 0
+serve the gate's closed side (C-165). `EraseRealtimeHistory` is built as `EraseRealtimeUpdates` and
+`EraseRealtimeSnapshots`.
 
 **Retention.** `CountExpiredRealtimeUpdates` and `DeleteExpiredRealtimeUpdates` (`Realtime.sql:
 60-91`) count a document's rows as covered up to the greater of its newest snapshot older than the
@@ -347,9 +349,9 @@ these rows at all is §3.6.
   `Known(n)` (a document handed out by the server at generation n), `Legacy` (a document filled
   while the gate was closed; counts as 0) or `Unannounced` (a client of an earlier release).
 - `Head.Admits(Stated)`: `None` always; `Known(n)` when the row exists, its generation is n and no
-  seed is owed; `Legacy` when the generation is 0, or when the row holds nothing and was never reset
-  (`head_seq` 0, no cause) — a page that never got an update, materialized by this very opening;
-  `Unannounced` when the generation is 0.
+  seed is owed; `Legacy` when the generation is 0, or when the row holds nothing, was never reset
+  (`head_seq` 0, no cause) and the owner's text is blank — a page that never got an update,
+  materialized by this very opening (C-166); `Unannounced` when the generation is 0.
 - `Cause` — `restore`, `discard`, `import`, `erasure`.
 - `CheckSeed(data)`: at least one byte, at most `MaxSnapshotBytes`. An empty page's seed is the
   CRDT's encoding of an empty document, the two bytes `00 00` (T-1).
@@ -369,8 +371,10 @@ these rows at all is §3.6.
 | `EraseHistory(ctx, ref, base)` | new | `EraseRealtimeHistory` |
 | `StoreSnapshotHeld(ctx, ref, held, snapshot)` | new | `AdvanceRealtimeSnapshot` (changed) |
 
-`Append`, `StoreSnapshot` and `Erase` keep their meaning for the gate's closed side and for a page
-or board removed. Every new method gets a Testcontainers test and a cross-tenant negative test.
+`AppendHeld` and `StoreSnapshotHeld` at generation 0 serve the gate's closed side, so `Append` and
+`StoreSnapshot` are removed (C-165); `Erase` keeps its meaning for an erasure behind the gate and
+for a page or board removed. Every new method gets a Testcontainers test and a cross-tenant negative
+test.
 
 ### 3.4 Application
 
@@ -386,8 +390,9 @@ answers the page's written text: the draft's body where a draft waits and `Pendi
   runs `Materialize` in a write unit of work (generation drawn, `owed` = the kind has a seeder).
   Then, in the read-only unit of work, it reads the head; if `!head.Admits(stated)` it answers
   `Opened{Moved: cause}` and hands out nothing. An `Unannounced` client of a document whose
-  generation is not 0, or with no row, is answered `Writable: false`; one refused by `Admits` gets
-  `Moved` too. Otherwise it reads the generation's snapshot (`up_to_seq > base_seq`) and the updates
+  generation is not 0, or with no row, is answered `Writable: false` and handed the document, never
+  `Moved` (P-S5-38). Otherwise it reads the generation's snapshot (`up_to_seq > base_seq`) and the
+  updates
   after `max(snapshot, base)`, and answers `Held` (the generation), `Base`, and, for a writer of a
   generation that owes its seed, `SeedOwed` with `SeedText` from the seeder, read in the same
   read-only unit of work after the read was authorised. The read-only decision for an older client
@@ -404,7 +409,8 @@ answers the page's written text: the draft's body where a draft waits and `Pendi
   BaseSeq)`, coverage read from there, `StoreSnapshotHeld`; a moved generation is
   `realtime.generation_moved`.
 - **`Reset(ctx, ref, cause)`** — for another use case, in that use case's unit of work, after it
-  authorised a write of the same page or board and locked its row. Gate closed: nothing. Gate open:
+  authorised a write of the same page or board and locked its row. Gate closed: nothing, but for
+  `erasure`, which erases the document whole (C-167). Gate open:
   it draws a generation, `owed` = the kind has a seeder, calls the store's `Reset` (draws once more
   if it answered "not reset"); for `erasure` it then calls `EraseHistory` with the answered base.
   It authorises nothing itself.
@@ -474,12 +480,12 @@ upgrade and passes `stated` to `Open`. A client offering none of them is `Unanno
 | `105 SEEDED` | server to the seeding client | none | its seed was stored |
 | `106 SEED_TOO_LARGE` | client to server | varuint, the size of the state it did not send | a writer's seed state is above 32 MiB |
 | close `4409` | server to a client that stated a generation | reason `realtime.generation_moved:<cause>` (Part 2 appends a field) | its generation is not the document's, at opening or later |
-| close `4403` | server to an unannounced client | the same reason | the same; the client's handling stops it (`live.ts:288-291`) |
+| close `4403` | server to an unannounced client | the same reason | its generation moved while it was connected; the client's handling stops it (`live.ts:288-291`) |
 
 **The server, per connection** (`Handler.go`):
 
 1. `Serve`: `Open(…, stated)`; accept; where the gate is open write `103`; if `opened.Moved`, close
-   at once with `4409` (or `4403` for an unannounced client) — nothing else is handed out.
+   at once with `4409` — nothing else is handed out.
 2. `start`: the snapshot and the log as today, with **`c.last` starting at `max(base,
    snapshot.up_to)`**; then `SyncStep1` to a writer. `c.held` is `opened.Held`.
 3. `receive`: a step 2 or update goes to `Append(held)`; `104` to `Seed(held)` — stored: its place
