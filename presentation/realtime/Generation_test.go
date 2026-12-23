@@ -325,6 +325,20 @@ func wantClosed(t *testing.T, conn *websocket.Conn, code websocket.StatusCode, r
 	}
 }
 
+// What happens to a document while a connection to it is being made rings for that connection too: an
+// update and a new generation reach it at once, not with the next refresh.
+func TestAChangeDuringAnOpeningIsNotMissed(t *testing.T) {
+	p := &page{gate: true, head: domain.Head{Exists: true, Generation: 9}}
+	p.meanwhile = func() { _, _, _ = p.AppendHeld(t.Context(), doc, 9, typed(5), "", p.Now()) }
+	reader := p.open(t, false, none)
+	want(t, reader, Generation(9, false, false, ""), HandedOut(0), SyncUpdate(typed(5)))
+
+	p.meanwhile = func() { p.reset(t, domain.CauseDiscard) }
+	late := p.open(t, false, none)
+	want(t, late, Generation(9, false, false, ""), SyncUpdate(typed(5)), HandedOut(1))
+	wantClosed(t, late, closeMoved, moved+"discard")
+}
+
 const none, legacy, moved = statedPrefix + "none", statedPrefix + "legacy", "realtime.generation_moved:"
 
 // The first writer is told the generation it opened, that its seed is owed, and the text to make it

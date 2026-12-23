@@ -157,6 +157,9 @@ func (h Handler) Serve(
 	w http.ResponseWriter, r *http.Request, actor appshared.ActorContext, ref domain.Ref, closing <-chan struct{},
 	credential Credential,
 ) error {
+	// Subscribed before the document is read, so that nothing written in between waits for the refresh.
+	rung, unsubscribe := h.subscribeDocument(actor, ref)
+	defer unsubscribe()
 	stated := statedIn(r)
 	opened, err := h.Documents.Open(r.Context(), actor, ref, stated)
 	if err != nil {
@@ -177,7 +180,7 @@ func (h Handler) Serve(
 	}
 	c := &connection{
 		h: h, conn: conn, actor: actor, ref: ref, writable: opened.Writable, own: map[int64]bool{},
-		credential: credential, budget: NewBudget(rate), announced: !stated.Unannounced(), generations: opened.Generations,
+		credential: credential, budget: NewBudget(rate), rung: rung, announced: !stated.Unannounced(), generations: opened.Generations,
 		held: opened.Head.Generation, last: opened.Head.BaseSeq,
 	}
 	if !opened.Head.Exists {
@@ -315,9 +318,6 @@ func (c *connection) run(ctx context.Context, opened realtimeservice.Opened, clo
 		defer ticker.Stop()
 		poll = ticker.C
 	}
-	rung, unsubscribeOwn := c.h.subscribeDocument(c.actor, c.ref)
-	defer unsubscribeOwn()
-	c.rung = rung
 	var refresh <-chan time.Time
 	if c.rung != nil {
 		ticker := time.NewTicker(refreshInterval)
