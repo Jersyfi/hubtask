@@ -255,8 +255,8 @@ export const pageTouches = (hubId: string, pageId: string): readonly string[] =>
 
 /**
  * What a write that may move the reader's pages to review makes stale - a review, an archive, a
- * restore, a move to another hub, a restriction: the page and its lists, and the hub list, whose
- * `viewer` counts them for the sidebar's *Today* row.
+ * restore, a restriction, a move, which may lead under or out of a restricted page: the page and its
+ * lists, and the hub list, whose `viewer` counts them for the sidebar's *Waiting for your yes* row.
  */
 export function reviewTouches(page: Pick<Page, 'id' | 'hub_id'>): string[] {
   return [...pageTouches(page.hub_id, page.id), HUB_LIST];

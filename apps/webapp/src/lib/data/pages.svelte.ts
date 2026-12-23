@@ -92,7 +92,7 @@ class Pages {
 
   move(page: Page, to: PageMove): Promise<Page> {
     return engine.mutate<Page>('POST', `${pagePath(page.id)}:move`, to, {
-      invalidates: pageTouches(page.hub_id, page.id),
+      invalidates: reviewTouches(page),
     });
   }
 

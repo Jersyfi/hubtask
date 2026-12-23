@@ -4,10 +4,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { matchesPath } from '@hubtask/sync-engine';
+import { matchesPath, type Page } from '@hubtask/sync-engine';
 
+import { engine } from './engine.ts';
 import { hubsReadAlone, hubsToReview, pagesToReviewIn, roleFromViewer } from './hubviewer.ts';
 import { pathsFor } from './live.ts';
+import { pages } from './pages.svelte.ts';
 import { changeTouches, pageTouches, reviewTouches, trashInvalidates } from './pages.ts';
 import { GROUP_TOUCHES, MEMBERSHIP_TOUCHES, MODULE_TOUCHES } from './touches.ts';
 
@@ -61,4 +63,12 @@ test('a title changed, a board drawn on and a page\'s record read no hub list ag
   for (const names of [changeTouches(page, { title: 'New' }), pageTouches('h-1', 'p-1'), recordOf('whiteboard', 'h-1'), recordOf('page', 'h-1')]) {
     assert.equal(names.some((name) => matchesPath(name, HUBS)), false);
   }
+});
+
+test('a page moved in its hub reads the hub list again: under or out of a restricted page, its owner may read it or not', async (t) => {
+  const mutate = t.mock.method(engine, 'mutate', async () => ({}));
+  await pages.move(page as Page, { parent_id: 'p-2' });
+  const names = mutate.mock.calls[0]?.arguments[3]?.invalidates ?? [];
+  assert.ok(names.some((name) => matchesPath(name, HUBS)), 'the hub list keeps the older count');
+  assert.ok(names.includes('/pages/p-1') && names.includes('/hubs/h-1/pages'), 'the page and its lists are read again as before');
 });
