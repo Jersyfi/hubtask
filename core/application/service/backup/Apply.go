@@ -1039,6 +1039,10 @@ func (s *state) stage(ctx context.Context, entity archive.Entity, record archive
 		s.report.Withhold(reason)
 		return nil
 	}
+	if s.ownerKeptOut(entity, record) {
+		s.report.Withhold(domain.WithheldDeleted)
+		return nil
+	}
 	s.clearWithheld(entity, record)
 	// A workspace's legal holds are its obligations now, not the archive's: a hold placed since
 	// stays, one released since stays released (backup-restore.md §8.2). A new workspace has none
@@ -1468,6 +1472,14 @@ func (s *state) write(ctx context.Context, item staged) error {
 		}
 		if !landed {
 			s.deferred[item.entity.Name] = append(s.deferred[item.entity.Name], item)
+			return nil
+		}
+		owned, err := s.ownerLanded(ctx, item.entity, data)
+		if err != nil {
+			return err
+		}
+		if !owned {
+			s.report.Withhold(domain.WithheldOrphaned)
 			return nil
 		}
 	}

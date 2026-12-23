@@ -205,7 +205,8 @@ data:
   between the archive and now, and keeps out with them every record whose identity rests on what
   they kept out (a join row, an attachment), so no restored row references an object deliberately
   not created. A reference the record merely uses and may lose — an entry's cover image — is
-  cleared instead: the entry comes back without its cover.
+  cleared instead: the entry comes back without its cover. A live document, which holds the text of
+  its page or board, is written last and only where that page or board stands after the restore.
 * **Backup retention bounds deletion**: 35 days for the operator's system backups and PITR window
   ([data-protection.md](./data-protection.md) §5). A tenant's own archive backups are the tenant's to
   plan, starting from §6's generation defaults.
