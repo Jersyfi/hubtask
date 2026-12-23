@@ -1039,6 +1039,11 @@ func (s *state) stage(ctx context.Context, entity archive.Entity, record archive
 		s.report.Withhold(reason)
 		return nil
 	}
+	// Before the owner is asked for: a page outside a selection was not deleted.
+	if s.keepsLiveLog(entity, record) {
+		s.report.Withhold(domain.WithheldExcluded)
+		return nil
+	}
 	if s.ownerKeptOut(entity, record) {
 		s.report.Withhold(domain.WithheldDeleted)
 		return nil
@@ -1050,10 +1055,6 @@ func (s *state) stage(ctx context.Context, entity archive.Entity, record archive
 	if !s.plan.remapAll && entity.Table == legalHoldTable {
 		s.withhold(entity.Table, record.ID)
 		s.report.Withhold(domain.WithheldLegalHoldKept)
-		return nil
-	}
-	if s.keepsLiveLog(entity, record) {
-		s.report.Withhold(domain.WithheldExcluded)
 		return nil
 	}
 	if !s.inSelection(entity, record) {

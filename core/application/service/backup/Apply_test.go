@@ -1910,6 +1910,24 @@ func TestAMergeStartsTheLiveDocumentsOfWhatItWritesAnew(t *testing.T) {
 	}
 }
 
+// A page outside the selection was not deleted: its live document's rows are left out as every live
+// document's are where the workspace lives on, and the report does not say otherwise.
+func TestASelectiveRestoreCallsNoLiveDocumentDeleted(t *testing.T) {
+	h := newApplyHarness(t, liveRows)
+	applier := h.applier()
+	applier.Live = &liveDouble{imports: h.imports, kept: true}
+	report, err := applier.Apply(context.Background(), h.accept(t, func(restore *domain.Restore) {
+		restore.Mode, restore.ConflictRule = domain.RestoreSelective, domain.ConflictOverwrite
+		restore.Selection = domain.Selection{ContainerIDs: []shared.ID{"c1"}}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := report.Withheld[domain.WithheldExcluded]; got != 6 {
+		t.Errorf("%d rows are reported left out, want the 6 of the live document: %v", got, report.Withheld)
+	}
+}
+
 // A workspace restored whole takes its live documents from the archive. As long as no document has
 // generations, only the last one's rows come back: nothing would keep an earlier one's from being
 // handed out with them. An attempt that goes on after another leaves them out as well, whatever the
