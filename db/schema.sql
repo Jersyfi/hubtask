@@ -1646,7 +1646,22 @@ CREATE TABLE realtime_document (
   snapshot_seq bigint NOT NULL DEFAULT 0 CHECK (snapshot_seq >= 0 AND snapshot_seq <= head_seq),
   created_at   timestamptz NOT NULL,
   updated_at   timestamptz NOT NULL,
-  PRIMARY KEY (tenant_id, kind, document_id)
+  -- The generation (migration 0489): the rows at or below base_seq are earlier generations'
+  -- history and are never handed out; a page's new generation owes its seed until a writer's is
+  -- stored as its snapshot. 0 is every row made before the compatibility floor reached 0489.
+  generation       bigint      NOT NULL DEFAULT 0,
+  base_seq         bigint      NOT NULL DEFAULT 0,
+  seed_owed        boolean     NOT NULL DEFAULT false,
+  based_at         timestamptz,
+  generation_cause text,
+  PRIMARY KEY (tenant_id, kind, document_id),
+  CONSTRAINT realtime_document_generation_check CHECK (
+    generation BETWEEN 0 AND 9007199254740991
+    AND base_seq BETWEEN 0 AND head_seq
+    AND (NOT seed_owed OR head_seq = base_seq)
+    AND (generation_cause IS NULL
+         OR generation_cause IN ('restore', 'discard', 'import', 'erasure'))
+  )
 ) WITH (fillfactor = 70);
 GRANT SELECT, INSERT, UPDATE, DELETE ON realtime_document TO hubtask_app;
 
@@ -3956,6 +3971,24 @@ END $$;
 CREATE TRIGGER realtime_update_notify_document
   AFTER INSERT ON realtime_update
   FOR EACH ROW EXECUTE FUNCTION hubtask_notify_document();
+
+-- So do a new generation and its stored seed (migration 0489).
+CREATE TRIGGER realtime_document_notify_generation
+  AFTER UPDATE OF generation ON realtime_document
+  FOR EACH ROW WHEN (NEW.generation IS DISTINCT FROM OLD.generation)
+  EXECUTE FUNCTION hubtask_notify_document();
+CREATE TRIGGER realtime_document_notify_generation_insert
+  AFTER INSERT ON realtime_document
+  FOR EACH ROW WHEN (NEW.generation <> 0)
+  EXECUTE FUNCTION hubtask_notify_document();
+CREATE TRIGGER realtime_document_notify_seed
+  AFTER UPDATE OF seed_owed ON realtime_document
+  FOR EACH ROW WHEN (OLD.seed_owed AND NOT NEW.seed_owed)
+  EXECUTE FUNCTION hubtask_notify_document();
+
+-- A generation for a row the archive's import writes; 0 is never drawn.
+CREATE OR REPLACE FUNCTION hubtask_realtime_generation() RETURNS bigint LANGUAGE sql VOLATILE AS
+$$ SELECT (floor(random() * 9007199254740990))::bigint + 1 $$;
 
 -- A credential ended rings every process holding a stream of its account, which asks the
 -- credential again at once (migration 0339): `tenant/account`, or `tenant` for a whole workspace.

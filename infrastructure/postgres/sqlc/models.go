@@ -2919,13 +2919,18 @@ type QuotaReached struct {
 }
 
 type RealtimeDocument struct {
-	TenantID    pgtype.UUID
-	Kind        string
-	DocumentID  pgtype.UUID
-	HeadSeq     int64
-	SnapshotSeq int64
-	CreatedAt   pgtype.Timestamptz
-	UpdatedAt   pgtype.Timestamptz
+	TenantID        pgtype.UUID
+	Kind            string
+	DocumentID      pgtype.UUID
+	HeadSeq         int64
+	SnapshotSeq     int64
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	Generation      int64
+	BaseSeq         int64
+	SeedOwed        bool
+	BasedAt         pgtype.Timestamptz
+	GenerationCause *string
 }
 
 type RealtimeSnapshot struct {

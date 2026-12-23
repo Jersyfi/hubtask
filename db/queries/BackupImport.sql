@@ -2646,16 +2646,31 @@ DELETE FROM page_article_rating;
 
 -- name: ImportRealtimeDocument :execrows
 -- A live document's head, log and snapshots (migration 0237): written once each, so an overwrite
--- has only the head's places to bring back.
-INSERT INTO realtime_document (tenant_id, kind, document_id, head_seq, snapshot_seq, created_at, updated_at)
-SELECT r.tenant_id, r.kind, r.document_id, r.head_seq, r.snapshot_seq, r.created_at, r.updated_at
-FROM jsonb_populate_record(
+-- has only the head's places to bring back. A row starts a generation of its own, so that nothing
+-- an open editor holds of the row before enters it, once the compatibility floor has reached
+-- migration 0489; before, every row is of generation 0. An archive written before 0489 names none
+-- of these columns.
+INSERT INTO realtime_document (tenant_id, kind, document_id, head_seq, snapshot_seq, generation, base_seq,
+                               seed_owed, based_at, generation_cause, created_at, updated_at)
+SELECT r.tenant_id, r.kind, r.document_id, r.head_seq, r.snapshot_seq,
+       CASE WHEN g.is_open THEN hubtask_realtime_generation() ELSE 0 END,
+       CASE WHEN g.is_open THEN COALESCE(r.base_seq, 0) ELSE 0 END,
+       g.is_open AND COALESCE(r.seed_owed, false),
+       CASE WHEN g.is_open THEN r.based_at END,
+       CASE WHEN g.is_open THEN r.generation_cause END,
+       r.created_at, r.updated_at
+FROM (SELECT sqlc.arg('gate_open')::boolean AS is_open) g, jsonb_populate_record(
   NULL::realtime_document,
   sqlc.arg('payload')::jsonb || jsonb_build_object('tenant_id', current_tenant_id())
 ) r
 ON CONFLICT (tenant_id, kind, document_id) DO UPDATE SET
   head_seq = EXCLUDED.head_seq,
   snapshot_seq = EXCLUDED.snapshot_seq,
+  generation = EXCLUDED.generation,
+  base_seq = EXCLUDED.base_seq,
+  seed_owed = EXCLUDED.seed_owed,
+  based_at = EXCLUDED.based_at,
+  generation_cause = EXCLUDED.generation_cause,
   updated_at = EXCLUDED.updated_at
 WHERE sqlc.arg('overwrite')::boolean;
 
