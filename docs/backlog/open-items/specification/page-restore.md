@@ -546,9 +546,10 @@ upgrade and passes `stated` to `Open`. A client offering none of them is `Unanno
    stays read-only, and the page's status line says `app.pages.status_too_large`. Otherwise it sends
    `104`. `onSynced` waits for `105` or the arrived seed.
 5. **A seed is never carried across a connection.** On any close before `105` or the arrived seed —
-   a `4409`, a refusal, a dropped network — the client discards the document it seeded and its next
-   opening states `none`, silently, with no announcement: the document held only the server's text
-   or kept words, which stay in their record until a hand-out holds them (P-S5-24).
+   a `4409`, a refusal, a dropped network — the client discards the document it seeded, silently,
+   with no announcement: the document held only the server's text or kept words, which stay in their
+   record until a hand-out holds them (P-S5-24). Its next opening states `none`, or `legacy` where
+   the device keeps such words (path row a43).
 6. It never sends an empty answer to `SyncStep1`: one with no item, whose every deletion stood in
    what was handed out.
 7. A body save and a board's scene save name its generation (`live_generation`). A board whose
