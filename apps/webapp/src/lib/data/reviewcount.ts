@@ -22,23 +22,40 @@ export const REVIEW_COUNT_MS = 30_000;
 
 export class ReviewCount {
   readonly #read: () => void;
+  readonly #isOffline: () => boolean;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  /** An interval ended while the device was offline: its read waits for the network. */
+  #isOwed = false;
 
-  constructor(read: () => void) {
+  constructor(read: () => void, isOffline: () => boolean = () => false) {
     this.#read = read;
+    this.#isOffline = isOffline;
   }
 
-  /** Told of every change record; the first page record starts the interval, its end reads. */
+  /**
+   * Told of every change record; the first page record starts the interval, its end reads. Not
+   * offline: without a copy on the device the read fails, and its failure would take the place of
+   * the hubs the screen shows.
+   */
   note(record: ChangeRecord): void {
     if (record.entity !== 'page') return;
     this.#timer ??= setTimeout(() => {
       this.#timer = undefined;
-      this.#read();
+      if (this.#isOffline()) this.#isOwed = true;
+      else this.#read();
     }, REVIEW_COUNT_MS);
+  }
+
+  /** The device's network is back: what an interval left unread is read now. */
+  returned(): void {
+    if (!this.#isOwed) return;
+    this.#isOwed = false;
+    this.#read();
   }
 
   stop(): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;
+    this.#isOwed = false;
   }
 }

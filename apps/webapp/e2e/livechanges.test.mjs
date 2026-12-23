@@ -291,3 +291,54 @@ test("chromium: another person's page saves cost an open client one read of the 
   assert.equal(reader.seen.hubLists - before, 1, 'the saves read the hub list more than once');
   assert.deepEqual(reader.failures, []);
 });
+
+// Without a copy on the device a read that fails replaces what the screen shows, so the interval's
+// end reads nothing while the device is offline: the count is read when the network is back.
+test('chromium: a page saved before the network went leaves the hubs in the sidebar while offline, and its count follows once back', async (t) => {
+  const browser = await sharedChromium(t);
+  const shared = workspace(['PLANNING', 'KNOWLEDGE', 'WORKFLOWS']);
+  const reader = await shared.client(browser);
+  t.after(() => reader.context.close());
+  const { page, seen } = reader;
+  let isOffline = false;
+  await reader.context.route('**/api/v1/**', (route) => (isOffline ? route.abort('internetdisconnected') : route.fallback()));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { get() { throw new Error('no store in this browser'); } });
+    // Counted where the request is made: its route is told of it only later.
+    window.askedOffline = 0;
+    const send = window.fetch;
+    window.fetch = (...args) => {
+      if (!navigator.onLine && /\/containers\?.*type=HUB/.test(String(args[0]?.url ?? args[0]))) window.askedOffline += 1;
+      return send(...args);
+    };
+  });
+  await page.clock.install();
+  await page.goto(`${served.origin}/`);
+  const row = page.getByRole('list', { name: 'For you' }).getByRole('link', { name: /^Waiting for your yes/ });
+  await row.waitFor({ timeout: 15_000 });
+  await page.getByRole('tree', { name: 'Hubs' }).getByRole('treeitem', { name: HUB.name }).waitFor({ timeout: 15_000 });
+
+  shared.record('page', '01a0e2e0-0000-7000-8000-0000000000a1', HUB.id, null);
+  const deadline = Date.now() + 15_000;
+  while (seen.drained < shared.state.log.length && Date.now() < deadline) await page.waitForResponse(/\/stream/);
+  assert.equal(seen.drained, shared.state.log.length, 'the client did not take the record');
+  const before = seen.hubLists;
+
+  isOffline = true;
+  await reader.context.setOffline(true);
+  await page.evaluate((name) => {
+    const isShown = () => [...document.querySelectorAll('aside.sidenav [role=treeitem]')].some((each) => each.textContent?.includes(name));
+    window.wereHubsShown = isShown();
+    new MutationObserver(() => { window.wereHubsShown &&= isShown(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }, HUB.name);
+  await page.clock.runFor(31_000);
+  assert.equal(await page.evaluate(() => window.askedOffline), 0, 'the hub list was read while the device was offline');
+
+  shared.state.toReview = 2;
+  isOffline = false;
+  await reader.context.setOffline(false);
+  await row.locator('.figure', { hasText: /^2$/ }).waitFor({ timeout: 15_000 });
+  assert.equal(await page.evaluate(() => window.wereHubsShown), true, 'the sidebar lost its hubs while the device was offline');
+  assert.equal(seen.hubLists - before, 1, 'the network back read the hub list more than once');
+  assert.deepEqual(reader.failures, []);
+});

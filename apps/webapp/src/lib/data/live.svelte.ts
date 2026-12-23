@@ -43,7 +43,7 @@ import { HUB_LIST } from './touches.ts';
 export type LiveState = 'off' | 'live' | 'reconnecting' | 'paused' | 'offline';
 
 class Live {
-  readonly #reviewCount = new ReviewCount(() => engine.landed([HUB_LIST]));
+  readonly #reviewCount = new ReviewCount(() => engine.landed([HUB_LIST]), () => this.#isDeviceOffline);
   #state = $state<LiveState>('off');
   /**
    * Whether the device says it has no network.
@@ -122,6 +122,7 @@ class Live {
     const returned = () => {
       notice();
       engine.reconnect();
+      this.#reviewCount.returned();
     };
     notice();
     globalThis.addEventListener?.('online', returned);

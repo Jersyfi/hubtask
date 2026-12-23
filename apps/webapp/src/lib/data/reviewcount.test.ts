@@ -46,3 +46,37 @@ test('no other record starts a read, and a stopped count reads nothing', (t) => 
   t.mock.timers.tick(REVIEW_COUNT_MS);
   assert.equal(reads, 0);
 });
+
+test('an interval that ends offline reads nothing; the network back reads once, and only what is owed', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let reads = 0;
+  let isOffline = true;
+  const count = new ReviewCount(() => (reads += 1), () => isOffline);
+  count.note(record('page'));
+  t.mock.timers.tick(REVIEW_COUNT_MS);
+  assert.equal(reads, 0, 'the hub list was read offline');
+
+  isOffline = false;
+  count.returned();
+  assert.equal(reads, 1, 'the count was not read when the network was back');
+  count.returned();
+  assert.equal(reads, 1, 'a network back with nothing owed read the hub list');
+
+  // Back before the interval ended: its end reads, and the return does not.
+  isOffline = true;
+  count.note(record('page'));
+  isOffline = false;
+  count.returned();
+  assert.equal(reads, 1);
+  t.mock.timers.tick(REVIEW_COUNT_MS);
+  assert.equal(reads, 2);
+
+  // Signed out while offline: nothing is owed to the next session.
+  isOffline = true;
+  count.note(record('page'));
+  t.mock.timers.tick(REVIEW_COUNT_MS);
+  count.stop();
+  isOffline = false;
+  count.returned();
+  assert.equal(reads, 2, 'a stopped count read when the network was back');
+});
