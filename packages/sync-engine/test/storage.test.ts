@@ -241,6 +241,23 @@ test('IndexedDbStorage: a connection the browser ends, or another tab deletes th
   }
 });
 
+test('IndexedDbStorage: an ended connection heard of late lets the one opened since stand', async () => {
+  const { factory, fake } = fakeIndexedDb();
+  let opened = 0;
+  const open = fake.open.bind(fake);
+  fake.open = (name, version) => { opened += 1; return open(name, version); };
+  const storage = new IndexedDbStorage('hubtask:test:account', factory);
+  await storage.put('item', 'before', 1);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const ended = fake.databases.get('hubtask:test:account');
+  fake.clearSiteData('hubtask:test:account');
+  await storage.put('item', 'after', 2);
+  ended?.onclose?.();
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(await storage.get('item', 'after'), 2);
+  assert.equal(opened, 2, 'the standing connection was let go and left open beside a third');
+});
+
 // The window a reused transaction meets: the writing transaction is kept for the next request, and between its
 // last request's completion and its `complete` event it is finished but still held. A request
 // issued on it from a later task throws `TransactionInactiveError`; the store answers from a

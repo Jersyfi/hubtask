@@ -295,10 +295,14 @@ export class FakeIndexedDb {
     database?.onclose?.();
   }
 
-  /** Another tab deletes the database: this one's connection is asked to close first. */
+  /**
+   * Another tab deletes the database: this one's connection is asked to close first, and the
+   * deletion is blocked, the database standing, while it does not.
+   */
   deleteElsewhere(name: string): void {
-    this.databases.get(name)?.onversionchange?.();
-    this.databases.delete(name);
+    const database = this.databases.get(name);
+    database?.onversionchange?.();
+    if (database?.closed) this.databases.delete(name);
   }
 
   deleteDatabase(name: string): FakeRequest<undefined> {
