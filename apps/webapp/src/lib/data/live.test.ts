@@ -54,8 +54,8 @@ test('each entity names what it is actually drawn on', () => {
 test('a page or a board makes its hub\'s tree and the trash stale, its own document only when it is gone', () => {
   // The record of a body save is the writer's own too: re-reading the open page or board on it
   // would draw the saved body over the one being typed (pages.saveBody, whiteboards.saveScene).
-  assert.deepEqual(pathsFor(record({ entity: 'page', entity_id: 'p-1', container_id: 'h-1' })), ['/hubs/h-1/pages', '/trash']);
-  assert.deepEqual(pathsFor(record({ op: 'DELETE', entity: 'page', entity_id: 'p-1', container_id: 'h-1' })), ['/hubs/h-1/pages', '/trash', '/pages/p-1$']);
+  assert.deepEqual(pathsFor(record({ entity: 'page', entity_id: 'p-1', container_id: 'h-1' })), ['/hubs/h-1/pages', '/trash', '/containers$']);
+  assert.deepEqual(pathsFor(record({ op: 'DELETE', entity: 'page', entity_id: 'p-1', container_id: 'h-1' })), ['/hubs/h-1/pages', '/trash', '/containers$', '/pages/p-1$']);
   assert.ok(pathsFor(record({ entity: 'page', container_id: 'h-1' })).some((name) => matchesPath(name, '/hubs/h-1/pages?templates=true')));
   assert.deepEqual(pathsFor(record({ entity: 'whiteboard', entity_id: 'w-1', container_id: 'h-1' })), ['/hubs/h-1/whiteboards', '/trash']);
   assert.deepEqual(pathsFor(record({ op: 'DELETE', entity: 'whiteboard', entity_id: 'w-1', container_id: 'h-1' })), ['/hubs/h-1/whiteboards', '/trash', '/whiteboards/w-1$']);
@@ -72,7 +72,7 @@ test('the workspace vocabulary makes its own lists stale', () => {
 test('a module switch makes the switches, every place\'s set and the manifest stale', () => {
   // UC-INS-21 check 12: what the switching client invalidates itself (modules.switch), so a
   // product switched off leaves every other device's navigation without a reload.
-  const names = ['/tenant/modules', '/meta/capabilities', '/containers/*/modules'];
+  const names = ['/tenant/modules', '/meta/capabilities', '/containers/*/modules', '/containers$'];
   assert.deepEqual(pathsFor(record({ entity: 'setting', entity_id: 'h-1', container_id: 'h-1' })), names);
   for (const read of ['/meta/capabilities', '/tenant/modules', '/tenant/modules?hub_id=h-1', '/containers/h-1/modules', '/containers/c-9/modules']) {
     assert.ok(names.some((name) => matchesPath(name, read)), read);
@@ -84,7 +84,7 @@ test('the workspace\'s own record makes the workspace stale too, so its name and
   // `setting` record under no hub (ADR-0112), and the header reads `/tenant/look` again on it -
   // the read every member may make - and the workspace where this reader holds it.
   const names = pathsFor(record({ entity: 'setting', entity_id: 't-1' }));
-  assert.deepEqual(names, ['/tenant/modules', '/meta/capabilities', '/containers/*/modules', '/tenant$', '/tenant/look']);
+  assert.deepEqual(names, ['/tenant/modules', '/meta/capabilities', '/containers/*/modules', '/containers$', '/tenant$', '/tenant/look']);
   assert.ok(names.some((name) => matchesPath(name, '/tenant')));
   assert.ok(names.some((name) => matchesPath(name, '/tenant/look')));
   // A hub's switch is not the workspace's: neither is read again for it.

@@ -4,7 +4,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { matchesPath } from '@hubtask/sync-engine';
+
 import { hubsReadAlone, hubsToReview, pagesToReviewIn, roleFromViewer } from './hubviewer.ts';
+import { pathsFor } from './live.ts';
+import { changeTouches, pageTouches, reviewTouches, trashInvalidates } from './pages.ts';
+import { GROUP_TOUCHES, MEMBERSHIP_TOUCHES, MODULE_TOUCHES } from './touches.ts';
 
 const viewers = new Map([
   ['h-1', { role: 'ADMIN' as const, modules_on: ['KNOWLEDGE' as const], pages_to_review: 2 }],
@@ -23,4 +28,38 @@ test('a hub whose viewer names a role is read alone for nothing; one without, or
   assert.equal(roleFromViewer(viewers, 'h-1'), 'ADMIN');
   assert.equal(roleFromViewer(viewers, 'h-2'), undefined);
   assert.equal(roleFromViewer(undefined, 'h-1'), undefined);
+});
+
+const HUBS = '/containers?type=HUB&page_size=200&expand=viewer';
+const page = { id: 'p-1', hub_id: 'h-1' };
+const recordOf = (entity: string, container: string | null) => pathsFor({ entity, entity_id: 'x-1', container_id: container, op: 'UPSERT' } as Parameters<typeof pathsFor>[0]);
+
+// Each name a write or a record gives that changes what `viewer` says: the reader's role, the
+// modules on, the pages to review.
+for (const [what, names] of [
+  ['a membership written', MEMBERSHIP_TOUCHES],
+  ['a group written', GROUP_TOUCHES],
+  ['a module or an option switched', MODULE_TOUCHES],
+  ['a page reviewed, restored, moved to another hub or restricted', reviewTouches(page)],
+  ['a page archived', changeTouches(page, { archived: true })],
+  ['a page made a template', changeTouches(page, { template: true })],
+  ['a page trashed, the screen left', trashInvalidates(page, true)],
+  ['a page trashed, the screen kept', trashInvalidates(page, false)],
+  ["a membership's record", recordOf('membership', 'h-1')],
+  ["a group's record", recordOf('group', null)],
+  ["a hub's setting", recordOf('setting', 'h-1')],
+  ["the workspace's setting", recordOf('setting', null)],
+  ["a page's record", recordOf('page', 'h-1')],
+  ["a hub's record", recordOf('container', null)],
+] as const) {
+  test(`the hub list is read again for ${what}, and no hub's options with it`, () => {
+    assert.ok(names.some((name) => matchesPath(name, HUBS)), 'the hub list keeps the older viewer');
+    assert.equal(names.includes('/containers'), false, 'the prefix reads every hub again');
+  });
+}
+
+test('a title changed and a board drawn on read no hub list again', () => {
+  for (const names of [changeTouches(page, { title: 'New' }), pageTouches('h-1', 'p-1'), recordOf('whiteboard', 'h-1')]) {
+    assert.equal(names.some((name) => matchesPath(name, HUBS)), false);
+  }
 });

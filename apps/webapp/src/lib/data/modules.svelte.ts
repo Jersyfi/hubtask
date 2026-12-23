@@ -12,13 +12,11 @@ import type { ModuleList, ModuleOptionList, ModuleOptionSwitch, ModuleReach, Mod
 
 import { engine, INTENT } from './engine.ts';
 import { switchBody } from './modules.ts';
+import { MODULE_TOUCHES } from './touches.ts';
 
 export { asksFirst, asksWhichHubs, hubsOffered, isOfferSettled, isSetHere, offReach, modulesHere, moduleCodes, switchOnFor, unavailableBecause, type ModulePlace } from './modules.ts';
 
 const PATH = '/tenant/modules';
-const CAPABILITIES = '/meta/capabilities';
-// Every place's own set, which a switch at the workspace or a hub can change.
-const PLACES = '/containers/*/modules';
 
 const pathAt = (hubId?: string) => (hubId ? `${PATH}?hub_id=${encodeURIComponent(hubId)}` : PATH);
 
@@ -69,7 +67,7 @@ class Modules {
   async switch(module: ModuleState['module'], to: ModuleSwitch['switch'], hubId?: string, inHubs: readonly string[] = []): Promise<ModuleList> {
     return engine.mutate<ModuleList>('PUT', `${PATH}/${encodeURIComponent(module)}`, switchBody(to, hubId, inHubs), {
       idempotencyKey: INTENT,
-      invalidates: [PATH, CAPABILITIES, PLACES],
+      invalidates: MODULE_TOUCHES,
     });
   }
 
@@ -81,7 +79,7 @@ class Modules {
   async setOption(module: ModuleState['module'], option: string, body: ModuleOptionSwitch): Promise<ModuleOptionList> {
     return engine.mutate<ModuleOptionList>('PUT', `${PATH}/${encodeURIComponent(module)}/options/${encodeURIComponent(option)}`, body, {
       idempotencyKey: INTENT,
-      invalidates: [PATH, CAPABILITIES, PLACES],
+      invalidates: MODULE_TOUCHES,
     });
   }
 

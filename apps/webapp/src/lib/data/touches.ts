@@ -64,3 +64,19 @@ export const entryStatus = (id: string): readonly string[] => [`/items/${id}/ste
  * type, a workflow, a role, a field, a rule - may add or settle a finding, so each one names it.
  */
 export const CONFIG_CHECK = '/config/check';
+
+/**
+ * The hub list, named whole: each hub's `viewer` carries the reader's role, the modules on and
+ * their pages to review, so a write that moves one of the three names it. The prefix would read
+ * every hub's options in use again.
+ */
+export const HUB_LIST = '/containers$';
+
+/** What a membership granted, changed or taken away makes stale. */
+export const MEMBERSHIP_TOUCHES: readonly string[] = ['/memberships', HUB_LIST];
+
+/** What a group made, changed or deleted makes stale: its people hold the roles it holds. */
+export const GROUP_TOUCHES: readonly string[] = ['/groups', ...MEMBERSHIP_TOUCHES];
+
+/** What a module or an option switched makes stale: the switches, the manifest, every place's set. */
+export const MODULE_TOUCHES: readonly string[] = ['/tenant/modules', '/meta/capabilities', '/containers/*/modules', HUB_LIST];

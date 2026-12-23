@@ -25,10 +25,11 @@ import type { Group, GroupDetail, GroupPage, ResourceState } from '@hubtask/sync
 import { engine, INTENT } from './engine.ts';
 import { reachOf } from './paging.ts';
 import { stepUp } from './stepup.svelte.ts';
+import { GROUP_TOUCHES } from './touches.ts';
 
 const PATH = '/groups';
 /** A group's grants are memberships, so a write here changes what a members screen shows. */
-const TOUCHES = [PATH, '/memberships'];
+const TOUCHES = GROUP_TOUCHES;
 
 class Groups {
   #page = $state<ResourceState<GroupPage>>({ status: 'idle' });

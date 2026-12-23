@@ -25,12 +25,13 @@ import { engine } from './engine.ts';
 import { roleFromViewer } from './hubviewer.ts';
 import { reachOf } from './paging.ts';
 import { stepUp } from './stepup.svelte.ts';
+import { MEMBERSHIP_TOUCHES } from './touches.ts';
 import { customRoleOf, handedOverLink } from '../people/invitation.ts';
 import { roles } from './roles.svelte.ts';
 import { administratorsOf, candidatesOf, effectiveRole, groupsNamedBy, holdersOf, membershipsPath, readWhole, scopeAnswer, scopesAlong, scopesInForce, type Holder, type Path, type Scope } from './people.ts';
 
 /** A membership write changes who may be named, and therefore every list composed from one. */
-const TOUCHES = ['/memberships'];
+const TOUCHES = MEMBERSHIP_TOUCHES;
 
 class People {
   /** One entry per scope path, so two screens asking the same question share one read. */
