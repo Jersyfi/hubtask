@@ -1541,7 +1541,7 @@ test('a moved document keeps and sends nothing more, and a fresh one starts from
   over.doc.getText('t').insert(0, 'typed into the old one');
   assert.deepEqual(store.kept, [], 'words of the generation that ended were kept anew');
   await settled();
-  assert.deepEqual(page.moved, [{ cause: 'restore', silent: false, lost: 0, wait: 0, times: 0 }]);
+  assert.deepEqual(page.moved, [{ cause: 'restore', silent: false, isTold: true, lost: 0, wait: 0, times: 0 }]);
   assert.deepEqual(server.stated, ['none', 'none']);
   assert.deepEqual(page.waits, [200], 'the move was waited out as a failure, or the seed was not waited for');
   assert.equal(page.words, 'the restored text');
@@ -1654,7 +1654,7 @@ test('a seed is never carried across a connection: the document is over, and the
       return socket;
     };
     await settled();
-    assert.deepEqual(page.moved, [{ cause: code === 4409 ? 'restore' : '', silent: true, lost: 0, wait, times: 0 }], String(code));
+    assert.deepEqual(page.moved, [{ cause: code === 4409 ? 'restore' : '', silent: true, isTold: false, lost: 0, wait, times: 0 }], String(code));
     assert.deepEqual(server.stated, ['none', 'none']);
     assert.deepEqual([server.seeds.length, server.words, page.words], [1, 'the text', 'the text']);
     page.live.destroy();
@@ -1987,4 +1987,34 @@ test('two tabs that judge one ended key tell its loss once', async () => {
   assert.deepEqual(tabs.flatMap(({ lost }) => lost), [3]);
   assert.deepEqual(store.kept, []);
   for (const { live } of tabs) live.destroy();
+});
+
+/** Runs `then` in place of the server's part at the next seeds sent, `times` of them. */
+function atSeed(server: PageServer, then: () => void, times = 1): void {
+  const connect = server.connect.bind(server);
+  let left = times;
+  server.connect = (stated, writable) => {
+    const socket = connect(stated, writable);
+    const send = socket.send;
+    socket.send = (data) => {
+      if (data[0] !== 104 || left === 0) return send(data);
+      left -= 1;
+      return then();
+    };
+    return socket;
+  };
+}
+
+test('a move is told once, however often the seed after it is lost', async () => {
+  const server = new PageServer();
+  server.reset(8, 'the restored text');
+  atSeed(server, () => server.drop(), 2);
+  const store = keeping(keptWords('old', 7));
+  const page = tab(server, { keep: store });
+  await settled();
+  await settled();
+  assert.deepEqual(server.stated, ['7', 'none', 'none', 'none'], 'the ended words were taken in again');
+  assert.deepEqual(page.moved.map(({ cause, silent }) => [cause, silent]), [['restore', false], ['', true], ['', true]]);
+  assert.deepEqual([page.lost, store.kept, page.words, server.words], [[3], [], 'the restored text', 'the restored text']);
+  page.live.destroy();
 });

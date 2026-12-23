@@ -172,6 +172,11 @@ export interface LiveMoved {
   readonly cause: string;
   /** Nothing to tell the person: the document never became the server's. */
   readonly silent: boolean;
+  /**
+   * This move is to be told, or only silent ones followed one that was: what the device keeps is
+   * of a generation that ended, and waits for a hand-out to be judged.
+   */
+  readonly isTold: boolean;
   /** Changes that waited in this tab only and went with it: the device's store did not keep them. */
   readonly lost: number;
   /** How long the next document waits before it connects, and how many ended in a row this soon. */
@@ -307,8 +312,8 @@ export class LiveDocument {
    * tab's key, and writes its own key again at its next save; a key changed since it was read is
    * not forgotten (offline-sync.md §13).
    *
-   * Only records of one generation are taken in before the server spoke, and none after a moved
-   * document: which generation stands, only the hand-out says (`#takeOver`).
+   * Only records of one generation are taken in before the server spoke, and none after a move
+   * that was told: which generation stands, only the hand-out says (`#takeOver`).
    */
   async #restore(): Promise<void> {
     const keep = this.#options.keep;
@@ -320,7 +325,7 @@ export class LiveDocument {
       return;
     }
     if (this.#destroyed || groups.some((group) => ofGeneration(group) !== ofGeneration(groups[0] as KeptRecords))) return;
-    if (this.#options.after?.silent === false) return;
+    if (this.#options.after?.isTold) return;
     // A record of generation 0 states it for those beside it that say none, which count as 0.
     this.#generation = groups.find((group) => group.generation !== undefined)?.generation;
     const adopted = this.#adopt(groups);
@@ -672,7 +677,7 @@ export class LiveDocument {
     const lost = isKept || silent ? 0 : this.#unsentCount;
     this.#setUnsent(0);
     this.#setStatus(this.#options.onMoved ? 'connecting' : 'refused');
-    this.#options.onMoved?.({ cause, silent, lost, wait, times });
+    this.#options.onMoved?.({ cause, silent, isTold: !silent || this.#options.after?.isTold === true, lost, wait, times });
   }
 
   /**
