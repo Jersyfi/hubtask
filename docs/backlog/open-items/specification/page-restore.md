@@ -394,8 +394,8 @@ answers the page's written text: the draft's body where a draft waits and `Pendi
   authorises as today. For a writer that announced itself, on a document with no row, it first
   runs `Materialize` in a write unit of work (generation drawn, `owed` = the kind has a seeder).
   Then, in the read-only unit of work, it reads the head; if `!head.Admits(stated)` it answers
-  `Opened` with `Moved` true, the cause in `Head.Cause`, and hands out nothing. An `Unannounced` client of a document whose
-  generation is not 0, or with no row, is answered `Writable: false` and handed the document, never
+  `Opened` with `Moved` true, the cause in `Head.Cause`, and hands out nothing. An `Unannounced`
+  client of a document whose generation is not 0, or with no row, is answered `Writable: false` and handed the document, never
   `Moved` (P-S5-38). Otherwise it reads the generation's snapshot (`up_to_seq > base_seq`) and the
   updates after `max(snapshot, base)`, and answers `Head` (the generation is `Head.Generation`, the
   base `Head.BaseSeq`), `Generations` true, and, for a writer of a generation that owes its seed,
@@ -420,7 +420,8 @@ answers the page's written text: the draft's body where a draft waits and `Pendi
   authorised a write of the same page or board and locked its row. Gate closed: nothing, but for
   `erasure`, which erases the document whole (C-167). Gate open:
   it draws a generation, `owed` = the kind has a seeder, calls the store's `Reset` (with the
-  next number if it answered "not reset", C-167); for `erasure` it then calls `EraseHistory` with the answered base.
+  next number if it answered "not reset", C-167); for `erasure` it then calls `EraseHistory` with
+  the answered base.
   It authorises nothing itself.
 - **`Generation(ctx, ref) (Head, error)`** — the head, for a save, in the caller's unit of work.
 
@@ -1317,9 +1318,8 @@ nothing here is named D-.
 
 **Queries:** new `MaterializeRealtimeDocument`, `AdvanceHeldRealtimeHead`, `SeedRealtimeDocument`,
 `ResetRealtimeDocument`, `EraseRealtimeUpdates`, `EraseRealtimeSnapshots`; changed `RealtimeHead`,
-`LatestRealtimeSnapshot`,
-`AdvanceRealtimeSnapshot`, `CountExpiredRealtimeUpdates`, `DeleteExpiredRealtimeUpdates`,
-`ImportRealtimeDocument`.
+`LatestRealtimeSnapshot`, `AdvanceRealtimeSnapshot`, `CountExpiredRealtimeUpdates`,
+`DeleteExpiredRealtimeUpdates`, `ImportRealtimeDocument`.
 
 **Port methods** (`core/application/repository/realtime.Documents`): new `Materialize`,
 `AppendHeld`, `Seed`, `Reset` (answers the base), `EraseHistory`, `StoreSnapshotHeld`; changed
