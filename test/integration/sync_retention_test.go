@@ -197,7 +197,7 @@ func TestTheSyncLogSweepRemovesWhatIsPastTheWindowInItsOwnTenantOnly(t *testing.
 			{OpID: agedOp, Result: syncdomain.Applied, AppliedAt: old},
 			{OpID: recentOp, Result: syncdomain.Applied, AppliedAt: recent},
 		} {
-			if err := opLog().Record(ctx, op); err != nil {
+			if err := recorded(ctx, t, op, true); err != nil {
 				return err
 			}
 		}

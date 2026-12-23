@@ -389,9 +389,14 @@ type OpLog interface {
 	// Find answers the record of an operation this workspace has already processed, and false
 	// when it has not.
 	Find(ctx context.Context, opID shared.ID) (OpRecord, bool, error)
+	// Reserve makes the caller's transaction the only one applying the operation until it ends. A
+	// second caller waits; what the first recorded is then there to be found.
+	Reserve(ctx context.Context, opID shared.ID) error
 	// Record writes the record inside the caller's transaction - the one that applied the
-	// mutation, so that a push that dies halfway leaves neither the effect nor the record.
-	Record(ctx context.Context, record OpRecord) error
+	// mutation, so that a push that dies halfway leaves neither the effect nor the record. False
+	// means the operation is on record already and nothing was written: the caller undoes what it
+	// applied and answers that record.
+	Record(ctx context.Context, record OpRecord) (bool, error)
 }
 
 // Tombstones answers whether an entity has been purged (offline-sync.md §7): a mutation naming

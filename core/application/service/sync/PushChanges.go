@@ -5,6 +5,7 @@ package sync
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strconv"
 	"time"
@@ -251,21 +252,18 @@ func (p PushChanges) apply(
 	}
 
 	// Seen before: the answer is the answer (SY-7).
-	var seen *Result
+	var stored Result
+	var seen bool
 	err := p.Stream.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		record, found, err := p.Ops.Find(ctx, m.OpID)
-		if err != nil || !found {
-			return err
-		}
-		stored := resultFromRecord(record)
-		seen = &stored
-		return nil
+		var err error
+		stored, seen, err = p.answered(ctx, m.OpID)
+		return err
 	})
 	if err != nil {
 		return Result{}, err
 	}
-	if seen != nil {
-		return *seen, nil
+	if seen {
+		return stored, nil
 	}
 
 	bounded, err := p.bound(ctx, m)
@@ -304,15 +302,35 @@ func (p PushChanges) apply(
 	ctx = appshared.ContextWithPush(ctx, appshared.Push{ID: pushID, OccurredAt: momentOf(bounded)})
 
 	// The effect and its record commit together, so that a push that dies halfway leaves neither.
+	// The same operation may be on its way in another push: the reservation lets one of them apply it, and
+	// the other looks again and answers what that one was told.
 	var result Result
 	err = p.Stream.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		var err error
-		result, err = apply(ctx, actor, bounded)
-		if err != nil {
+		if err := p.Ops.Reserve(ctx, m.OpID); err != nil {
 			return err
 		}
-		return p.Ops.Record(ctx, recordOf(deviceID, result, p.Stream.Clock.Now()))
+		var err error
+		// Saves applying what is on record. The answer does not depend on it: the record below would
+		// find itself unwritten and undo the application.
+		if stored, seen, err = p.answered(ctx, m.OpID); err != nil || seen {
+			return err
+		}
+		if result, err = apply(ctx, actor, bounded); err != nil {
+			return err
+		}
+		written, err := p.Ops.Record(ctx, recordOf(deviceID, result, p.Stream.Clock.Now()))
+		if err != nil || written {
+			return err
+		}
+		// Recorded without a reservation, by a refusal or by a server that takes none.
+		if stored, seen, err = p.answered(ctx, m.OpID); err != nil {
+			return err
+		}
+		return errAnsweredElsewhere
 	})
+	if seen && (err == nil || errors.Is(err, errAnsweredElsewhere)) {
+		return stored, nil
+	}
 	if err == nil {
 		return result, nil
 	}
@@ -345,12 +363,33 @@ func momentOf(m Mutation) time.Time {
 	return moment
 }
 
-// record writes a result's record in its own transaction and answers the result.
+// errAnsweredElsewhere rolls an application back whose operation another push recorded first.
+var errAnsweredElsewhere = errors.New("sync: the operation was recorded by another push")
+
+// answered is what an operation on record was told, inside the caller's transaction.
+func (p PushChanges) answered(ctx context.Context, opID shared.ID) (Result, bool, error) {
+	record, found, err := p.Ops.Find(ctx, opID)
+	if err != nil || !found {
+		return Result{}, false, err
+	}
+	return resultFromRecord(record), true, nil
+}
+
+// record writes a refusal's record in its own transaction and answers the refusal - or what the
+// operation was told already, where another push recorded it first.
 func (p PushChanges) record(
 	ctx context.Context, actor appshared.ActorContext, deviceID shared.ID, result Result,
 ) (Result, error) {
 	err := p.Stream.UnitOfWork.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		return p.Ops.Record(ctx, recordOf(deviceID, result, p.Stream.Clock.Now()))
+		written, err := p.Ops.Record(ctx, recordOf(deviceID, result, p.Stream.Clock.Now()))
+		if err != nil || written {
+			return err
+		}
+		stored, seen, err := p.answered(ctx, result.OpID)
+		if seen {
+			result = stored
+		}
+		return err
 	})
 	if err != nil {
 		return Result{}, err
