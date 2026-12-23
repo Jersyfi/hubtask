@@ -352,8 +352,9 @@ these rows at all is §3.6.
   `Unannounced` when the generation is 0.
 - `Cause` — `restore`, `discard`, `import`, `erasure`.
 - `CheckSeed(data)`: at least one byte, at most `MaxSnapshotBytes`. An empty page's seed is the
-  CRDT's encoding of an empty document, which is not empty bytes (**assumed**, T-1).
-- `IsEmptyUpdate(data)`: the encoding of "nothing" (**assumed** `00 00`, T-1).
+  CRDT's encoding of an empty document, the two bytes `00 00` (T-1).
+- `IsEmptyUpdate(data)`: the encoding of "nothing", `00 00` (T-1). An equal document's answer is
+  that only while nothing was ever deleted in it (P-S5-32).
 
 ### 3.3 Port (`core/application/repository/realtime/Port.go`)
 
@@ -469,9 +470,9 @@ upgrade and passes `stated` to `Open`. A client offering none of them is `Unanno
 | Name | Direction | Payload | When |
 |---|---|---|---|
 | `103 GENERATION` | server to client | varuint generation (below 2^53); varuint flags (bit 0: a seed is owed; bit 1: a text follows); where bit 1, the seed text, length-prefixed UTF-8, at most 1 MiB. Part 2 appends one field | the first message of every connection where the gate is open, a refused opening included |
-| `104 SEED` | client to server | the seed state, length-prefixed, at most 16 MiB | once, by a writer of a generation that owes its seed |
+| `104 SEED` | client to server | the seed state, length-prefixed, at most 32 MiB (T-2) | once, by a writer of a generation that owes its seed |
 | `105 SEEDED` | server to the seeding client | none | its seed was stored |
-| `106 SEED_TOO_LARGE` | client to server | varuint, the size of the state it did not send | a writer's seed state is above 16 MiB |
+| `106 SEED_TOO_LARGE` | client to server | varuint, the size of the state it did not send | a writer's seed state is above 32 MiB |
 | close `4409` | server to a client that stated a generation | reason `realtime.generation_moved:<cause>` (Part 2 appends a field) | its generation is not the document's, at opening or later |
 | close `4403` | server to an unannounced client | the same reason | the same; the client's handling stops it (`live.ts:288-291`) |
 
@@ -518,14 +519,15 @@ upgrade and passes `stated` to `Open`. A client offering none of them is `Unanno
    Otherwise, a document that already holds kept words of a page never written is sent whole as the
    seed; an empty one calls `onSeed(text)`, and the host seeds through `connection.seed(apply)`,
    which suppresses `#onUpdate` while `apply` runs and encodes the document's whole state. An empty
-   text seeds the empty document's state. A state above 16 MiB is not sent: the client sends `106`,
+   text seeds the empty document's state. A state above 32 MiB is not sent: the client sends `106`,
    stays read-only, and the page's status line says `app.pages.status_too_large`. Otherwise it sends
    `104`. `onSynced` waits for `105` or the arrived seed.
 5. **A seed is never carried across a connection.** On any close before `105` or the arrived seed —
    a `4409`, a refusal, a dropped network — the client discards the document it seeded and its next
    opening states `none`, silently, with no announcement: the document held only the server's text
    or kept words, which stay in their record until a hand-out holds them (P-S5-24).
-6. It never sends an empty answer to `SyncStep1`.
+6. It never sends an empty answer to `SyncStep1`: one with no item, whose every deletion stood in
+   what was handed out.
 7. A body save and a board's scene save name its generation (`live_generation`). A board whose
    generation moved does not save on its teardown.
 8. Where `103` never comes (gate closed, or an older server), every step is today's, and no whole
@@ -647,8 +649,8 @@ generation g′ with its seed owed, written in the door's transaction, ringing a
 | Leaving right after a restore | W's teardown save names g and is refused; the component is gone. | Nothing; the words are lost. With Part 2: the draft at the next opening |
 | A discard racing a save | Discard and save both lock the page. Save first: the draft takes the save's text, then the discard deletes it and resets; W is closed. Discard first: the save names g, refused `409`. | The published text; W's unsaved text lost and told. With Part 2: its draft |
 | An empty body | Restore or discard to an empty text: the seed is owed with an empty text; the first writer seeds the empty document's state and is editable at `105`. | An empty page, writable |
-| A body at the size bound | A 1 MiB body (`core/domain/model/knowledge/Page.go:34`): its seed is stored as the snapshot, bounded by 16 MiB (`schema.sql:1679`). | The restored text |
-| A seed above the bound | W's state is above 16 MiB: W sends `106`, not `104`; S counts it once; the seed stays owed and is read again from the body at every opening. | The page read-only with `app.pages.status_too_large`; writable again once a smaller text is written |
+| A body at the size bound | A 1 MiB body (`core/domain/model/knowledge/Page.go:34`): its seed is stored as the snapshot, bounded by 32 MiB (T-2). | The restored text |
+| A seed above the bound | W's state is above 32 MiB: W sends `106`, not `104`; S counts it once; the seed stays owed and is read again from the body at every opening. | The page read-only with `app.pages.status_too_large`; writable again once a smaller text is written |
 
 ## 6. Words (Part 1)
 
@@ -866,7 +868,7 @@ same pull request.
 | Moved | *`4409` gives `onMoved` and a fresh document, no failure counted; the kept whole state and kept words of the earlier generation are deleted; a second `4409` within 10 s waits* | unknown code, retried with the document |
 | Seed once | *A seed owed: no update and no empty answer sent; one `104` after the wait; read-only until `105`; a seed arriving first is taken and none sent* | the seed goes out as an update |
 | Seed not carried | *A close of any kind before `105`: the seeded document is discarded and the next opening states none, with no announcement* | — new |
-| Too large | *A seed state above 16 MiB is not sent; `106` is sent; the page is read-only with `status_too_large`* | — new |
+| Too large | *A seed state above 32 MiB is not sent; `106` is sent; the page is read-only with `status_too_large`* | — new |
 | Empty body | *An empty seed text sends the empty document's state and turns writable at `105`* | a blank body seeds nothing |
 | Kept words moved | *Kept words of g against `4409`: the records are deleted and `live_moved_lost` is said* | kept words are applied and sent |
 | Saves | *The editor's save names its generation and reads the text when the timer fires; a `409` stops saving and says `live_moved_lost`* | `PageEditor.svelte:232-235` |
@@ -878,6 +880,10 @@ both end on the restored text; then a discard; then an erasure on a page with an
 committed; the tests above prove the checks.
 
 ## 10. Tried before Part 1 is built
+
+All seven ran on 2026-12-23; the numbers are in `stages/s5.md`, *Measurements*. T-1, T-3, T-4, T-5
+and T-7 came out as designed, T-2 with its third outcome, T-6 with a leak in the web app's keeper.
+What the outcomes below did not foresee is P-S5-32 to P-S5-37 there.
 
 - **T-1 The empty encodings.** Encode an empty document's state and the difference of two equal
   documents. *Both the two bytes `00 00`*: `IsEmptyUpdate` compares with them, and the empty seed is
@@ -895,10 +901,10 @@ committed; the tests above prove the checks.
     margin.
   - *A shape above 16 MiB*: that page cannot be compacted today either. The snapshot bound rises to
     the measured largest state rounded up to the next power of two, in two migrations of this
-    release — 0496 adds the wider check `NOT VALID`, 0497 (`NO TRANSACTION`) validates it — and one
-    of the next release, which drops the narrower check once no binary that wrote against it runs
-    (with the floor raise to 0489). `MaxSnapshotBytes` and the read limit follow. No door refuses a
-    restore for size.
+    release — 0496 adds the wider check `NOT VALID` and drops the narrower one, which would refuse
+    every state the wider is for and which no older binary's write needs, 0497 (`NO TRANSACTION`)
+    validates it. `MaxSnapshotBytes` and the read limit follow. No door refuses a restore for
+    size. *This one came true*: 26.55 MiB for a table of empty cells, so the bound is 32 MiB.
   - At run time a state above the bound (a shape nobody measured) is never sent: the client sends
     `106` with its size and shows `app.pages.status_too_large`; the server counts it once per
     connection and generation (`too_large`, alerted) and the connection stays open. The page stays
@@ -1267,9 +1273,6 @@ Apply_test.go`, `test/integration/live_restore_test.go`.
 
 ## Not known
 
-- The CRDT library's and the editor binding's behaviour (T-1, T-3, T-4, T-7): not installed in the
-  tree read.
-- The seed's size (T-2): not measured.
 - R-1, R-2, R-3 and R-4 are read from the code, not reproduced.
 - Whether a deleted store is recreated by a late write (T-9), and the tab lock (T-10).
 - How an older tab renders a problem code it has no words for.
@@ -1293,10 +1296,9 @@ nothing here is named D-.
   `realtime_document_notify_generation_insert`, `realtime_document_notify_seed`. The release gate's
   migration.
 - 0495 — `0495_realtime_document_generation_valid.sql`, `NO TRANSACTION`: validates the check.
-- Only with T-2's third outcome: 0496 adds the wider snapshot check `NOT VALID`; 0497, `NO
-  TRANSACTION`, validates it.
-- In the next release: the floor raised to at least 0489 (scheduled contract step), and, with T-2's
-  third outcome, the narrower snapshot check dropped.
+- With T-2's third outcome, which came true: 0496 adds the wider snapshot check `NOT VALID` and
+  drops the narrower one; 0497, `NO TRANSACTION`, validates it.
+- In the next release: the floor raised to at least 0489 (scheduled contract step).
 
 **Queries:** new `MaterializeRealtimeDocument`, `AdvanceHeldRealtimeHead`, `SeedRealtimeDocument`,
 `ResetRealtimeDocument`, `EraseRealtimeHistory`; changed `RealtimeHead`, `LatestRealtimeSnapshot`,

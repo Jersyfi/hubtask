@@ -529,10 +529,9 @@ description (C-8), the design for each outcome written here:
   state, saves naming the generation, the starts through the live editor only, the board's teardown
   and its scene read again. Red: `apps/webapp/src/lib/pages/PageEditor.test.ts`,
   `apps/webapp/src/lib/whiteboards/store/BoardStore.test.ts`.
-- **p19. Only after p2's third outcome:** 0496 adds the wider snapshot check `NOT VALID`, 0497
-  validates it; `MaxSnapshotBytes` and the read limit follow; the narrower check is dropped in the
-  release after, as a scheduled contract step. Red: a seed of the measured largest state is stored.
-  Without that outcome, 0496 and 0497 stay unused.
+- **p19. After p2's third outcome, which came true:** 0496 adds the wider snapshot check `NOT
+  VALID` and drops the narrower one, 0497 validates it; `MaxSnapshotBytes`, 32 MiB, and the read
+  limit follow. Red: a seed of the measured largest state is stored.
 - **p20. Documents:** `offline-sync.md` §13, `privacy.md`, `backup-restore.md` §8,
   `versioning-release.md` ("Scheduled contract steps": the next release's first migration raises
   the floor to at least 0489, held by a test in the style of

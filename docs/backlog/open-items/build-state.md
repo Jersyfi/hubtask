@@ -67,7 +67,7 @@ alone five times and its cause is found and recorded; it is never retried until 
 | 3 Audit trail, managed database, restore, recovery doors | closed (2026-12-20): CI by hand green on `5747b2eb1` (run 50685535959); open with the owner: the single mode's words, the read across gone workspaces, a guest as owner | `stages/s3.md` |
 | 4 The copy on the device and the offline queue | closed (2026-12-21): CI by hand green on `0e09aa482` (run 50759855037, the Android shell job on its second attempt: the package server had refused a download); open with the owner: `:reorder` of a collection asks at its hub, queued edits after a restore that replaces a workspace | `stages/s4.md` |
 | 5 Live documents and the sync engine | in progress (2026-12-21): cut; 5a built and its review answered; 5b steps 4 to 7 built, their review and its second review answered, the paths of a kept change held by tests; steps 8 to 11 built with their walks; the review of step 8 and 9 answered whole; the fifth review answered; steps 12 and 13 (part 5d) built; the sixth review answered; step 14 built (reads still owed per hub for the owner); the seventh review answered; steps 15, 16 and 17 done; the eighth, the ninth and the tenth review answered; next the checkpoint's CI result | `stages/s5.md` |
-| 5p1 Page restore, Part 1 | open | `stages/s5.md` |
+| 5p1 Page restore, Part 1 | in progress (2026-12-23): p1 to p7, the trials, done; next p8 | `stages/s5.md` |
 | 5p2 Page restore, Part 2, after its own review | open | `stages/s5.md` |
 | 6 Design system, accessibility, phone, messages, tour | open | `stages/s6.md` |
 | 7 Search, import, the inventory's speed | open | `stages/s7.md` |
@@ -139,10 +139,18 @@ State on 2026-12-23:
   Checkpoint 5a to 5d (2026-12-23): CI run 51227930386 by hand is green in every job on
   `2958bd91e`; the orchestrator's `make check` is green on `ec2d93096`, whose five commits after
   that run change the web app, tests and documents and have not seen CI.
-  Next, exactly: the two pull requests to `main`, #2046 and #2047, each merged once its CI is
-  green: `fix/sync-operation-applied-once` (`d41224501`, `aabdc3659`, `334f279f5`) and
+  Page restore Part 1, its first builder: steps p1 to p7, the seven trials (`s5.md`,
+  *Measurements*, P-S5-32 to 37, C-161 to C-163). The design stands. T-2 came out with its third
+  outcome, so p19 with 0496 and 0497 is to be built: the snapshot's bound 32 MiB, the narrower
+  check dropped in 0496. Next, exactly: p8, the contract, as written (a generation runs to 2^53 − 1).
+  Before p17, a commit of its own: the web app opens an IndexedDB connection with every live
+  document and closes none (P-S5-37). p17 and p18 seed a read-only editor with content that brings
+  its blocks' identifiers (P-S5-35, 36), and leave out an answer that holds only deletions the
+  server handed out (P-S5-32).
+  Beside it, the orchestrator's: the two pull requests to `main`, #2046 and #2047, each merged once
+  its CI is green: `fix/sync-operation-applied-once` (`d41224501`, `aabdc3659`, `334f279f5`) and
   `fix/webapp-account-sheet-asks-once` (`a4569e118`, then `324b00428`); `main` merged into this
-  branch afterwards; page restore Part 1 from its step p1. Open under *Not done*:
+  branch afterwards. Open under *Not done*:
   the focus and the glyph on the import's *Try again* (stage 6), a reservation whose process died,
   the store rewritten per offline keystroke, the server storing an update it cannot apply. For the
   owner (`s5.md`): an awareness identifier is unique per process only, a refused claim is not told

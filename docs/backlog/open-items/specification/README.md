@@ -92,18 +92,17 @@ on below is the plan's first number shifted by three (2026-12-20).
   item: #1819; what it does: `-- +goose NO TRANSACTION`, `VALIDATE CONSTRAINT
   realtime_document_generation_check`. Conditional on point 73, Part 1.
 - 0496 — file: `0496_realtime_snapshot_state_wider.sql`; stage: 5, block 5p1; item: #1819; what it
-  does: the snapshot's wider size check `NOT VALID`. Conditional on Part 1 and on trial T-2's third
-  outcome (`page-restore.md` §10).
+  does: the snapshot's wider size check `NOT VALID`, the narrower one dropped. Trial T-2's third
+  outcome came true, so it is built with Part 1 (`page-restore.md` §10).
 - 0497 — file: `0497_realtime_snapshot_state_wider_validate.sql`; stage: 5, block 5p1; item:
-  #1819; what it does: `NO TRANSACTION`, validates 0496's check. Conditional as 0496.
+  #1819; what it does: `NO TRANSACTION`, validates 0496's check. Built with 0496.
 - 0498 — file: `0498_page_live_erasures.sql`; stage: 5, block 5p2; item: #1819 (R-3 on the
   device); what it does: the column `page.live_erasures` and the check `page_live_erasures_check`
   `NOT VALID`. Part 2's gate migration (its C). Conditional on point 73, Part 2.
 - 0499 — file: `0499_page_live_erasures_valid.sql`; stage: 5, block 5p2, after 0498; item: #1819;
   what it does: `NO TRANSACTION`, validates the check (its D). Conditional as 0498.
 - Not numbered here, the release after this one: its first migration raises the compatibility
-  floor to at least 0489 (a scheduled contract step, `versioning-release.md`), and with T-2's third
-  outcome a migration drops the narrower snapshot check.
+  floor to at least 0489 (a scheduled contract step, `versioning-release.md`).
 
 Notes on each:
 - **0481** widens a check and adds two; it keeps `NOT VALID` and `VALIDATE` in one
@@ -133,7 +132,7 @@ Notes on each:
   §4).
 - **0489, 0495 to 0499** are the page-restore proposal's (`page-restore.md` §3.1, §10, §12.4) and
   are written only for the part the owner releases by point 73: 0489 and 0495 for Part 1, 0496 and
-  0497 for Part 1 only with T-2's third outcome, 0498 and 0499 for Part 2. A number whose part or
+  0497 for Part 1 with T-2's third outcome, which came true, 0498 and 0499 for Part 2. A number whose part or
   outcome does not come stays unused. 0489 and 0498 are gate migrations, so their checks are
   validated by 0495 and 0499, `NO TRANSACTION` files of their own. 0495 to 0499 take the next free
   numbers after 0494, so no number between moves.
