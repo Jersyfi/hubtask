@@ -161,36 +161,58 @@ func (d Documents) Open(
 	return d.read(ctx, actor, ref, stated, Opened{Writable: writable, Generations: kept})
 }
 
-// read fills an opening from the store, in one snapshot of it.
+// read fills an opening from the store. Its statements each see what is committed when they run, so
+// the head is read again after the rows: where a generation started or was seeded meanwhile, the
+// rows may be of both, and the document is read anew.
 func (d Documents) read(
-	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, stated domain.Stated, opened Opened,
+	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, stated domain.Stated, asked Opened,
 ) (Opened, error) {
+	var opened Opened
 	err := d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
-		var err error
-		if opened.Head, err = d.Store.Head(ctx, ref); err != nil {
-			return err
-		}
-		if opened.Generations {
-			if err := d.admit(ctx, actor, ref, stated, &opened); err != nil || opened.Moved {
+		for {
+			opened = asked
+			if err := d.fill(ctx, actor, ref, stated, &opened); err != nil || !opened.Generations || opened.Moved {
 				return err
 			}
+			head, err := d.Store.Head(ctx, ref)
+			if err != nil {
+				return err
+			}
+			if head.Generation == opened.Head.Generation && head.SeedOwed == opened.Head.SeedOwed {
+				return nil
+			}
 		}
-		snapshot, found, err := d.Store.Snapshot(ctx, ref, opened.Head.BaseSeq)
-		if err != nil {
-			return err
-		}
-		after := opened.Head.BaseSeq
-		if found {
-			opened.Snapshot, after = &snapshot, snapshot.UpToSeq
-		}
-		opened.Updates, err = d.Store.Since(ctx, ref, after, domain.MaxOpenUpdates)
-		return err
 	})
 	if err != nil {
 		return Opened{}, err
 	}
 	opened.More = len(opened.Updates) == domain.MaxOpenUpdates
 	return opened, nil
+}
+
+// fill reads the head, admits the client, and reads the generation's snapshot and what follows it.
+func (d Documents) fill(
+	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, stated domain.Stated, opened *Opened,
+) error {
+	var err error
+	if opened.Head, err = d.Store.Head(ctx, ref); err != nil {
+		return err
+	}
+	if opened.Generations {
+		if err := d.admit(ctx, actor, ref, stated, opened); err != nil || opened.Moved {
+			return err
+		}
+	}
+	snapshot, found, err := d.Store.Snapshot(ctx, ref, opened.Head.BaseSeq)
+	if err != nil {
+		return err
+	}
+	after := opened.Head.BaseSeq
+	if found {
+		opened.Snapshot, after = &snapshot, snapshot.UpToSeq
+	}
+	opened.Updates, err = d.Store.Since(ctx, ref, after, domain.MaxOpenUpdates)
+	return err
 }
 
 // admit judges what the client's document holds against the store's, and hands a writer of an
@@ -249,8 +271,8 @@ func (d Documents) keepsGenerations(ctx context.Context) (bool, error) {
 // Since answers the updates after a place, for a connection woken by a write or catching up. The
 // product and the reader are asked again, the reader without a record: a product switched off or
 // access ended while connected ends the connection on the next update rather than at the next
-// opening. The head is of the same moment: updates of a generation the connection does not hold are
-// not its document's.
+// opening. The head is read after the updates: while it answers the generation the connection holds,
+// they are all of it, and under any other none of them is the connection's document's.
 func (d Documents) Since(
 	ctx context.Context, actor appshared.ActorContext, ref domain.Ref, after int64,
 ) ([]domain.Update, domain.Head, error) {
@@ -272,11 +294,16 @@ func (d Documents) Since(
 	var head domain.Head
 	err = d.UnitOfWork.WithinReadOnly(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
 		var err error
+		if updates, err = d.Store.Since(ctx, ref, after, domain.MaxOpenUpdates); err != nil {
+			return err
+		}
 		if head, err = d.Store.Head(ctx, ref); err != nil {
 			return err
 		}
-		updates, err = d.Store.Since(ctx, ref, max(after, head.BaseSeq), domain.MaxOpenUpdates)
-		return err
+		for len(updates) > 0 && updates[0].Seq <= head.BaseSeq {
+			updates = updates[1:]
+		}
+		return nil
 	})
 	return updates, head, err
 }

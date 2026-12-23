@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	realtimerepo "github.com/Jersyfi/hubtask/core/application/repository/realtime"
 	"github.com/Jersyfi/hubtask/core/application/service/access"
 	realtimeservice "github.com/Jersyfi/hubtask/core/application/service/realtime"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
@@ -301,18 +302,9 @@ func TestAnImportedDocumentStartsAGenerationOfItsOwn(t *testing.T) {
 func TestAWriterOfTheGenerationBeforeStoresNothing(t *testing.T) {
 	ctx := context.Background()
 	seedContainerTenants(ctx, t)
-	work := postgres.NewUnitOfWork(appPool(ctx, t))
-	docs := realtimeservice.Documents{
-		Store: postgres.NewRealtimeRepository(), Kinds: map[realtime.Kind]realtimeservice.Locator{"page": textLocator("# Before")},
-		Authorizer: everythingPermitted{}, UnitOfWork: work, Clock: clockadapter.System{}, Random: clockadapter.CryptoRandom{},
-		Floor: postgres.SchemaLedger{UnitOfWork: work}, GateMigration: 489,
-	}
+	docs, work, actor := liveService(ctx, t, postgres.NewRealtimeRepository(), "# Before")
 	ref := realtime.Ref{Kind: "page", ID: freshID(t)}
-	actor := appshared.ActorContext{
-		TenantID: tenantA, AccountID: authorA, Kind: shared.ActorUser, Scopes: []string{"items:read", "items:write"},
-	}
-	empty := []byte{0, 0}
-	letter := []byte{1, 1, 5, 0, 4, 1, 4, 't', 'e', 'x', 't', 1, 'a', 0}
+	empty, letter := emptyState, typedLetter
 
 	opened, err := docs.Open(ctx, actor, ref, realtime.StatedNone())
 	if err != nil || !opened.Generations || !opened.SeedOwed || opened.SeedText != "# Before" || opened.Head.Generation == 0 {
@@ -345,6 +337,98 @@ func TestAWriterOfTheGenerationBeforeStoresNothing(t *testing.T) {
 	if err != nil || opened.Moved || !opened.SeedOwed || opened.Snapshot != nil || len(opened.Updates) != 0 || opened.Head.BaseSeq != 2 {
 		t.Errorf("a fresh opening was answered %+v, %v", opened, err)
 	}
+}
+
+// overtaken runs another transaction's work once, right after a document's head was read.
+type overtaken struct {
+	realtimerepo.Documents
+	then func()
+}
+
+func (o *overtaken) Head(ctx context.Context, ref realtime.Ref) (realtime.Head, error) {
+	head, err := o.Documents.Head(ctx, ref)
+	if then := o.then; then != nil {
+		o.then = nil
+		then()
+	}
+	return head, err
+}
+
+// A reset that commits while a document is read is not handed out under the generation before it:
+// the statements of a read each see what is committed when they run.
+func TestAReadOvertakenByAResetMixesNoGenerations(t *testing.T) {
+	ctx := context.Background()
+	seedContainerTenants(ctx, t)
+	store := &overtaken{Documents: postgres.NewRealtimeRepository()}
+	docs, work, actor := liveService(ctx, t, store, "text")
+	ref := realtime.Ref{Kind: "page", ID: freshID(t)}
+	opened, err := docs.Open(ctx, actor, ref, realtime.StatedNone())
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := opened.Head.Generation
+	if _, err := docs.Seed(ctx, actor, ref, held, emptyState); err != nil {
+		t.Fatal(err)
+	}
+	// next resets the document, seeds the generation that starts and types into it.
+	var now int64
+	next := func() {
+		if err := work.Within(ctx, actor.PersistenceScope(), func(ctx context.Context) error {
+			if err := docs.Reset(ctx, ref, realtime.CauseRestore); err != nil {
+				return err
+			}
+			head, err := docs.Generation(ctx, ref)
+			now = head.Generation
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := docs.Seed(ctx, actor, ref, now, emptyState); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := docs.Append(ctx, actor, ref, now, typedLetter); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	store.then = next
+	updates, head, err := docs.Since(ctx, actor, ref, 1)
+	if err != nil || (head.Generation == held && len(updates) != 0) {
+		t.Errorf("a catch-up answered %d updates of the next generation as %+v, %v", len(updates), head, err)
+	}
+
+	held = now
+	store.then = next
+	if opened, err = docs.Open(ctx, actor, ref, realtime.StatedKnown(held)); err != nil || !opened.Moved || opened.Snapshot != nil || len(opened.Updates) != 0 {
+		t.Errorf("an opening of the generation before was answered %+v, %v", opened, err)
+	}
+	store.then = next
+	opened, err = docs.Open(ctx, actor, ref, realtime.StatedNone())
+	if err != nil || opened.Head.Generation != now || opened.Snapshot == nil || len(opened.Updates) != 1 {
+		t.Errorf("a fresh opening was answered %+v, %v; want generation %d whole", opened, err, now)
+	}
+}
+
+// An empty document's state, and an update of one letter.
+var (
+	emptyState  = []byte{0, 0}
+	typedLetter = []byte{1, 1, 5, 0, 4, 1, 4, 't', 'e', 'x', 't', 1, 'a', 0}
+)
+
+// liveService is the live documents' service over PostgreSQL with its release gate open, and a
+// writer of tenant A; every page's text is the one given.
+func liveService(
+	ctx context.Context, t *testing.T, store realtimerepo.Documents, text string,
+) (realtimeservice.Documents, *postgres.UnitOfWork, appshared.ActorContext) {
+	t.Helper()
+	work := postgres.NewUnitOfWork(appPool(ctx, t))
+	return realtimeservice.Documents{
+			Store: store, Kinds: map[realtime.Kind]realtimeservice.Locator{"page": textLocator(text)},
+			Authorizer: everythingPermitted{}, UnitOfWork: work, Clock: clockadapter.System{}, Random: clockadapter.CryptoRandom{},
+			Floor: postgres.SchemaLedger{UnitOfWork: work}, GateMigration: 489,
+		}, work, appshared.ActorContext{
+			TenantID: tenantA, AccountID: authorA, Kind: shared.ActorUser, Scopes: []string{"items:read", "items:write"},
+		}
 }
 
 type textLocator string
