@@ -7,7 +7,7 @@
 // section that folds remembered on the device, and none that does not draws a chevron. And a hub
 // whose sections' reads the limiter refuses (scene live-sidebar-loading): three quiet rows until
 // they are answered, never the offer to make the first one. And *Make private* in the ⋯ of the
-// hub's head (UC-ID-16), offered to the hub's owner on every screen.
+// hub's head (UC-ID-16 check 1), offered to the hub's owner on every screen.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -237,7 +237,7 @@ function refusedSections() {
   };
 }
 
-test('UC-ID-16: the owner of a hub makes it private from its head in the sidebar, on a screen that reads no memberships', async (t) => {
+test('UC-ID-16 check 1: the owner of a hub makes it private from its head in the sidebar, on a screen that reads no memberships', async (t) => {
   const browser = await sharedChromium(t);
   const memberships = [];
   const { page, failures, close } = await open(browser, {
