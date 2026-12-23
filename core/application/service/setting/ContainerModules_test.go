@@ -122,3 +122,33 @@ func TestTheHubsModulesReadTogetherAreEachHubsOwn(t *testing.T) {
 		t.Errorf("PLANNING: %v at the hub that narrowed it off, %v at the other", together[hub], together[second])
 	}
 }
+
+// The layers above the workspace decide for the hubs read together too: a module the installation
+// or the plan locks off is on at none, whatever the workspace switched, and one they set on without
+// the workspace's word is on at each.
+func TestTheInstallationAndThePlanDecideForTheHubsReadTogether(t *testing.T) {
+	second := shared.MustParseID("018f0000-0000-7000-8000-0000000000ef")
+	for _, level := range []domain.Level{domain.LevelInstance, domain.LevelPlan} {
+		t.Run(string(level), func(t *testing.T) {
+			ctx := context.Background()
+			modules, store, _ := fixture()
+			store.rows[workspaceAt] = map[domain.Key]domain.Entry{module.Planning.SettingKey(): {Value: true, Hold: domain.HoldSet}}
+			above := store.instance
+			if level == domain.LevelPlan {
+				above = store.plan
+			}
+			above.Entries[module.Planning.SettingKey()] = domain.Entry{Value: false, Hold: domain.HoldLock}
+			above.Entries[module.ServiceDesk.SettingKey()] = domain.Entry{Value: true, Hold: domain.HoldLock}
+
+			together, err := modules.HubsOn(ctx, actor(), []shared.ID{hub, second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, at := range []shared.ID{hub, second} {
+				if together[at].Has(module.Planning) || !together[at].Has(module.ServiceDesk) {
+					t.Errorf("%s has %v on, want SERVICE_DESK and not PLANNING", at, together[at])
+				}
+			}
+		})
+	}
+}

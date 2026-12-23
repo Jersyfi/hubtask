@@ -7,6 +7,7 @@ import (
 	"errors"
 	"testing"
 
+	identityrepository "github.com/Jersyfi/hubtask/core/application/repository/identity"
 	appshared "github.com/Jersyfi/hubtask/core/application/shared"
 	"github.com/Jersyfi/hubtask/core/domain/model/identity"
 	"github.com/Jersyfi/hubtask/core/domain/model/shared"
@@ -200,5 +201,31 @@ func TestRolesAlongAnswersEachHubsOwnRoleInOneRead(t *testing.T) {
 	}
 	if uow.reads != 1 {
 		t.Errorf("read in %d transactions, want 1", uow.reads)
+	}
+}
+
+// A role on the workspace counts nothing at a private hub, and the hub list's viewer says so per
+// hub: the workspace's administrator is what the private hub made them, and nothing where it made
+// them nothing.
+func TestRolesAlongCountsNoWorkspaceRoleAtAPrivateHub(t *testing.T) {
+	closed := shared.MustParseID("0192f000-0000-7000-8000-00000000000d")
+	guard, store, _ := readService([]identity.Membership{
+		{AccountID: accountID, Scope: identity.TenantScope(), Role: identity.RoleAdmin},
+		{AccountID: accountID, Scope: identity.HubScope(otherHubID), Role: identity.RoleViewer},
+	})
+	store.hubs = map[shared.ID]identityrepository.Hub{
+		hubID: {ID: hubID}, otherHubID: {ID: otherHubID, Private: true}, closed: {ID: closed, Private: true},
+	}
+	var paths [][]identity.Scope
+	for _, hub := range []shared.ID{hubID, otherHubID, closed} {
+		paths = append(paths, []identity.Scope{identity.TenantScope(), identity.HubScope(hub)})
+	}
+
+	roles, found, err := guard.RolesAlong(t.Context(), actorWithScopes("containers:read"), paths)
+	if err != nil {
+		t.Fatalf("asking: %v", err)
+	}
+	if roles[0] != identity.RoleAdmin || !found[0] || roles[1] != identity.RoleViewer || !found[1] || found[2] {
+		t.Errorf("roles %v held %v, want ADMIN at the open hub, VIEWER and none at the private ones", roles, found)
 	}
 }
