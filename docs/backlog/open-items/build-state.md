@@ -163,12 +163,13 @@ State on 2026-12-23:
   without its page or board, `2fb63a18b`, which `main` needs too) and p16, the connection, with
   findings 4 and 5 (P-S5-46 to 49, C-175 to C-179).
   Its fifth builder: the first interim review's finding 2 (the browser's store opens again; the
-  installed app's store leaks nothing, measured) and p17, `live.ts` (P-S5-50 to 53, C-180 to C-184, path rows a37 to
-  a54). Next, exactly: p18, the page editor and the board, which take up `onMoved`, `after`,
-  `onLost`, `onSeed`, `onSeedTooLarge` and `generation` as the last entry of `s5.md`, *Record*,
-  lists; then the gate, wired in a commit of its own. Beside it, the
-  orchestrator's: the two pull requests to `main`, #2046 and #2047, each merged once its CI is green: `fix/sync-operation-applied-once` (`d41224501`, `aabdc3659`, `334f279f5`)
-  and `fix/webapp-account-sheet-asks-once` (`a4569e118`, then `324b00428`); `main` merged into this
+  installed app's store leaks nothing, measured) and p17, `live.ts` (P-S5-50 to 53, C-180 to C-184,
+  path rows a37 to a54). Next, exactly: p18, the page editor and the board, which take up `onMoved`,
+  `after`, `onLost`, `onSeed`, `onSeedTooLarge` and `generation` as the last entry of `s5.md`,
+  *Record*, lists; then the gate, wired in a commit of its own. Beside it, the orchestrator's: the
+  two pull requests to `main`, #2046 and #2047, each merged once its CI is green:
+  `fix/sync-operation-applied-once` (`d41224501`, `aabdc3659`, `334f279f5`) and
+  `fix/webapp-account-sheet-asks-once` (`a4569e118`, then `324b00428`); `main` merged into this
   branch since (`8dc18802c`). Open under *Not done*: the focus and the glyph on the import's *Try
   again* (stage 6), a reservation whose process died, the store rewritten per offline keystroke, the
   server storing an update it cannot apply. For the owner (`s5.md`): an awareness identifier is
