@@ -257,7 +257,8 @@ func TestANewGenerationAndItsSeedRing(t *testing.T) {
 
 // An archive's document comes back with a generation the archive did not name where generations are
 // kept, and as a document of generation 0 where they are not yet; an archive written before
-// generations were kept brings one with nothing owed.
+// generations were kept brings one with nothing owed. What ends the connections of the one before is
+// the import, whatever the archive says began the generation it holds.
 func TestAnImportedDocumentStartsAGenerationOfItsOwn(t *testing.T) {
 	ctx := context.Background()
 	seedContainerTenants(ctx, t)
@@ -271,30 +272,39 @@ func TestAnImportedDocumentStartsAGenerationOfItsOwn(t *testing.T) {
 		drawn bool
 		cause *string
 	}{
-		{"the gate closed", false, `, "generation": 5, "base_seq": 3, "seed_owed": true, "generation_cause": "restore"`, 0, false, false, nil},
-		{"the gate open", true, `, "generation": 5, "base_seq": 3, "seed_owed": true, "generation_cause": "restore"`, 3, true, true, pointerTo("restore")},
-		{"an older archive", true, ``, 0, false, true, nil},
+		{"the gate closed", false, `, "generation": 5, "base_seq": 3, "seed_owed": true, "generation_cause": "restore", "based_at": "2026-11-01T00:00:00Z"`, 0, false, false, nil},
+		{"the gate open", true, `, "generation": 5, "base_seq": 3, "seed_owed": true, "generation_cause": "restore", "based_at": "2026-11-01T00:00:00Z"`, 3, true, true, pointerTo("import")},
+		{"an older archive", true, ``, 0, false, true, pointerTo("import")},
 	} {
 		id := freshID(t)
 		payload := `{"kind": "page", "document_id": "` + id.String() + `", "head_seq": 3, "snapshot_seq": 2,
 			"created_at": "2026-12-01T00:00:00Z", "updated_at": "2026-12-01T00:00:00Z"` + c.more + `}`
-		if err := importLiveDocument(ctx, pool, []byte(payload), c.open); err != nil {
-			t.Errorf("%s: %v", c.name, err)
-			continue
-		}
-		var generation, base int64
-		var owed bool
-		var cause *string
-		if err := pool.QueryRow(ctx, `SELECT generation, base_seq, seed_owed, generation_cause FROM realtime_document
-			WHERE document_id = $1`, id.String()).Scan(&generation, &base, &owed, &cause); err != nil {
-			t.Errorf("%s: %v", c.name, err)
-			continue
-		}
-		if (generation != 0) != c.drawn || generation == 5 || base != c.base || owed != c.owed || (cause == nil) != (c.cause == nil) {
-			t.Errorf("%s: generation %d, base %d, owed %t, cause %v", c.name, generation, base, owed, cause)
+		var before int64
+		for _, overwrite := range []bool{false, true} {
+			if err := importLiveDocument(ctx, pool, []byte(payload), c.open, overwrite); err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+			var generation, base int64
+			var owed, dated bool
+			var cause *string
+			if err := pool.QueryRow(ctx, `SELECT generation, base_seq, seed_owed, generation_cause,
+				based_at IS NOT DISTINCT FROM CASE WHEN base_seq > 0 THEN '2026-11-01T00:00:00Z'::timestamptz END
+				FROM realtime_document WHERE document_id = $1`, id.String()).Scan(&generation, &base, &owed, &cause, &dated); err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+			if (generation != 0) != c.drawn || generation == 5 || base != c.base || owed != c.owed || !dated || !equalText(cause, c.cause) {
+				t.Errorf("%s, overwrite %t: generation %d, base %d, owed %t, the archive's date %t, cause %v",
+					c.name, overwrite, generation, base, owed, dated, cause)
+			}
+			if c.drawn && generation == before {
+				t.Errorf("%s: written over, the document keeps generation %d", c.name, generation)
+			}
+			before = generation
 		}
 	}
 }
+
+func equalText(a, b *string) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
 // The service over the real store: the gate reads the schema's floor, a writer's first opening
 // starts a generation, and after a reset in another use case's transaction the writer before it
@@ -451,12 +461,12 @@ func (everythingPermitted) Permits(context.Context, appshared.ActorContext, acce
 	return true, nil
 }
 
-func importLiveDocument(ctx context.Context, pool *pgxpool.Pool, payload []byte, open bool) error {
+func importLiveDocument(ctx context.Context, pool *pgxpool.Pool, payload []byte, open, overwrite bool) error {
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT set_config('app.tenant_id', $1, true)`, tenantA.String()); err != nil {
 			return err
 		}
-		_, err := sqlc.New(tx).ImportRealtimeDocument(ctx, sqlc.ImportRealtimeDocumentParams{Payload: payload, GateOpen: open})
+		_, err := sqlc.New(tx).ImportRealtimeDocument(ctx, sqlc.ImportRealtimeDocumentParams{Payload: payload, GateOpen: open, Overwrite: overwrite})
 		return err
 	})
 }

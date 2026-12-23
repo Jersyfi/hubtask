@@ -7734,7 +7734,7 @@ SELECT r.tenant_id, r.kind, r.document_id, r.head_seq, r.snapshot_seq,
        CASE WHEN g.is_open THEN COALESCE(r.base_seq, 0) ELSE 0 END,
        g.is_open AND COALESCE(r.seed_owed, false),
        CASE WHEN g.is_open THEN r.based_at END,
-       CASE WHEN g.is_open THEN r.generation_cause END,
+       CASE WHEN g.is_open THEN 'import' END,
        r.created_at, r.updated_at
 FROM (SELECT $1::boolean AS is_open) g, jsonb_populate_record(
   NULL::realtime_document,
@@ -7760,9 +7760,10 @@ type ImportRealtimeDocumentParams struct {
 
 // A live document's head, log and snapshots (migration 0237): written once each, so an overwrite
 // has only the head's places to bring back. A row starts a generation of its own, so that nothing
-// an open editor holds of the row before enters it, once the compatibility floor has reached
-// migration 0489; before, every row is of generation 0. An archive written before 0489 names none
-// of these columns.
+// an open editor holds of the row before enters it, and the import is its cause, once the
+// compatibility floor has reached migration 0489; before, every row is of generation 0. The places
+// of the generations before keep the moment the archive dates their end. An archive written before
+// 0489 names none of these columns.
 func (q *Queries) ImportRealtimeDocument(ctx context.Context, arg ImportRealtimeDocumentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, importRealtimeDocument, arg.GateOpen, arg.Payload, arg.Overwrite)
 	if err != nil {

@@ -334,9 +334,11 @@ holds), whether or not the new generation is ever compacted; its snapshots were 
 reset and go by the same 30 days.
 
 **The archive** (`db/queries/BackupImport.sql`). The export writes the whole row, so the new
-columns travel. `ImportRealtimeDocument` names `base_seq`, `seed_owed`, `based_at` and
-`generation_cause` from the archive, and `generation` from `hubtask_realtime_generation()` where the
-importer says the gate is open (0 where closed); `TestARestoreWritesBackEveryColumnTheSchemaHolds`
+columns travel. Where the importer says the gate is open, `ImportRealtimeDocument` names
+`base_seq`, `seed_owed` and `based_at` from the archive, `generation` from
+`hubtask_realtime_generation()` and `generation_cause` as `import`, whatever began the archived
+generation: the import is what ends the connections to the row before (§3.6). Where it is closed,
+the row is of generation 0, with base 0, nothing owed, no date and no cause; `TestARestoreWritesBackEveryColumnTheSchemaHolds`
 lists `generation` as left out with "a restore starts a generation of its own". Which modes write
 these rows at all is §3.6.
 
