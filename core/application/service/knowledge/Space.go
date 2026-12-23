@@ -282,6 +282,15 @@ func (s Space) find(ctx context.Context, id shared.ID, lock bool) (domain.Page, 
 	return page, nil
 }
 
+// resetLive starts the page's live document anew once its text is replaced, so that nothing an open
+// editor still holds is joined with the new one.
+func (s Space) resetLive(ctx context.Context, pageID shared.ID, cause realtime.Cause) error {
+	if s.Live == nil {
+		return nil
+	}
+	return s.Live.Reset(ctx, realtime.Ref{Kind: domain.DocumentKind, ID: pageID}, cause)
+}
+
 // readable reads a page and asks READ at its hub.
 func (s Space) readable(ctx context.Context, actor appshared.ActorContext, id shared.ID, action audit.Action) (domain.Page, error) {
 	if err := actor.RequireScope(pagesRead); err != nil {
