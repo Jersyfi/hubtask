@@ -231,6 +231,20 @@ test('IndexedDbStorage: a runtime with no IndexedDB is refused at construction, 
 // last request's completion and its `complete` event it is finished but still held. A request
 // issued on it from a later task throws `TransactionInactiveError`; the store answers from a
 // fresh transaction rather than reporting the copy empty.
+test('IndexedDbStorage: a connection the browser ends, or another tab deletes the database under, is opened again at the next use', async () => {
+  for (const end of ['clearSiteData', 'deleteElsewhere'] as const) {
+    const { factory, fake } = fakeIndexedDb();
+    const storage = new IndexedDbStorage('hubtask:test:account', factory);
+    await storage.put('item', 'before', 1);
+    // Its transaction is over: a forced end aborts one that is not, which this fake does not play.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    fake[end]('hubtask:test:account');
+    assert.equal(await storage.get('item', 'before').catch(String), undefined, `${end}: what was deleted is gone`);
+    await storage.put('item', 'after', 2);
+    assert.equal(await storage.get('item', 'after'), 2, `${end}: the store does not hold what was written after`);
+  }
+});
+
 test('IndexedDbStorage: a read or write after the writing transaction finished is answered, not thrown', async () => {
   const { factory } = fakeIndexedDb();
   const storage = new IndexedDbStorage(databaseNameFor('https://hubtask.example', 'account-2'), factory);

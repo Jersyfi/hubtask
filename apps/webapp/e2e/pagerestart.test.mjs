@@ -5,14 +5,16 @@
 // does when the document it holds is no longer the server's. Over real sockets (`livesocket.mjs`),
 // first with the editor's package alone, then with the web app opening one page after another.
 //
-// No use case check: these hold that a torn-down live document leaves nothing standing.
+// No use case check: these hold that a torn-down live document leaves nothing standing, and that
+// words typed after the browser cleared the site's data are kept on the device again.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { sharedChromium } from './browser.mjs';
 import { editorPage } from './editorpage.mjs';
-import { ALL, PD_PAGES, open, served } from './kompassstub.mjs';
+import { untilAnswered } from './fixture.mjs';
+import { ACCOUNT, ALL, PD_PAGES, open, served } from './kompassstub.mjs';
 import { liveServer } from './livesocket.mjs';
 
 test.after(() => served.close());
@@ -24,6 +26,13 @@ async function counters(cdp) {
   for (let i = 0; i < 3; i += 1) await cdp.send('HeapProfiler.collectGarbage');
   return cdp.send('Memory.getDOMCounters');
 }
+
+/** Every live document of the page opens its socket at the stand-in. */
+const speakTo = (page, address) => page.addInitScript((at) => {
+  globalThis.WebSocket = class extends WebSocket {
+    constructor(_, protocols) { super(at, protocols); }
+  };
+}, address);
 
 test('fifty restarts leave no listener, socket, awareness state or object, and the caret in its block', async (t) => {
   const { page, context, failures } = await editorPage(await sharedChromium(t));
@@ -51,11 +60,7 @@ test('fifty pages opened one after another in the web app leave one socket, no g
   t.after(close);
   const live = await liveServer();
   t.after(() => live.close());
-  await page.addInitScript((address) => {
-    globalThis.WebSocket = class extends WebSocket {
-      constructor(_, protocols) { super(address, protocols); }
-    };
-  }, live.address);
+  await speakTo(page, live.address);
   const cdp = await page.context().newCDPSession(page);
   const pages = [PD_PAGES[0], PD_PAGES[3]];
   const read = (at) => page.getByRole('textbox', { name: new RegExp(at.title) }).getByText('Welcome to the team.').waitFor({ timeout: 10_000 });
@@ -77,5 +82,39 @@ test('fifty pages opened one after another in the web app leave one socket, no g
   assert.equal(live.open.size, 1, 'a page left behind keeps its socket');
   assert.ok(late.nodes < early.nodes + 100, `the tree grew from ${early.nodes} to ${late.nodes} nodes`);
   assert.equal(late.jsEventListeners, early.jsEventListeners, 'listeners grew with the pages opened');
+  assert.deepEqual(failures, []);
+});
+
+test('words typed offline after the site\'s data was cleared are kept on the device like those before', async (t) => {
+  const { page, failures, close } = await open(await sharedChromium(t), { modulesOn: ALL, owner: true });
+  t.after(close);
+  const live = await liveServer();
+  await speakTo(page, live.address);
+  const text = (at) => page.getByRole('textbox', { name: new RegExp(at.title) }).getByText('Welcome to the team.');
+  await page.goto(new URL(`/pages/${PD_PAGES[0].id}`, page.url()).href);
+  await text(PD_PAGES[0]).waitFor({ timeout: 10_000 });
+  /** Whether the account's own database holds unsent words of a page. */
+  const kept = (id) => untilAnswered(page, async ([owner, of]) => {
+    const name = `hubtask:${location.origin}:${owner}`;
+    if (!(await indexedDB.databases()).some((each) => each.name === name)) return false;
+    return new Promise((resolve) => {
+      const opening = indexedDB.open(name);
+      opening.onerror = () => resolve(false);
+      opening.onsuccess = () => {
+        const all = opening.result.transaction('records', 'readonly').objectStore('records').getAll();
+        all.onsuccess = () => { opening.result.close(); resolve(all.result.some((row) => row.collection === 'live_unsent' && row.id.startsWith(`page:${of}`))); };
+      };
+    });
+  }, [ACCOUNT.id, id], { timeout: 10_000, what: `the store holding the unsent words of ${id}` });
+
+  await live.close();
+  await text(PD_PAGES[0]).click();
+  await page.keyboard.type('typed before ');
+  await kept(PD_PAGES[0].id);
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Storage.clearDataForOrigin', { origin: new URL(page.url()).origin, storageTypes: 'indexeddb' });
+  await page.keyboard.type('and after ');
+  await kept(PD_PAGES[0].id);
   assert.deepEqual(failures, []);
 });

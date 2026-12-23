@@ -230,6 +230,7 @@ class FakeObjectStore {
 class FakeDatabase {
   readonly objectStoreNames: { contains(name: string): boolean };
   onversionchange: Listener = null;
+  onclose: Listener = null;
   closed = false;
   readonly stores = new Map<string, { rows: Map<string, Record<string, unknown>>; keyPath: string[]; indexes: Map<string, string> }>();
 
@@ -284,6 +285,20 @@ export class FakeIndexedDb {
       request.onsuccess?.();
     });
     return request;
+  }
+
+  /** The browser clears the site's data: the database is gone, its open connection ended by force. */
+  clearSiteData(name: string): void {
+    const database = this.databases.get(name);
+    this.databases.delete(name);
+    database?.close();
+    database?.onclose?.();
+  }
+
+  /** Another tab deletes the database: this one's connection is asked to close first. */
+  deleteElsewhere(name: string): void {
+    this.databases.get(name)?.onversionchange?.();
+    this.databases.delete(name);
   }
 
   deleteDatabase(name: string): FakeRequest<undefined> {
