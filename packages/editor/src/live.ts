@@ -418,25 +418,29 @@ export class LiveDocument {
    *
    * A key of another generation is never sent: its words belong to a text that no longer stands.
    * It is forgotten, and what the hand-out does not hold of it is told.
+   *
+   * What the server told and handed out is this connection's: where it ended while the store
+   * answered, nothing is decided, and the next connection's answer reads the store again.
    */
   async #takeOver(covered: (record: Uint8Array) => boolean): Promise<void> {
     const keep = this.#options.keep;
-    if (!keep) return;
+    const socket = this.#socket;
+    const told = this.#told;
+    if (!keep || !socket) return;
     let groups: readonly KeptRecords[] = [];
     try {
       groups = await keep.load();
     } catch {
       return;
     }
-    if (this.#destroyed || this.#isOver) return;
-    const told = this.#told;
+    if (this.#socket !== socket) return;
     const ended = told === undefined ? [] : groups.filter((group) => group.owner !== this.doc.clientID && ofGeneration(group) !== told);
     const others = groups.filter((group) => group.owner !== this.doc.clientID && !ended.includes(group)
       && (told !== undefined || group.generation === undefined)
       && !group.updates.some((update) => update.byteLength > UPDATE_MAX_BYTES && !covered(update)));
     const before = Y.encodeStateVector(this.doc);
     const adopted = this.#adopt(others, covered);
-    if (adopted.length > 0 && this.#answered && this.#socket?.readyState === OPEN) {
+    if (adopted.length > 0) {
       // The rest of what they hold waits for the next answer's difference.
       for (const part of this.#parts(before, adopted) ?? []) this.#send(step2(part));
     }

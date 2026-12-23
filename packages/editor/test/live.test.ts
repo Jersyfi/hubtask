@@ -9,7 +9,7 @@ import * as encoding from 'lib0/encoding';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
-import { LiveDocument, SEED_MAX_BYTES, UPDATE_MAX_BYTES, type KeptRecords, type LiveDocumentOptions, type LiveMoved, type LiveSocket } from '../src/live.ts';
+import { LiveDocument, SEED_MAX_BYTES, UPDATE_MAX_BYTES, type KeptRecords, type LiveDocumentOptions, type LiveMoved, type LiveSocket, type UpdateKeeper } from '../src/live.ts';
 
 /** A socket the test plays the server for: what the client sends is kept, what it gets is pushed. */
 class FakeSocket implements LiveSocket {
@@ -1895,5 +1895,43 @@ test('no answer is sent where nothing differs, after a deletion too', async () =
   await settled();
   assert.equal(server.appended.length, stored + 1);
   assert.equal(server.words, 'rds');
+  page.live.destroy();
+});
+
+/** A store whose load number `at` answers what it read only once `go` is called. */
+function slowLoad(store: ReturnType<typeof keeper>, at: number) {
+  let go = () => {};
+  const until = new Promise<void>((resolve) => { go = resolve; });
+  let loads = 0;
+  const load = async () => {
+    loads += 1;
+    const read = await store.load();
+    if (loads === at) await until;
+    return read;
+  };
+  return { keep: { ...store, load } as UpdateKeeper, go };
+}
+
+test('a store that answers after its connection ended decides nothing: ended words are judged by the next hand-out', async () => {
+  const server = new PageServer(8);
+  const store = keeper();
+  const { keep, go } = slowLoad(store, 2);
+  const page = tab(server, { keep });
+  // Kept after the opening read the store, so the answer's own load is the first to see it.
+  const kept = keptWords('an erased address');
+  store.groups.set(kept.owner, kept);
+  await settled();
+  const connect = server.connect.bind(server);
+  const opening = new FakeSocket();
+  server.connect = () => { server.connect = connect; return opening; };
+  server.drop();
+  await settled();
+  go();
+  await settled();
+  assert.deepEqual([page.words, page.lost, store.kept.length], ['', [], 1], 'judged without a connection');
+  opening.drop();
+  await settled();
+  assert.deepEqual([server.words, server.appended, page.words], ['', [], '']);
+  assert.deepEqual([page.lost, store.kept], [[3], []]);
   page.live.destroy();
 });
