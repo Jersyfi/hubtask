@@ -8,8 +8,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -370,6 +372,22 @@ func TestTheFramingRoundTrips(t *testing.T) {
 	}
 	if _, err := Decode([]byte{messageSync, syncUpdate, 5, 1}); err == nil {
 		t.Error("a payload shorter than its length decoded")
+	}
+}
+
+// The bytes packages/editor's encodings.test.ts reads back: seven bits each, the largest whole
+// number a client holds exactly.
+func TestTheFramingCarriesTheLargestIntegerAClientHolds(t *testing.T) {
+	want := []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x0f}
+	raw := appendUvarint(nil, 1<<53-1)
+	if !slices.Equal(raw, want) {
+		t.Errorf("2^53 - 1 is written as % x", raw)
+	}
+	for _, value := range []uint64{0, 127, 128, 1 << 31, 1<<53 - 1, math.MaxUint64} {
+		got, rest, err := readUvarint(append(appendUvarint(nil, value), 7))
+		if err != nil || got != value || !slices.Equal(rest, []byte{7}) {
+			t.Errorf("%d was read back as %d, %v, %v", value, got, rest, err)
+		}
 	}
 }
 
