@@ -1300,7 +1300,7 @@ header "Licences (make gate-licenses)"
 # and that a disallowed type turns the gate red - not that any particular licence is classified
 # correctly.
 CHECKS=$((CHECKS + 1))
-if .tools/go-licenses check ./... --disallowed_types=notice >/dev/null 2>&1; then
+if GOROOT="$(go env GOROOT)" .tools/go-licenses check ./... --disallowed_types=notice >/dev/null 2>&1; then
 	printf '  FAILED  %-44s a disallowed type stayed green\n' "a dependency of a refused licence type"
 	FAILURES=$((FAILURES + 1))
 else
