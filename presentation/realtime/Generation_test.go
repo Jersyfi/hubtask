@@ -662,7 +662,7 @@ func TestWhatAClientStatesIsReadFromItsOffer(t *testing.T) {
 		statedPrefix + "7, " + none:           {},
 		statedPrefix + "99999999999999999999": {},
 	} {
-		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 		r.Header.Add("Sec-WebSocket-Protocol", BearerPrefix+"abc")
 		r.Header.Add("Sec-WebSocket-Protocol", Subprotocol+","+offered)
 		if got := statedIn(r); got != want {
