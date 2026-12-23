@@ -290,6 +290,10 @@ still asked because the archive is read through the caller's own workspace's tar
   answer `backup.restore_archive_scope_mismatch`. An encrypted archive from another installation
   stays out of reach (§4, #1075): it is refused before anything is read, with
   `backup.restore_foreign_archive_encrypted`, not left to fail as a decryption error.
+* **A live document's log comes back only with a whole workspace**, by `REPLACE_TENANT` and
+  `NEW_TENANT`. Its rows are places in one order, and the archive's among those written since are
+  neither document, so `MERGE` and `SELECTIVE` write none of them; the report counts them as
+  `excluded_entity`. The text comes back with its page or board.
 * **`duplicate` applies to content, not to context.** Accounts, media and webhook subscriptions fall
   back to `skip`, and the report says so. A copy gets a **derived** identity, so a resumed restore
   produces the same identifiers and the copies point at each other. A reference is remapped only
